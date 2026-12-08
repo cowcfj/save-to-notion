@@ -196,8 +196,9 @@ body {
     animation: none;
   }
 
-  .btn {
-    transition: background-color 0.2s;
+  .btn,
+  .close-btn {
+    transition: none;
   }
 
   .btn-primary:hover {
