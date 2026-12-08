@@ -707,13 +707,21 @@ describe('Drive Client API', () => {
       ])('returns a safe size error for a %s HTTP 413 response', async (_label, body, maxBytes) => {
         mockFetch.mockResolvedValue(new Response(body, { status: 413 }));
 
-        await expect(uploadDriveSnapshot({})).resolves.toEqual({
+        const result = await uploadDriveSnapshot({});
+
+        expect(result).toStrictEqual({
           success: false,
           errorCode: 'SNAPSHOT_TOO_LARGE',
           message: 'SNAPSHOT_TOO_LARGE',
-          remoteUpdatedAt: null,
           maxBytes,
         });
+        await updateDriveSyncRunMetadata({ type: 'upload', ...result });
+        expect(mockStorageLocal.set).toHaveBeenCalledWith(
+          expect.objectContaining({ driveSyncLastErrorCode: 'SNAPSHOT_TOO_LARGE' })
+        );
+        expect(mockStorageLocal.set.mock.calls[0][0]).not.toHaveProperty(
+          'driveSyncLastKnownRemoteUpdatedAt'
+        );
       });
 
       it('throws error on 500', async () => {

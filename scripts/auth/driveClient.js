@@ -548,7 +548,7 @@ async function prepareUploadRequestBody(jsonBody) {
  * 413 可能由後端或上游代理回傳，僅採用已知回應格式中的數字上限。
  *
  * @param {Response} response
- * @returns {Promise<{ success: false; errorCode: string; message: string; remoteUpdatedAt: null; maxBytes: number | null }>}
+ * @returns {Promise<{ success: false; errorCode: string; message: string; maxBytes: number | null }>}
  */
 async function handleUploadSizeError(response) {
   const errorCode = DRIVE_SYNC_ERROR_CODES.SNAPSHOT_TOO_LARGE;
@@ -558,7 +558,6 @@ async function handleUploadSizeError(response) {
     success: false,
     errorCode,
     message: errorCode,
-    remoteUpdatedAt: null,
     maxBytes: Number.isSafeInteger(limit) && limit > 0 ? limit : null,
   };
 }
@@ -606,7 +605,7 @@ function parseUploadSuccessResponse(json) {
  * @param {object} snapshotPayload - buildDriveSnapshot() 的輸出
  * @param {boolean} [force=false] - 強制覆蓋（需使用者二次確認後才傳 true）
  * @param {{ lastKnownRemoteUpdatedAt?: string | null; sourceInstallationId?: string | null; sourceProfileId?: string | null; onUploadPrepared?: (sizes: { rawBytes: number; compressedBytes: number | null }) => void }} [options]
- * @returns {Promise<{ success: true; updatedAt: string | null } | { success: false; errorCode: string; message: string; remoteUpdatedAt: string | null; maxBytes?: number | null }>}
+ * @returns {Promise<{ success: true; updatedAt: string | null } | { success: false; errorCode: string; message: string; remoteUpdatedAt?: string | null; maxBytes?: number | null }>}
  */
 export async function uploadDriveSnapshot(snapshotPayload, force = false, options = {}) {
   const authHeaders = await requireAccountAuthHeaders();
