@@ -524,6 +524,45 @@ function buildUploadRequestBody(snapshotPayload, force, options) {
 }
 
 /**
+ * 準備 fetch body 與對應的傳輸編碼，計算完整請求的 UTF-8 大小。
+ *
+ * @param {string} jsonBody
+ */
+async function prepareUploadRequestBody(jsonBody) {
+  const rawBody = new Blob([jsonBody]);
+  const rawBytes = rawBody.size;
+  if (typeof globalThis.CompressionStream !== 'function') {
+    return { body: jsonBody, encodingHeaders: {}, sizes: { rawBytes, compressedBytes: null } };
+  }
+
+  const compressed = rawBody.stream().pipeThrough(new CompressionStream('gzip'));
+  const body = await new Response(compressed).arrayBuffer();
+  return {
+    body,
+    encodingHeaders: { 'Content-Encoding': 'gzip' },
+    sizes: { rawBytes, compressedBytes: body.byteLength },
+  };
+}
+
+/**
+ * 413 可能由後端或上游代理回傳，僅採用已知回應格式中的數字上限。
+ *
+ * @param {Response} response
+ * @returns {Promise<{ success: false; errorCode: string; message: string; maxBytes: number | null }>}
+ */
+async function handleUploadSizeError(response) {
+  const errorCode = DRIVE_SYNC_ERROR_CODES.SNAPSHOT_TOO_LARGE;
+  const json = await response.json().catch(() => null);
+  const limit = json?.error_code === errorCode ? json.max_bytes : null;
+  return {
+    success: false,
+    errorCode,
+    message: errorCode,
+    maxBytes: Number.isSafeInteger(limit) && limit > 0 ? limit : null,
+  };
+}
+
+/**
  * 處理 409 衝突回應，記錄非預期的錯誤碼並回傳衝突結構。
  *
  * @param {any} json
@@ -565,22 +604,29 @@ function parseUploadSuccessResponse(json) {
  *
  * @param {object} snapshotPayload - buildDriveSnapshot() 的輸出
  * @param {boolean} [force=false] - 強制覆蓋（需使用者二次確認後才傳 true）
- * @param {{ lastKnownRemoteUpdatedAt?: string | null; sourceInstallationId?: string | null; sourceProfileId?: string | null }} [options]
- * @returns {Promise<{ success: true; updatedAt: string | null } | { success: false; errorCode: string; message: string; remoteUpdatedAt: string | null }>}
+ * @param {{ lastKnownRemoteUpdatedAt?: string | null; sourceInstallationId?: string | null; sourceProfileId?: string | null; onUploadPrepared?: (sizes: { rawBytes: number; compressedBytes: number | null }) => void }} [options]
+ * @returns {Promise<{ success: true; updatedAt: string | null } | { success: false; errorCode: string; message: string; remoteUpdatedAt?: string | null; maxBytes?: number | null }>}
  */
 export async function uploadDriveSnapshot(snapshotPayload, force = false, options = {}) {
-  const headers = await requireAccountAuthHeaders();
+  const authHeaders = await requireAccountAuthHeaders();
   const url = `${BUILD_ENV.OAUTH_SERVER_URL}${ACCOUNT_API.DRIVE_SNAPSHOT}`;
+  const jsonBody = buildUploadRequestBody(snapshotPayload, force, options);
+  const { body, encodingHeaders, sizes } = await prepareUploadRequestBody(jsonBody);
+  options.onUploadPrepared?.(sizes);
 
   const res = await fetch(url, {
     method: 'PUT',
-    headers: { ...headers, 'Content-Type': 'application/json' },
-    body: buildUploadRequestBody(snapshotPayload, force, options),
+    headers: { ...authHeaders, 'Content-Type': 'application/json', ...encodingHeaders },
+    body,
   });
 
   if (res.status === 409) {
     const json = await res.json().catch(() => ({}));
     return handleUploadConflictResponse(json);
+  }
+
+  if (res.status === 413) {
+    return handleUploadSizeError(res);
   }
 
   if (!res.ok) {
