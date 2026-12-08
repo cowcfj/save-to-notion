@@ -17,11 +17,8 @@ on:
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
-# Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
-permissions:
-  contents: read
-  pages: write
-  id-token: write
+# 預設不授權，由各 job 宣告必要權限。
+permissions: {}
 
 # Allow only one concurrent deployment
 concurrency:
@@ -29,11 +26,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
     steps:
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
@@ -41,7 +38,7 @@ jobs:
       - name: Prepare static files
         run: |
           mkdir -p _site
-          cp site/*.html _site/
+          cp site/*.html site/*.css _site/
           cp -r icons _site/ 2>/dev/null || true
           cp -r promo-images _site/ 2>/dev/null || true
 
@@ -53,6 +50,16 @@ jobs:
         with:
           path: '_site'
 
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@cd2ce8fcbc39b97be8ca5fce6e763baed58fa128 # v5.0.0

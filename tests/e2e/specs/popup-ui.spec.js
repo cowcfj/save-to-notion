@@ -59,8 +59,9 @@ test.describe('Popup UI', () => {
 
     // 2. 透過 evaluate 直接修改 popup 內的邏輯來測試 UI 更新
     await page.reload();
-    // 等待 popup 初始化完成（save-button 可見代表 initPopup() 已完成）
+    // 儲存按鈕在靜態 HTML 已可見，等待頁面狀態回應後才模擬已儲存狀態。
     await expect(page.locator('#save-button')).toBeVisible();
+    await expect(page.locator('#status')).toHaveText('開始標註');
     await page.evaluate(() => {
       // 模擬 Actions 模組的導入並手動調用更新 UI 的函數 (測試 UI 響應)
       document.querySelector('#save-button').style.display = 'none';
@@ -73,7 +74,9 @@ test.describe('Popup UI', () => {
     // 檢查 UI 元素切換
     await expect(page.locator('#save-button')).not.toBeVisible();
     await expect(page.locator('#highlight-button')).toBeVisible();
-    await expect(page.locator('#open-notion-button')).toBeVisible();
+    const openNotionButton = page.locator('#open-notion-button');
+    await expect(openNotionButton).toBeVisible();
+    await expect(openNotionButton).toHaveAccessibleName('開啟 Notion');
 
     const statusText = await page.textContent('#status');
     expect(statusText).toMatch(/頁面已儲存/);
