@@ -470,7 +470,12 @@ function _updateErrorBanner(metadata) {
   const errorCodeEl = el(DOM.ERROR_CODE);
   const errorTimeEl = el(DOM.ERROR_TIME);
   if (errorCodeEl) {
-    errorCodeEl.textContent = `${UI_MESSAGES.CLOUD_SYNC.SYNC_FAILED_PREFIX}${metadata.lastErrorCode}`;
+    const code = metadata.lastErrorCode;
+    const message =
+      code === DRIVE_SYNC_ERROR_CODES.SNAPSHOT_TOO_LARGE
+        ? ErrorHandler.formatUserMessage(code)
+        : code;
+    errorCodeEl.textContent = `${UI_MESSAGES.CLOUD_SYNC.SYNC_FAILED_PREFIX}${message}`;
   }
   if (errorTimeEl) {
     errorTimeEl.textContent = metadata.lastErrorAt
@@ -742,6 +747,10 @@ function _resolveManualUploadOutcome(response) {
   if (response.errorCode === DRIVE_SYNC_ERROR_CODES.REMOTE_SNAPSHOT_NEWER) {
     showSyncStatus('', '');
     return MANUAL_UPLOAD_OUTCOME.CONFLICT;
+  }
+
+  if (response.errorCode === DRIVE_SYNC_ERROR_CODES.SNAPSHOT_TOO_LARGE) {
+    throw new Error(response.errorCode);
   }
 
   throw new Error(

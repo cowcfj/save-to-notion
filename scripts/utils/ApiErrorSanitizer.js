@@ -177,7 +177,7 @@ export function sanitizeApiError(apiError, context = 'operation') {
 
   const errorMessage = _getApiErrorMessage(apiError);
 
-  // 2. Fast-path: 內部 token 已是 PATTERNS key 時直接回傳，避免再走 keyword 比對而誤判為 UNKNOWN_ERROR。
+  // 2. 以 PATTERNS 為精確白名單，例如 Drive 上傳的 SNAPSHOT_TOO_LARGE。
   if (_isInternalErrorToken(errorMessage)) {
     return errorMessage;
   }
