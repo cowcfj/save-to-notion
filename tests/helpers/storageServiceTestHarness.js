@@ -1,3 +1,4 @@
+import { jest } from '@jest/globals';
 import { PAGE_PREFIX } from '../../scripts/config/shared/storage.js';
 import { buildAliasState } from './status-fixtures.js';
 

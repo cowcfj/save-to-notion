@@ -353,6 +353,19 @@ describe('runAutoUpload()', () => {
     );
   });
 
+  it('logs the size limit returned for an oversized automatic upload', async () => {
+    const errorCode = 'SNAPSHOT_TOO_LARGE';
+    const maxBytes = 5_242_880;
+    driveClient.uploadDriveSnapshot.mockResolvedValue({ success: false, errorCode, maxBytes });
+
+    await runAutoUpload();
+
+    expect(Logger.warn).toHaveBeenCalledWith('[DriveAutoSync] 自動上傳失敗', {
+      errorCode,
+      maxBytes,
+    });
+  });
+
   it('catches and logs exception during snapshot building', async () => {
     driveSnapshot.buildUnifiedPageStateFromLocalStorage.mockRejectedValue(new Error('build error'));
 

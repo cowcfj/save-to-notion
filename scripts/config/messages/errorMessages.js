@@ -128,6 +128,9 @@ const PATTERNS = {
   NETWORK_ERROR: '網路連線異常，請檢查網路後重試',
   TIMEOUT: '請求超時，請檢查網路連線',
 
+  SNAPSHOT_TOO_LARGE:
+    '備份資料超過 Google Drive 同步上限。請先到「數據管理」匯出備份，再清理不需要的舊紀錄後重試。',
+
   UNKNOWN_ERROR: '發生未知錯誤，請稍後再試',
 
   DESTINATION_PROFILE_NOT_FOUND: '找不到指定的保存目的地，請重新整理後再試。',

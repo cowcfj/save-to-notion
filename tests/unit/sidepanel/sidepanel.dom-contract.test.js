@@ -1,5 +1,25 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { importSidepanelEntrypoint, setupRequiredDomContractTest } from './sidepanel.shared.js';
+
+it('側邊欄的標題、空狀態和具名按鈕應隱藏裝飾 SVG', () => {
+  const html = readFileSync('pages/sidepanel/sidepanel.html', 'utf8');
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const icons = [
+    doc.querySelector('.sidebar-title svg'),
+    doc.querySelector('#start-highlight-button svg'),
+    doc.querySelector('#sync-button svg'),
+    doc.querySelector('#open-notion-button svg'),
+    doc.querySelector('#empty-state svg'),
+    doc.querySelector('#highlight-card-template').content.querySelector('.delete-button svg'),
+    doc.querySelector('#page-card-template').content.querySelector('.page-open-button svg'),
+    doc.querySelector('#page-card-template').content.querySelector('.page-delete-button svg'),
+  ];
+
+  expect(icons.map(icon => icon?.getAttribute('aria-hidden'))).toEqual(
+    Array.from({ length: icons.length }, () => 'true')
+  );
+});
 
 describe('Required DOM contract', () => {
   beforeEach(() => {
