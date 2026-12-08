@@ -105,6 +105,7 @@ async function handleManualUploadFailure(result) {
     result: 'failure',
     reason: result.errorCode,
     errorCode: result.errorCode,
+    maxBytes: result.maxBytes,
   });
 
   if (result.errorCode === DRIVE_SYNC_ERROR_CODES.REMOTE_SNAPSHOT_NEWER) {
@@ -153,6 +154,7 @@ async function handleManualUpload(request) {
       lastKnownRemoteUpdatedAt: metadata.lastKnownRemoteUpdatedAt,
       sourceInstallationId: installationId,
       sourceProfileId: metadata.profileId,
+      onUploadPrepared: sizes => Logger.info('[DriveSyncHandler] Upload body prepared', sizes),
     });
 
     if (!result.success) {

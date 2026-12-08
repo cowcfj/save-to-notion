@@ -154,6 +154,7 @@ describe('Drive Sync Handlers', () => {
           lastKnownRemoteUpdatedAt: '2026-04-20T00:00:00.000Z',
           sourceInstallationId: 'installation-123',
           sourceProfileId: 'profile-123',
+          onUploadPrepared: expect.any(Function),
         }
       );
 
@@ -261,6 +262,36 @@ describe('Drive Sync Handlers', () => {
           errorCode: DRIVE_SYNC_ERROR_CODES.REMOTE_SNAPSHOT_NEWER,
         })
       );
+    });
+
+    it('logs upload sizes and preserves the size error without clearing dirty state', async () => {
+      const infoSpy = jest.spyOn(Logger, 'info').mockImplementation(() => {});
+      driveClient.uploadDriveSnapshot.mockImplementation(async (_snapshot, _force, options) => {
+        options.onUploadPrepared({ rawBytes: 7_500_000, compressedBytes: 5_500_000 });
+        return {
+          success: false,
+          errorCode: 'SNAPSHOT_TOO_LARGE',
+          message: 'SNAPSHOT_TOO_LARGE',
+          maxBytes: 5_242_880,
+        };
+      });
+
+      const result = await handlers[RUNTIME_ACTIONS.DRIVE_SYNC_MANUAL_UPLOAD]({});
+
+      expect(infoSpy).toHaveBeenCalledWith('[DriveSyncHandler] Upload body prepared', {
+        rawBytes: 7_500_000,
+        compressedBytes: 5_500_000,
+      });
+      expect(Logger.warn).toHaveBeenCalledWith(
+        '[DriveSyncHandler] Upload failed',
+        expect.objectContaining({ errorCode: 'SNAPSHOT_TOO_LARGE', maxBytes: 5_242_880 })
+      );
+      expect(result).toMatchObject({ success: false, errorCode: 'SNAPSHOT_TOO_LARGE' });
+      expect(driveClient.updateDriveSyncRunMetadata).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'upload', success: false, errorCode: 'SNAPSHOT_TOO_LARGE' })
+      );
+      expect(driveClient.clearDriveDirty).not.toHaveBeenCalled();
+      expectDriveSyncStatusUpdateBroadcast();
     });
 
     it('should ignore conflict broadcast if remoteUpdatedAt is invalid', async () => {
