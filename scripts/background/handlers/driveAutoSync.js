@@ -193,7 +193,7 @@ async function writeAutoSyncDecisionTelemetry({ decision, skipReason, decisionAt
  * 無法解析時僅 log warning 並略過衝突廣播，UI 會在 STATUS_UPDATED 時
  * 透過 needsManualReview 取得狀態。
  *
- * @param {{ errorCode?: string | null; remoteUpdatedAt?: string | null }} result
+ * @param {{ errorCode?: string | null; remoteUpdatedAt?: string | null; maxBytes?: number | null }} result
  * @returns {Promise<void>}
  */
 async function handleUploadFailure(result) {
@@ -204,7 +204,10 @@ async function handleUploadFailure(result) {
     remoteUpdatedAt: result.remoteUpdatedAt,
   });
 
-  Logger.warn('[DriveAutoSync] 自動上傳失敗', { errorCode: result.errorCode });
+  Logger.warn('[DriveAutoSync] 自動上傳失敗', {
+    errorCode: result.errorCode,
+    maxBytes: result.maxBytes,
+  });
 
   if (result.errorCode === DRIVE_SYNC_ERROR_CODES.REMOTE_SNAPSHOT_NEWER) {
     const rawRemoteUpdatedAt = result.remoteUpdatedAt;

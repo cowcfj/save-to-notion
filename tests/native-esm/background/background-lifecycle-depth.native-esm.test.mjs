@@ -523,6 +523,7 @@ describe('drive sync handlers native ESM depth coverage', () => {
       lastKnownRemoteUpdatedAt: '2026-01-01T00:00:00.000Z',
       sourceInstallationId: 'install-1',
       sourceProfileId: 'profile-1',
+      onUploadPrepared: expect.any(Function),
     });
     expect(clearDriveDirtyMock).toHaveBeenCalledWith({
       snapshotHash: 'snapshot-hash',

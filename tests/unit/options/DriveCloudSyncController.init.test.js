@@ -322,6 +322,49 @@ describe('DriveCloudSyncController', () => {
       expect(document.querySelector('#drive-sync-status').className).toBe('status-message');
     });
 
+    it('shows local export guidance when the manual upload exceeds the snapshot limit', async () => {
+      mockSendMessage.mockResolvedValueOnce({
+        success: false,
+        errorCode: 'SNAPSHOT_TOO_LARGE',
+        error: 'PUT /drive/snapshot failed: 413',
+      });
+
+      await initCloudSyncController(true);
+      document.querySelector('#drive-upload-button').click();
+      await flushAsyncWork();
+
+      const status = document.querySelector('#drive-sync-status');
+      expect(status.textContent).toContain('備份資料超過 Google Drive 同步上限');
+      expect(status.textContent).toContain('匯出備份');
+      expect(status.className).toContain('error');
+      expect(loggerErrorSpy).toHaveBeenCalledWith('[CloudSync] Upload failed', {
+        error: 'SNAPSHOT_TOO_LARGE',
+      });
+    });
+
+    it('shows a network error when background returns a failed upload result', async () => {
+      mockSendMessage.mockResolvedValueOnce({
+        success: false,
+        errorCode: 'NETWORK_ERROR',
+      });
+
+      await initCloudSyncController(true);
+      document.querySelector('#drive-upload-button').click();
+      await flushAsyncWork();
+
+      const status = document.querySelector('#drive-sync-status');
+      expect(status.textContent).toBe(
+        `${UI_MESSAGES.CLOUD_SYNC.UPLOAD_FAILED_PREFIX}網路連線異常，請檢查網路後重試`
+      );
+      expect(status.className).toContain('error');
+      expect(loggerErrorSpy).toHaveBeenCalledWith('[CloudSync] Upload failed', {
+        error: 'NETWORK_ERROR',
+      });
+      expect(document.querySelector('#drive-loading-overlay').classList.contains('hidden')).toBe(
+        true
+      );
+    });
+
     it('shows an error when upload receives no response from background', async () => {
       mockSendMessage.mockResolvedValueOnce(undefined);
 

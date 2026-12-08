@@ -111,6 +111,14 @@ describe('popup.html accessibility fallbacks', () => {
     expect(doc.querySelector('#save-button .btn-text').textContent.trim()).toBe('儲存頁面');
   });
 
+  it('開啟 Notion 按鈕應對輔助技術隱藏裝飾 SVG', () => {
+    const html = readFileSync('pages/popup/popup.html', 'utf8');
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const icon = doc.querySelector('#open-notion-button svg');
+
+    expect(icon?.getAttribute('aria-hidden')).toBe('true');
+  });
+
   it('主要狀態訊息應使用 output 元素提供跨裝置 accessibility fallback', () => {
     const html = readFileSync('pages/popup/popup.html', 'utf8');
     const doc = new DOMParser().parseFromString(html, 'text/html');
