@@ -41,7 +41,7 @@ jobs:
       - name: Prepare static files
         run: |
           mkdir -p _site
-          cp site/*.html _site/
+          cp site/*.html site/*.css _site/
           cp -r icons _site/ 2>/dev/null || true
           cp -r promo-images _site/ 2>/dev/null || true
 
