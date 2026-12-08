@@ -118,6 +118,16 @@
         color: white;
       }
 
+      @media (prefers-reduced-motion: reduce) {
+        .back-link {
+          transition: none;
+        }
+
+        .back-link:hover {
+          transform: none;
+        }
+      }
+
       .contact-box {
         background: #f8f9fa;
         border-radius: 12px;
