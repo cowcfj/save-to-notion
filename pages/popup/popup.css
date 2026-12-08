@@ -93,7 +93,13 @@ button {
   border-radius: var(--radius-md);
   cursor: pointer;
   width: 100%;
-  transition: all 0.2s ease;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    opacity 0.2s ease;
   transform: translateY(0);
   margin-bottom: var(--spacing-sm);
   font-weight: 500;
