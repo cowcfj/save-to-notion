@@ -342,6 +342,29 @@ describe('DriveCloudSyncController', () => {
       });
     });
 
+    it('shows a network error when background returns a failed upload result', async () => {
+      mockSendMessage.mockResolvedValueOnce({
+        success: false,
+        errorCode: 'NETWORK_ERROR',
+      });
+
+      await initCloudSyncController(true);
+      document.querySelector('#drive-upload-button').click();
+      await flushAsyncWork();
+
+      const status = document.querySelector('#drive-sync-status');
+      expect(status.textContent).toBe(
+        `${UI_MESSAGES.CLOUD_SYNC.UPLOAD_FAILED_PREFIX}網路連線異常，請檢查網路後重試`
+      );
+      expect(status.className).toContain('error');
+      expect(loggerErrorSpy).toHaveBeenCalledWith('[CloudSync] Upload failed', {
+        error: 'NETWORK_ERROR',
+      });
+      expect(document.querySelector('#drive-loading-overlay').classList.contains('hidden')).toBe(
+        true
+      );
+    });
+
     it('shows an error when upload receives no response from background', async () => {
       mockSendMessage.mockResolvedValueOnce(undefined);
 
