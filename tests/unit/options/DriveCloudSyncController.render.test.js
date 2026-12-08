@@ -211,6 +211,18 @@ describe('DriveCloudSyncController', () => {
       expect(document.querySelector('#drive-conflict-remote-time').textContent).toBe('');
     });
 
+    it('shows local export guidance for a persisted snapshot size error', () => {
+      renderCloudSyncCard({
+        connectionEmail: 'test@notion.so',
+        lastErrorCode: 'SNAPSHOT_TOO_LARGE',
+      });
+
+      expect(document.querySelector('#drive-error-banner').classList.contains('hidden')).toBe(
+        false
+      );
+      expect(document.querySelector('#drive-error-code').textContent).toContain('匯出備份');
+    });
+
     it('renders other generic errors correctly', () => {
       renderCloudSyncCard({
         connectionEmail: 'test@notion.so',

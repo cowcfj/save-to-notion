@@ -267,6 +267,7 @@ describe('drive handler native ESM siblings with mocked collaborators', () => {
       lastKnownRemoteUpdatedAt: metadata.lastKnownRemoteUpdatedAt,
       sourceInstallationId: metadata.installationId,
       sourceProfileId: metadata.profileId,
+      onUploadPrepared: expect.any(Function),
     });
     expect(driveClient.clearDriveDirty).toHaveBeenCalledWith(
       expect.objectContaining({

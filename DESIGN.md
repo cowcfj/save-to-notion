@@ -162,6 +162,7 @@ Popup action button labels 使用 `text-transform: uppercase` 與 `letter-spacin
 - White background，1px border `#e2e8f0`，`border-radius: 12px`，padding `24px`。
 - Resting shadow: `0 1px 3px rgba(0,0,0,0.05)`。
 - Hover: lift 到 `translateY(-2px)`，shadow `0 4px 6px -1px rgba(0,0,0,0.1)`。
+- 共用 `.card` 在 `prefers-reduced-motion: reduce` 下停用 transition 與 hover 位移。
 
 ### Highlight Cards
 

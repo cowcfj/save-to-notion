@@ -1,6 +1,8 @@
 /**
- * Drive Client API & Storage Tests
+ * @jest-environment node
  */
+
+import { gunzipSync } from 'node:zlib';
 
 const envMockModule = {
   __esModule: true,
@@ -573,7 +575,7 @@ describe('Drive Client API', () => {
     });
 
     describe('uploadDriveSnapshot', () => {
-      it('returns success on ok with backend contract payload', async () => {
+      it('uploads the complete backend contract as gzip and reports its byte counts', async () => {
         mockFetch.mockResolvedValue({
           ok: true,
           status: 200,
@@ -583,51 +585,70 @@ describe('Drive Client API', () => {
             },
           }),
         });
-        const snapshot = { payload: 1 };
+        const snapshot = { payload: '標註'.repeat(100) };
+        const onUploadPrepared = jest.fn();
         const res = await uploadDriveSnapshot(snapshot, false, {
           lastKnownRemoteUpdatedAt: '2026-04-20T00:00:00.000Z',
           sourceInstallationId: 'install-1',
           sourceProfileId: 'profile-1',
+          onUploadPrepared,
         });
         expect(res.success).toBe(true);
         expect(res.updatedAt).toBe('x');
 
-        expect(mockFetch).toHaveBeenCalledWith(
-          'https://test-server.example.com/v1/account/drive/snapshot',
-          expect.objectContaining({
-            method: 'PUT',
-            headers: expect.objectContaining({
-              Authorization: 'Bearer test-token',
-              'Content-Type': 'application/json',
-            }),
-            body: JSON.stringify({
-              snapshot,
-              force: false,
-              last_known_remote_updated_at: '2026-04-20T00:00:00.000Z',
-              source_installation_id: 'install-1',
-              source_profile_id: 'profile-1',
-            }),
-          })
-        );
+        const [[url, request]] = mockFetch.mock.calls;
+        expect(url).toBe('https://test-server.example.com/v1/account/drive/snapshot');
+        expect(request.method).toBe('PUT');
+        expect(request.headers).toMatchObject({
+          Authorization: 'Bearer test-token',
+          'Content-Type': 'application/json',
+          'Content-Encoding': 'gzip',
+        });
+        const raw = gunzipSync(Buffer.from(request.body));
+        expect(JSON.parse(raw.toString())).toEqual({
+          snapshot,
+          force: false,
+          last_known_remote_updated_at: '2026-04-20T00:00:00.000Z',
+          source_installation_id: 'install-1',
+          source_profile_id: 'profile-1',
+        });
+        expect(onUploadPrepared).toHaveBeenCalledTimes(1);
+        expect(onUploadPrepared).toHaveBeenCalledWith({
+          rawBytes: raw.byteLength,
+          compressedBytes: request.body.byteLength,
+        });
+        expect(request.body.byteLength).toBeLessThan(raw.byteLength);
       });
 
-      it('sends force in request body when true', async () => {
+      it('sends plain JSON with force when CompressionStream is unavailable', async () => {
         mockFetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({}) });
-        const snapshot = { foo: 'bar' };
-        await uploadDriveSnapshot(snapshot, true);
+        const snapshot = { payload: '標註' };
+        const onUploadPrepared = jest.fn();
+        const compressionStream = globalThis.CompressionStream;
+        globalThis.CompressionStream = undefined;
+        try {
+          await uploadDriveSnapshot(snapshot, true, { onUploadPrepared });
+        } finally {
+          globalThis.CompressionStream = compressionStream;
+        }
 
-        expect(mockFetch).toHaveBeenCalledWith(
-          'https://test-server.example.com/v1/account/drive/snapshot',
-          expect.objectContaining({
-            body: JSON.stringify({
-              snapshot,
-              force: true,
-              last_known_remote_updated_at: null,
-              source_installation_id: null,
-              source_profile_id: null,
-            }),
+        const [[, request]] = mockFetch.mock.calls;
+        expect(request.headers['Content-Type']).toBe('application/json');
+        expect(request.headers).not.toHaveProperty('Content-Encoding');
+        expect(request.body).toBe(
+          JSON.stringify({
+            snapshot,
+            force: true,
+            last_known_remote_updated_at: null,
+            source_installation_id: null,
+            source_profile_id: null,
           })
         );
+        expect(onUploadPrepared).toHaveBeenCalledTimes(1);
+        expect(onUploadPrepared).toHaveBeenCalledWith({
+          rawBytes: Buffer.byteLength(request.body),
+          compressedBytes: null,
+        });
       });
 
       it('returns conflict error gracefully on 409', async () => {
@@ -672,6 +693,34 @@ describe('Drive Client API', () => {
             code: 'SERVER_SIDE_CONFLICT',
             responseBody,
           }
+        );
+      });
+
+      it.each([
+        [
+          'structured',
+          JSON.stringify({ error_code: 'SNAPSHOT_TOO_LARGE', max_bytes: 5_242_880 }),
+          5_242_880,
+        ],
+        ['non-JSON', '<h1>Request too large</h1>', null],
+        ['unrecognized code', JSON.stringify({ error_code: 'unexpected', max_bytes: 123 }), null],
+      ])('returns a safe size error for a %s HTTP 413 response', async (_label, body, maxBytes) => {
+        mockFetch.mockResolvedValue(new Response(body, { status: 413 }));
+
+        const result = await uploadDriveSnapshot({});
+
+        expect(result).toStrictEqual({
+          success: false,
+          errorCode: 'SNAPSHOT_TOO_LARGE',
+          message: 'SNAPSHOT_TOO_LARGE',
+          maxBytes,
+        });
+        await updateDriveSyncRunMetadata({ type: 'upload', ...result });
+        expect(mockStorageLocal.set).toHaveBeenCalledWith(
+          expect.objectContaining({ driveSyncLastErrorCode: 'SNAPSHOT_TOO_LARGE' })
+        );
+        expect(mockStorageLocal.set.mock.calls[0][0]).not.toHaveProperty(
+          'driveSyncLastKnownRemoteUpdatedAt'
         );
       });
 
