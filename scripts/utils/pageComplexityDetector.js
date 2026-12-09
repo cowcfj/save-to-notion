@@ -268,14 +268,23 @@ export function isDocumentation(options = {}) {
  * @returns {number} 元素數量
  */
 function countElements(container, selector, onMatches) {
+  let elements;
+  let count;
   try {
-    const elements = container.querySelectorAll(selector);
-    onMatches?.(elements);
-    return Math.max(elements.length, 0);
+    elements = container.querySelectorAll(selector);
+    count = Math.max(elements.length, 0);
   } catch (error) {
     Logger.warn(`無法統計元素 ${selector}`, { action: 'countElements', error: error.message });
     return 0;
   }
+
+  try {
+    onMatches?.(elements);
+  } catch {
+    Logger.warn('無法交付 Markdown 容器候選', { action: 'detectPageComplexity' });
+  }
+
+  return count;
 }
 
 /**

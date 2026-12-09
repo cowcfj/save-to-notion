@@ -1,11 +1,21 @@
 import { TECHNICAL_CONTENT_SELECTORS } from '../../../scripts/config/shared/content.js';
 import { ContentExtractor } from '../../../scripts/content/extractors/ContentExtractor.js';
 import { MarkdownExtractor } from '../../../scripts/content/extractors/MarkdownExtractor.js';
+import { parseArticleWithReadability } from '../../../scripts/content/extractors/ReadabilityAdapter.js';
+
+jest.mock('../../../scripts/content/extractors/ReadabilityAdapter.js', () => {
+  const adapter = jest.requireActual('../../../scripts/content/extractors/ReadabilityAdapter.js');
+  return {
+    ...adapter,
+    parseArticleWithReadability: jest.fn(adapter.parseArticleWithReadability),
+  };
+});
 
 const markdownGroup = TECHNICAL_CONTENT_SELECTORS.join(', ');
 const articleText = '海岸步道經過潮間帶與觀景台，沿途設有解說牌介紹當地生態。';
 
 beforeEach(() => {
+  parseArticleWithReadability.mockClear();
   document.head.replaceChildren();
   document.body.replaceChildren();
   document.title = '海岸步道';
@@ -95,6 +105,7 @@ describe.each(['extract', 'extractAsync'])('ContentExtractor.%s', method => {
     expect(result.debug.complexity.metrics.markdownContainers).toBe(0);
     expect(result.rawArticle.textContent).toContain(articleText);
     expect(result.content).toContain(articleText);
+    expect(parseArticleWithReadability).toHaveBeenCalledWith(document);
     expectMarkdownQueries(1, []);
   });
 
@@ -124,6 +135,7 @@ describe.each(['extract', 'extractAsync'])('ContentExtractor.%s', method => {
     expect(result.debug.selection.extractor).toBe('readability');
     expect(result.rawArticle.textContent).toContain(articleText);
     expect(result.content).toContain(articleText);
+    expect(parseArticleWithReadability).toHaveBeenCalledWith(document);
     expectMarkdownQueries(1, []);
   });
 
