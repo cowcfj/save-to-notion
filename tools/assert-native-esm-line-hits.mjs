@@ -22,6 +22,7 @@ const allowedSourcePrefixes = [
   'scripts/background/utils/',
   'scripts/highlighter/',
   'scripts/utils/LogBufferPersistence.js',
+  'scripts/utils/pageComplexityDetector.js',
   'scripts/utils/image/',
   'scripts/sync/',
   'scripts/performance/',
