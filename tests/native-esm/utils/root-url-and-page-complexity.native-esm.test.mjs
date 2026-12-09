@@ -36,6 +36,30 @@ function createComplexity(overrides = {}) {
 }
 
 describe('root URL and page complexity native ESM siblings', () => {
+  test('候選回呼失敗仍保留長文的 Markdown 容器計數與策略', async () => {
+    const { detectPageComplexity, selectExtractor } =
+      await import('../../../scripts/utils/pageComplexityDetector.js');
+    const { default: Logger } = await import('../../../scripts/utils/Logger.js');
+    document.body.innerHTML = `<article class="markdown-body">${'文章正文'.repeat(1500)}</article>`;
+    const warn = jest.spyOn(Logger, 'warn').mockImplementation(() => {});
+    const callback = jest.fn(() => {
+      throw new Error('候選交付失敗');
+    });
+    try {
+      const result = detectPageComplexity(document, callback);
+      expect(callback).toHaveBeenCalledTimes(1);
+      expect(callback.mock.calls[0][0][0]).toBe(document.querySelector('.markdown-body'));
+      expect(result.isLongForm).toBe(true);
+      expect(result.metrics.markdownContainers).toBe(1);
+      expect(selectExtractor(result).extractor).toBe('markdown');
+      expect(warn).toHaveBeenCalledWith('無法交付 Markdown 容器候選', {
+        action: 'detectPageComplexity',
+      });
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   beforeEach(() => {
     document.title = '';
     document.body.innerHTML = '';

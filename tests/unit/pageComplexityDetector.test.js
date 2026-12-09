@@ -718,6 +718,23 @@ describe('頁面複雜度檢測器', () => {
   });
 
   describe('Coverage 補強', () => {
+    test('Markdown 候選回呼拋錯時仍保留容器數與擷取器選擇', () => {
+      document.body.innerHTML = `<article class="markdown-body">${'文章正文'.repeat(1500)}</article>`;
+      const onMarkdownCandidates = jest.fn(() => {
+        throw new Error('候選回呼失敗');
+      });
+
+      const result = detectPageComplexity(document, onMarkdownCandidates);
+
+      expect(onMarkdownCandidates).toHaveBeenCalledTimes(1);
+      expect(result.isLongForm).toBe(true);
+      expect(result.metrics.markdownContainers).toBe(1);
+      expect(selectExtractor(result).extractor).toBe('markdown');
+      expect(mockLogger.warn).toHaveBeenCalledWith('無法交付 Markdown 容器候選', {
+        action: 'detectPageComplexity',
+      });
+    });
+
     test('detectPageComplexity 應該在例外時回退到安全預設值', () => {
       const badDoc = {
         get body() {
