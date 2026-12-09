@@ -29,6 +29,7 @@ let logAnalysis;
 let isDocumentation;
 let TECHNICAL_TERM_RULES;
 let TECHNICAL_TERM_GROUPS;
+let bodyTextSpy;
 
 beforeAll(async () => {
   ({ detectPageComplexity, selectExtractor, getAnalysisReport, logAnalysis, isDocumentation } =
@@ -38,6 +39,125 @@ beforeAll(async () => {
 });
 
 describe('頁面複雜度檢測器', () => {
+  describe('整頁文字重用', () => {
+    beforeEach(() => {
+      bodyTextSpy = jest.spyOn(document.body, 'textContent', 'get');
+    });
+
+    afterEach(() => {
+      bodyTextSpy.mockRestore();
+    });
+
+    test.each([
+      [
+        '大小寫與 Unicode 空白',
+        ' \tGo\u3000go FUNCTION c++\n ',
+        { length: 18, terms: 3, ratio: 0.75, technical: true, longForm: false },
+      ],
+      ['空白頁', ' \t\n ', { length: 0, terms: 0, ratio: 0, technical: false, longForm: false }],
+      [
+        '一般長文',
+        'word '.repeat(1001),
+        { length: 5004, terms: 0, ratio: 0, technical: false, longForm: true },
+      ],
+    ])('%s只讀取一次正文並保留長度與技術詞分析', (_name, text, expected) => {
+      document.body.textContent = text;
+
+      const result = detectPageComplexity(document);
+
+      expect(bodyTextSpy).toHaveBeenCalledTimes(1);
+      expect(result.metrics.textLength).toBe(expected.length);
+      expect(result.technicalFeatures).toEqual({
+        technicalTermCount: expected.terms,
+        technicalRatio: expected.ratio,
+        isTechnical: expected.technical,
+      });
+      expect(result.isLongForm).toBe(expected.longForm);
+    });
+
+    test('每次偵測各讀取一次更新後的正文', () => {
+      document.body.textContent = 'function';
+
+      const firstResult = detectPageComplexity(document);
+      expect(bodyTextSpy).toHaveBeenCalledTimes(1);
+      document.body.textContent = 'plain article';
+      const secondResult = detectPageComplexity(document);
+
+      expect(bodyTextSpy).toHaveBeenCalledTimes(2);
+      expect(firstResult.metrics.textLength).toBe(8);
+      expect(firstResult.technicalFeatures).toEqual({
+        technicalTermCount: 1,
+        technicalRatio: 1,
+        isTechnical: true,
+      });
+      expect(secondResult.metrics.textLength).toBe(13);
+      expect(secondResult.technicalFeatures).toEqual({
+        technicalTermCount: 0,
+        technicalRatio: 0,
+        isTechnical: false,
+      });
+    });
+  });
+
+  describe('文字分析契約', () => {
+    test.each([
+      [5000, false],
+      [5001, true],
+    ])('去除首尾空白後長度 %i 的長文旗標為 %s', (length, longForm) => {
+      document.body.textContent = ` \t${'a'.repeat(length)}\u3000\n `;
+
+      const result = detectPageComplexity(document);
+
+      expect(result.metrics.textLength).toBe(length);
+      expect(result.isLongForm).toBe(longForm);
+      expect(result.technicalFeatures).toEqual({
+        technicalTermCount: 0,
+        technicalRatio: 0,
+        isTechnical: false,
+      });
+    });
+
+    test.each([
+      ['缺少 body', {}],
+      ['body 為 null', { body: null }],
+      ['正文為 null', { body: { textContent: null } }],
+      ['正文為非字串', { body: { textContent: 42 } }],
+    ])('%s 時以空字串分析', (_name, documentFields) => {
+      const result = detectPageComplexity({
+        ...documentFields,
+        title: '',
+        URL: 'https://example.com/article',
+        querySelectorAll: () => [],
+      });
+
+      expect(result.metrics.textLength).toBe(0);
+      expect(result.isLongForm).toBe(false);
+      expect(result.hasTechnicalContent).toBe(false);
+      expect(result.technicalFeatures).toEqual({
+        technicalTermCount: 0,
+        technicalRatio: 0,
+        isTechnical: false,
+      });
+    });
+
+    test('候選回呼更新正文後才計算長度與技術詞', () => {
+      document.body.innerHTML = '<article class="markdown-body">舊正文</article>';
+
+      const result = detectPageComplexity(document, candidates => {
+        candidates[0].textContent = ' \tGo\u3000go FUNCTION c++\n ';
+      });
+
+      expect(result.metrics.markdownContainers).toBe(1);
+      expect(result.metrics.textLength).toBe(18);
+      expect(result.technicalFeatures).toEqual({
+        technicalTermCount: 3,
+        technicalRatio: 0.75,
+        isTechnical: true,
+      });
+      expect(selectExtractor(result).extractor).toBe('markdown');
+    });
+  });
+
   describe('isDocumentation 函數 (替代 isTechnicalDoc)', () => {
     test('should detect documentation by hostname pattern - docs.*', () => {
       const result = isDocumentation({ url: 'https://docs.example.com/' });
