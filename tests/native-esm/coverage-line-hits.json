@@ -390,9 +390,10 @@
   {
     "fileSuffix": "scripts/content/extractors/NextJsExtractor.js",
     "lines": [
-      145, 146, 147, 150, 151, 152, 153, 156, 383, 390, 391, 393, 593, 594, 597, 601, 602, 606
+      145, 146, 147, 150, 151, 152, 153, 156, 383, 390, 391, 393, 495, 496, 507, 530, 594, 595, 598,
+      602, 603, 607
     ],
-    "rationale": "Content native ESM cohort must retain source-line hits for NextJsExtractor framework detection and low-risk routing helper branches."
+    "rationale": "Next.js dual-run owner tests protect parsed-source mode selection, live router traversal, title/blocks fallback gates, framework detection, and routing helper branches."
   },
   {
     "fileSuffix": "scripts/content/converters/ContentBridge.js",
@@ -614,8 +615,11 @@
   },
   {
     "fileSuffix": "scripts/content/extractors/NextJsDataResolver.js",
-    "lines": [64, 70, 81, 92, 96, 97, 105, 132, 137, 140, 142, 150, 155, 156, 159],
-    "rationale": "Second content breadth cohort must retain source-line hits for Next.js pages-router parsing, app-router fragment extraction, push payload parsing, and RSC fallback resolution."
+    "lines": [
+      11, 12, 19, 25, 48, 49, 51, 56, 72, 73, 74, 75, 82, 95, 101, 112, 123, 127, 128, 136, 163,
+      168, 171, 173, 181, 186, 187, 190
+    ],
+    "rationale": "Next.js dual-run owner tests protect source-aware early-stop loops, eager default traversal, heuristic fallback, pages-router parsing, app-router targets, and RSC payload resolution."
   },
   {
     "fileSuffix": "scripts/content/extractors/blocks/BbcBlockConverter.js",

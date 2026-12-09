@@ -492,7 +492,8 @@ export const NextJsExtractor = {
    * @returns {object|null}
    */
   _extractFromRawData(rawData, extractionSource, doc, action = 'NextJsExtractor.extract') {
-    const articleData = NextJsDataResolver.findArticleData(rawData);
+    const earlyStop = [PAGES_ROUTER, APP_ROUTER, 'next-data'].includes(extractionSource);
+    const articleData = NextJsDataResolver.findArticleData(rawData, { earlyStop });
 
     if (!articleData) {
       Logger.info('在數據中未找到結構化文章內容，將使用標準提取', {
