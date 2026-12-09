@@ -389,11 +389,10 @@ function _isTechnicalText(technicalRatio, technicalTermCount) {
  * 檢測技術內容特徵
  * 檢查頁面是否包含大量技術相關的內容
  *
- * @param {Document} document - DOM 文檔對象
+ * @param {string} rawText - 整頁原始文字
  * @returns {{technicalTermCount: number, technicalRatio: number, isTechnical: boolean}} 技術特徵分析結果
  */
-function hasTechnicalFeatures(document) {
-  const rawText = _getDocumentBodyText(document);
+function hasTechnicalFeatures(rawText) {
   const textContent = rawText.toLowerCase();
 
   const technicalTermCount = _countTechnicalTerms(rawText, textContent);
@@ -457,7 +456,6 @@ function _buildPageMetrics(document, onMarkdownCandidates) {
     ),
     images: countElements(document, 'img'),
     videos: countElements(document, 'video, iframe[src*="youtube"], iframe[src*="vimeo"]'),
-    textLength: _getDocumentBodyText(document).trim().length,
   };
 }
 
@@ -578,7 +576,9 @@ function _deriveComplexityFlags(metrics, technicalFeatures) {
 export function detectPageComplexity(document = globalThis.document, onMarkdownCandidates) {
   try {
     const metrics = _buildPageMetrics(document, onMarkdownCandidates);
-    const technicalFeatures = hasTechnicalFeatures(document);
+    const rawText = _getDocumentBodyText(document);
+    metrics.textLength = rawText.trim().length;
+    const technicalFeatures = hasTechnicalFeatures(rawText);
     return _deriveComplexityFlags(metrics, technicalFeatures);
   } catch (error) {
     Logger.error('頁面複雜度檢測失敗', { action: 'detectPageComplexity', error });

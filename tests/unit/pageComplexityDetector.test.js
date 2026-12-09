@@ -29,6 +29,7 @@ let logAnalysis;
 let isDocumentation;
 let TECHNICAL_TERM_RULES;
 let TECHNICAL_TERM_GROUPS;
+let bodyTextSpy;
 
 beforeAll(async () => {
   ({ detectPageComplexity, selectExtractor, getAnalysisReport, logAnalysis, isDocumentation } =
@@ -38,6 +39,43 @@ beforeAll(async () => {
 });
 
 describe('頁面複雜度檢測器', () => {
+  describe('整頁文字重用', () => {
+    beforeEach(() => {
+      bodyTextSpy = jest.spyOn(document.body, 'textContent', 'get');
+    });
+
+    afterEach(() => {
+      bodyTextSpy.mockRestore();
+    });
+
+    test.each([
+      [
+        '大小寫與 Unicode 空白',
+        ' \tGo\u3000go FUNCTION c++\n ',
+        { length: 18, terms: 3, ratio: 0.75, technical: true, longForm: false },
+      ],
+      ['空白頁', ' \t\n ', { length: 0, terms: 0, ratio: 0, technical: false, longForm: false }],
+      [
+        '一般長文',
+        'word '.repeat(1001),
+        { length: 5004, terms: 0, ratio: 0, technical: false, longForm: true },
+      ],
+    ])('%s只讀取一次正文並保留長度與技術詞分析', (_name, text, expected) => {
+      document.body.textContent = text;
+
+      const result = detectPageComplexity(document);
+
+      expect(bodyTextSpy).toHaveBeenCalledTimes(1);
+      expect(result.metrics.textLength).toBe(expected.length);
+      expect(result.technicalFeatures).toEqual({
+        technicalTermCount: expected.terms,
+        technicalRatio: expected.ratio,
+        isTechnical: expected.technical,
+      });
+      expect(result.isLongForm).toBe(expected.longForm);
+    });
+  });
+
   describe('isDocumentation 函數 (替代 isTechnicalDoc)', () => {
     test('should detect documentation by hostname pattern - docs.*', () => {
       const result = isDocumentation({ url: 'https://docs.example.com/' });
