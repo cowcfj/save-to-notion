@@ -1,0 +1,123 @@
+import { TECHNICAL_CONTENT_SELECTORS } from '../../../scripts/config/shared/content.js';
+import { ContentExtractor } from '../../../scripts/content/extractors/ContentExtractor.js';
+import { MarkdownExtractor } from '../../../scripts/content/extractors/MarkdownExtractor.js';
+
+const markdownGroup = TECHNICAL_CONTENT_SELECTORS.join(', ');
+const articleText = '海岸步道經過潮間帶與觀景台，沿途設有解說牌介紹當地生態。';
+
+beforeEach(() => {
+  document.head.replaceChildren();
+  document.body.replaceChildren();
+  document.title = '海岸步道';
+});
+
+afterEach(() => jest.restoreAllMocks());
+
+describe.each(['extract', 'extractAsync'])('ContentExtractor.%s', method => {
+  test('依 selector 優先順序取正文，並清除工具列及事件屬性', async () => {
+    document.body.innerHTML = `
+      <div class="docs-content"><p>較早的內容</p></div>
+      <div class="markdown-body docs-content">
+        <p onclick="void 0">應截取的正文</p>
+        <div class="zeroclipboard-container"><button>Copy</button></div>
+      </div>
+    `;
+
+    const result = await ContentExtractor[method](document);
+
+    expect(result).toMatchObject({
+      type: 'html',
+      metadata: { title: '海岸步道' },
+      rawArticle: { byline: 'MarkdownExtractor' },
+      debug: {
+        selection: { extractor: 'markdown' },
+        complexity: { metrics: { markdownContainers: 2 } },
+      },
+    });
+    expect(result.content.trim()).toBe('<p>應截取的正文</p>');
+    expect(result.rawArticle.content).toBe(result.content);
+  });
+
+  test('同一 selector 命中多個容器時選 DOM 第一個', async () => {
+    document.body.innerHTML = `
+      <div class="markdown-body"><p>第一個同優先序的容器</p></div>
+      <div class="markdown-body"><p>第二個同優先序的容器</p></div>
+    `;
+
+    const result = await ContentExtractor[method](document);
+
+    expect(result.content).toBe('<p>第一個同優先序的容器</p>');
+  });
+
+  test('短文章找不到 Markdown 容器時回退到 Readability', async () => {
+    document.body.innerHTML = `<article><p>${articleText.repeat(24)}</p></article>`;
+
+    const result = await ContentExtractor[method](document);
+
+    expect(result.debug.selection.extractor).toBe('markdown');
+    expect(result.debug.complexity.metrics.markdownContainers).toBe(0);
+    expect(result.rawArticle.textContent).toContain(articleText);
+    expect(result.content).toContain(articleText);
+  });
+
+  test('群組查詢失敗時仍以個別 selector 找到 Markdown 正文', async () => {
+    document.body.innerHTML = '<div class="markdown-body"><p>由個別查詢找回的正文</p></div>';
+    const querySelectorAll = document.querySelectorAll.bind(document);
+    jest.spyOn(document, 'querySelectorAll').mockImplementation(selector => {
+      if (selector === markdownGroup) {
+        throw new Error('Markdown 群組查詢失敗');
+      }
+      return querySelectorAll(selector);
+    });
+
+    const result = await ContentExtractor[method](document);
+
+    expect(result.debug.complexity.metrics.markdownContainers).toBe(0);
+    expect(result.content).toBe('<p>由個別查詢找回的正文</p>');
+    expect(result.rawArticle.byline).toBe('MarkdownExtractor');
+  });
+
+  test('長文章直接選擇 Readability', async () => {
+    document.body.innerHTML = `<article><p>${articleText.repeat(200)}</p></article>`;
+
+    const result = await ContentExtractor[method](document);
+
+    expect(result.debug.selection.extractor).toBe('readability');
+    expect(result.rawArticle.textContent).toContain(articleText);
+    expect(result.content).toContain(articleText);
+  });
+
+  test('Next.js 結構化結果優先於 Markdown，並略過容器查詢', async () => {
+    document.body.innerHTML = '<div class="markdown-body"><p>頁面中的 Markdown 正文</p></div>';
+    const paragraphs = ['結構化第一段', '結構化第二段', '結構化第三段', '結構化第四段'];
+    const article = {
+      title: 'Next.js 文章',
+      blocks: paragraphs.map(text => ({ blockType: 'paragraph', text })),
+    };
+    document.title = article.title;
+    const script = document.createElement('script');
+    script.id = '__NEXT_DATA__';
+    script.type = 'application/json';
+    script.textContent = JSON.stringify({ props: { initialProps: { pageProps: { article } } } });
+    document.body.append(script);
+    const querySelectorAll = jest.spyOn(document, 'querySelectorAll');
+    const querySelector = jest.spyOn(document, 'querySelector');
+
+    const result = await ContentExtractor[method](document);
+
+    expect(result.type).toBe('nextjs');
+    expect(result.blocks.map(block => block.paragraph.rich_text[0].text.content)).toEqual(
+      paragraphs
+    );
+    expect(querySelectorAll).not.toHaveBeenCalledWith(markdownGroup);
+    for (const selector of TECHNICAL_CONTENT_SELECTORS) {
+      expect(querySelector).not.toHaveBeenCalledWith(selector);
+    }
+  });
+});
+
+test('MarkdownExtractor 可直接從 document 查找容器', () => {
+  document.body.innerHTML = '<div class="markdown-body"><p>直接查找的正文</p></div>';
+
+  expect(MarkdownExtractor.extract(document).content).toBe('<p>直接查找的正文</p>');
+});
