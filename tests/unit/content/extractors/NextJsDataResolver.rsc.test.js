@@ -7,6 +7,177 @@ import * as NextJsDataResolver from '../../../../scripts/content/extractors/Next
 import { NEXTJS_CONFIG } from '../../../../scripts/config/shared/content.js';
 import Logger from '../../../../scripts/utils/Logger.js';
 
+describe('NextJsDataResolver candidate search modes', () => {
+  it.each([true, false, undefined])(
+    '保留前方摘要優先序，earlyStop=%s 時只讀取模式所需的候選',
+    earlyStop => {
+      const data = JSON.parse(
+        '{"props":{"pageProps":{"pageData":{"content":"文章摘要"},"article":{"blocks":[1,2,3]}}}}'
+      );
+      const reads = [];
+      data.props.pageProps = new Proxy(data.props.pageProps, {
+        get(target, key) {
+          reads.push(key);
+          return target[key];
+        },
+      });
+
+      expect(NextJsDataResolver.findArticleData(data, { earlyStop })).toEqual({
+        content: '文章摘要',
+      });
+      expect(reads).toEqual(
+        earlyStop ? ['pageData'] : ['pageData', 'article', 'post', 'content', 'data']
+      );
+    }
+  );
+
+  it.each([true, false, undefined])(
+    '跳過不合格前方候選，earlyStop=%s 時命中後方文章才停止',
+    earlyStop => {
+      const data = JSON.parse(
+        '{"props":{"pageProps":{"pageData":{"title":"只有標題"},"article":{"blocks":[1,2,3]}}}}'
+      );
+      const reads = [];
+      data.props.pageProps = new Proxy(data.props.pageProps, {
+        get(target, key) {
+          reads.push(key);
+          return target[key];
+        },
+      });
+
+      expect(NextJsDataResolver.findArticleData(data, { earlyStop })).toEqual({
+        blocks: [1, 2, 3],
+      });
+      expect(reads).toEqual(
+        earlyStop ? ['pageData', 'article'] : ['pageData', 'article', 'post', 'content', 'data']
+      );
+    }
+  );
+
+  it.each([false, undefined])('完整模式保留後方 getter mutation，earlyStop=%s', earlyStop => {
+    const first = { title: '前方文章' };
+    const later = { blocks: [4, 5, 6] };
+    const data = {
+      props: {
+        pageProps: {
+          pageData: first,
+          get article() {
+            first.blocks = [1, 2, 3];
+            return later;
+          },
+        },
+      },
+    };
+
+    expect(NextJsDataResolver.findArticleData(data, { earlyStop })).toBe(first);
+    expect(first.blocks).toEqual([1, 2, 3]);
+  });
+
+  it.each([false, undefined])('完整模式保留後方 path getter exception，earlyStop=%s', earlyStop => {
+    const error = new Error('後方候選讀取失敗');
+    const data = {
+      props: {
+        pageProps: {
+          pageData: { blocks: [] },
+          get article() {
+            throw error;
+          },
+        },
+      },
+    };
+
+    expect(() => NextJsDataResolver.findArticleData(data, { earlyStop })).toThrow(error);
+  });
+
+  it.each([true, false])(
+    '保留 fragments 優先序並依模式跳過後方 target，earlyStop=%s',
+    earlyStop => {
+      const first = { content: '第一段摘要' };
+      const reads = [];
+      const laterFragment = new Proxy(
+        { props: { pageProps: { pageData: { blocks: [1, 2, 3] } } } },
+        {
+          get(target, key) {
+            reads.push(key);
+            return target[key];
+          },
+        }
+      );
+      const data = {
+        appRouterFragments: [null, '略過字串', { initialArticle: first }, laterFragment],
+        props: { pageProps: { pageData: { content: '外層文章' } } },
+      };
+
+      expect(NextJsDataResolver.findArticleData(data, { earlyStop })).toBe(first);
+      expect(reads).toHaveLength(earlyStop ? 0 : 14);
+    }
+  );
+
+  it.each([true, false])('所有 fragments 不合格時仍搜尋外層 data，earlyStop=%s', earlyStop => {
+    const data = {
+      appRouterFragments: [null, {}, { initialArticle: { title: '只有標題' } }],
+      initialArticle: { content: '外層正文' },
+    };
+
+    expect(NextJsDataResolver.findArticleData(data, { earlyStop })).toBe(data.initialArticle);
+  });
+
+  it.each([true, false])('前方 fragment 不合格時繼續搜尋後方 fragment，earlyStop=%s', earlyStop => {
+    const article = { body: '後方 fragment 正文' };
+    const data = {
+      appRouterFragments: [
+        { initialArticle: { title: '只有標題' } },
+        { props: { pageProps: { article } } },
+      ],
+      initialArticle: { content: '外層正文' },
+    };
+
+    expect(NextJsDataResolver.findArticleData(data, { earlyStop })).toBe(article);
+  });
+
+  it('預設完整模式會讀取後方 target getter 並傳遞例外', () => {
+    const error = new Error('後方 fragment 讀取失敗');
+    const data = {
+      appRouterFragments: [
+        { initialArticle: { blocks: [] } },
+        {
+          get props() {
+            throw error;
+          },
+        },
+      ],
+    };
+
+    expect(() => NextJsDataResolver.findArticleData(data)).toThrow(error);
+  });
+
+  it.each([true, false])('已知路徑均失敗時保留 heuristic fallback，earlyStop=%s', earlyStop => {
+    const article = { title: '巢狀文章', blocks: [1, 2, 3] };
+
+    expect(NextJsDataResolver.findArticleData({ nested: { article } }, { earlyStop })).toBe(
+      article
+    );
+  });
+
+  it.each([
+    { blocks: [] },
+    { content: { model: { blocks: [] } } },
+    { content: '' },
+    { body: '' },
+    { markup: '' },
+    { storyAtoms: [] },
+  ])('兩種模式均保留原有內容判準：%j', first => {
+    const data = { props: { pageProps: { pageData: first, article: { blocks: [1, 2, 3] } } } };
+
+    expect(NextJsDataResolver.findArticleData(data, { earlyStop: true })).toBe(first);
+    expect(NextJsDataResolver.findArticleData(data)).toBe(first);
+  });
+
+  it.each([null, undefined, {}])('無候選時 early-stop 仍回傳 null：%j', data => {
+    expect(NextJsDataResolver.findArticleData(data, { earlyStop: true })).toBeNull();
+  });
+});
+
 describe('NextJsDataResolver getPagesRouterData logging', () => {
   beforeEach(() => {
     jest.clearAllMocks();

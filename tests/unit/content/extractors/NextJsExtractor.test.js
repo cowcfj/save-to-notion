@@ -146,6 +146,120 @@ describe('NextJsExtractor', () => {
     jest.restoreAllMocks();
   });
 
+  describe('source-aware candidate search', () => {
+    it.each(['pages-router', 'app-router', 'next-data', 'router-component', 'unknown'])(
+      '%s 只啟用所屬資料來源的搜尋模式',
+      source => {
+        const reads = [];
+        const data = {
+          props: {
+            pageProps: new Proxy(
+              {
+                pageData: buildThreeParagraphArticle('目前文章', ['第一段', '第二段', '第三段']),
+                article: buildThreeParagraphArticle('後方文章'),
+              },
+              {
+                get(target, key) {
+                  reads.push(key);
+                  return target[key];
+                },
+              }
+            ),
+          },
+        };
+
+        const result = NextJsExtractor._extractFromRawData(data, source, mockDoc);
+
+        expect(result.metadata.title).toBe('目前文章');
+        expect(result.blocks).toHaveLength(3);
+        expect(reads).toEqual(
+          ['pages-router', 'app-router', 'next-data'].includes(source)
+            ? ['pageData']
+            : ['pageData', 'article', 'post', 'content', 'data']
+        );
+      }
+    );
+
+    it('router-component 仍在判定前讀取會修改前方候選的後方 getter', () => {
+      const first = { title: '目前文章' };
+      const data = {
+        props: {
+          pageProps: {
+            pageData: first,
+            get article() {
+              first.blocks = buildThreeParagraphs('第一段', '第二段', '第三段');
+              return buildThreeParagraphArticle('後方文章');
+            },
+          },
+        },
+      };
+
+      const result = NextJsExtractor._extractFromRawData(data, 'router-component', mockDoc);
+
+      expect(result.rawArticle).toBe(first);
+      expect(result.blocks).toHaveLength(3);
+    });
+
+    it('router-component 仍向上傳遞後方 getter exception', () => {
+      const error = new Error('router 候選讀取失敗');
+      const data = {
+        props: {
+          pageProps: {
+            pageData: buildThreeParagraphArticle('目前文章'),
+            get article() {
+              throw error;
+            },
+          },
+        },
+      };
+
+      expect(() => NextJsExtractor._extractFromRawData(data, 'router-component', mockDoc)).toThrow(
+        error
+      );
+    });
+
+    it.each(['pages-router', 'next-data', 'router-component'])(
+      '%s 的首個候選 title mismatch 時回退，不改選後方文章',
+      source => {
+        mockDoc.title = '目前新聞標題';
+        const data = {
+          props: {
+            pageProps: {
+              pageData: buildThreeParagraphArticle('完全不同的過期標題'),
+              article: buildThreeParagraphArticle('目前新聞標題'),
+            },
+          },
+        };
+
+        expect(NextJsExtractor._extractFromRawData(data, source, mockDoc)).toBeNull();
+        expect(Logger.warn).toHaveBeenCalledWith(
+          expect.any(String),
+          expect.objectContaining({ source, reason: 'title_mismatch', result: 'skip_structured' })
+        );
+      }
+    );
+
+    it.each(['pages-router', 'app-router', 'next-data', 'router-component'])(
+      '%s 的首個候選不足三個 blocks 時回退，不改選後方文章',
+      source => {
+        const data = {
+          props: {
+            pageProps: {
+              pageData: { blocks: buildParagraphBlocks('第一段', '第二段') },
+              article: buildThreeParagraphArticle('完整文章'),
+            },
+          },
+        };
+
+        expect(NextJsExtractor._extractFromRawData(data, source, mockDoc)).toBeNull();
+        expect(Logger.info).toHaveBeenCalledWith(
+          expect.stringContaining('(2/3 blocks)'),
+          expect.objectContaining({ source })
+        );
+      }
+    );
+  });
+
   describe('detect', () => {
     it('should return true if __NEXT_DATA__ script exists', () => {
       mockDoc.querySelector.mockReturnValue({}); // Mock finding the element
