@@ -384,7 +384,7 @@
   },
   {
     "fileSuffix": "scripts/content/extractors/ContentExtractor.js",
-    "lines": [149, 150, 152, 157, 184, 185, 190, 199, 200, 201, 202, 203, 204],
+    "lines": [64, 149, 150, 152, 157, 184, 185, 190, 199, 200, 201, 202, 203, 204],
     "rationale": "Content native ESM cohort must retain source-line hits for ContentExtractor entry dispatch and standard Readability extraction result construction."
   },
   {
@@ -591,8 +591,13 @@
   },
   {
     "fileSuffix": "scripts/content/extractors/MarkdownExtractor.js",
-    "lines": [31, 35, 44, 47, 48, 51, 53, 65, 75, 77, 90, 91],
+    "lines": [31, 35, 44, 47, 48, 51, 53, 65, 67, 68, 73, 74, 75, 77, 90, 91],
     "rationale": "Second content breadth cohort must retain source-line hits for markdown container discovery, DOM cleanup, and HTML extraction result construction."
+  },
+  {
+    "fileSuffix": "scripts/utils/pageComplexityDetector.js",
+    "lines": [284, 285],
+    "rationale": "Markdown candidate callback failures must retain successful container counts and emit an independent warning under native ESM coverage."
   },
   {
     "fileSuffix": "scripts/content/extractors/MetadataExtractor.js",

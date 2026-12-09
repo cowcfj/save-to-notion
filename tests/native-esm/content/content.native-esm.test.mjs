@@ -21,6 +21,7 @@ const findContentCmsFallbackMock = jest.fn();
 const extractLargestListFallbackMock = jest.fn();
 const metadataExtractMock = jest.fn();
 const markdownExtractMock = jest.fn();
+const markdownFindContainerMock = jest.fn();
 const detectPageComplexityMock = jest.fn();
 const selectExtractorMock = jest.fn();
 const waitForDOMStabilityMock = jest.fn();
@@ -59,6 +60,7 @@ await jest.unstable_mockModule('../../../scripts/content/extractors/MetadataExtr
 await jest.unstable_mockModule('../../../scripts/content/extractors/MarkdownExtractor.js', () => ({
   MarkdownExtractor: {
     extract: markdownExtractMock,
+    findContainer: markdownFindContainerMock,
   },
 }));
 
@@ -121,6 +123,31 @@ afterEach(() => {
 });
 
 describe('content native ESM diagnostics', () => {
+  test.each(['extract', 'extractAsync'])('%s 交付候選並使用選定的 Markdown 容器', async method => {
+    document.body.innerHTML = '<article class="markdown-body">正文</article>';
+    const candidates = document.querySelectorAll('.markdown-body');
+    const complexity = { metrics: { markdownContainers: 1 } };
+    detectPageComplexityMock.mockImplementationOnce((doc, onCandidates) => {
+      onCandidates(candidates);
+      return complexity;
+    });
+    selectExtractorMock.mockReturnValueOnce({ confidence: 100, extractor: 'markdown' });
+    markdownFindContainerMock.mockReturnValueOnce(candidates[0]);
+    markdownExtractMock.mockReturnValueOnce({
+      content: '<p>正文</p>',
+      type: 'html',
+      rawArticle: { byline: 'MarkdownExtractor' },
+    });
+
+    const result = await ContentExtractor[method](document);
+
+    expect(markdownFindContainerMock).toHaveBeenCalledWith(document, candidates);
+    expect(markdownExtractMock).toHaveBeenCalledWith(document, candidates[0]);
+    expect(parseArticleWithReadabilityMock).not.toHaveBeenCalled();
+    expect(result.content).toBe('<p>正文</p>');
+    expect(result.debug.complexity).toBe(complexity);
+  });
+
   test('ContentExtractor executes the standard Readability path with mocked boundary deps', () => {
     const result = ContentExtractor.extract(document);
 
