@@ -71,6 +71,21 @@ describe.each(['extract', 'extractAsync'])('ContentExtractor.%s', method => {
     expectMarkdownQueries(1, []);
   });
 
+  test('表單具名欄位遮蔽 matches 時仍依 selector 優先順序選正文', async () => {
+    document.body.innerHTML = `
+      <form class="docs-content"><input name="matches"></form>
+      <div class="markdown-body"><p>應截取的正文</p></div>
+    `;
+    const form = document.forms[0];
+    // jsdom 未實作瀏覽器的表單具名屬性，補上被遮蔽的 matches 屬性。
+    Object.defineProperty(form, 'matches', { value: form.elements.namedItem('matches') });
+
+    const result = await ContentExtractor[method](document);
+
+    expect(result.content).toBe('<p>應截取的正文</p>');
+    expectMarkdownQueries(1, []);
+  });
+
   test('短文章找不到 Markdown 容器時回退到 Readability', async () => {
     document.body.innerHTML = `<article><p>${articleText.repeat(24)}</p></article>`;
 

@@ -69,7 +69,9 @@ export const MarkdownExtractor = {
 
     for (const selector of TECHNICAL_CONTENT_SELECTORS) {
       const element = candidates
-        ? Array.prototype.find.call(candidates, candidate => candidate.matches(selector))
+        ? Array.prototype.find.call(candidates, candidate =>
+            Element.prototype.matches.call(candidate, selector)
+          )
         : doc.querySelector(selector);
       if (element) {
         Logger.log('Found Markdown container', { selector });
