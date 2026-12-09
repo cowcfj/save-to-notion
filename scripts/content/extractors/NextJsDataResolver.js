@@ -5,10 +5,12 @@ import { NEXTJS_CONFIG } from '../../config/shared/content.js';
  * 搜尋文章候選；只有已解析的 JSON 來源可明確啟用早停。
  *
  * @param {object} data
- * @param {{ earlyStop?: boolean }} options
+ * @param {{ earlyStop?: boolean } | null} [options]
  * @returns {object|null}
  */
-export function findArticleData(data, { earlyStop = false } = {}) {
+export function findArticleData(data, options = {}) {
+  const { earlyStop = false } = options ?? {};
+
   if (!data) {
     return null;
   }

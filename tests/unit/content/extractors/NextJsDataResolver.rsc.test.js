@@ -176,6 +176,13 @@ describe('NextJsDataResolver candidate search modes', () => {
   it.each([null, undefined, {}])('無候選時 early-stop 仍回傳 null：%j', data => {
     expect(NextJsDataResolver.findArticleData(data, { earlyStop: true })).toBeNull();
   });
+
+  it('options 為 null 時保留預設完整搜尋模式', () => {
+    const article = { blocks: [1, 2, 3] };
+    const data = { props: { pageProps: { pageData: article } } };
+
+    expect(NextJsDataResolver.findArticleData(data, null)).toBe(article);
+  });
 });
 
 describe('NextJsDataResolver getPagesRouterData logging', () => {
