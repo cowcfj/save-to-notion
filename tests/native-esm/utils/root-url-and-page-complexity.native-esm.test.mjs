@@ -154,6 +154,27 @@ describe('root URL and page complexity native ESM siblings', () => {
     expect(report.selection.extractor).toBe('markdown');
   });
 
+  test('pageComplexityDetector reads and analyzes the page text once in native ESM', async () => {
+    const { detectPageComplexity } =
+      await import('../../../scripts/utils/pageComplexityDetector.js');
+    document.body.textContent = ' \tGo\u3000go FUNCTION c++\n ';
+    const bodyTextSpy = jest.spyOn(document.body, 'textContent', 'get');
+
+    try {
+      const result = detectPageComplexity(document);
+
+      expect(bodyTextSpy).toHaveBeenCalledTimes(1);
+      expect(result.metrics.textLength).toBe(18);
+      expect(result.technicalFeatures).toEqual({
+        technicalTermCount: 3,
+        technicalRatio: 0.75,
+        isTechnical: true,
+      });
+    } finally {
+      bodyTextSpy.mockRestore();
+    }
+  });
+
   test('pageComplexityDetector routes cluttered media pages to readability', async () => {
     const { detectPageComplexity, selectExtractor } =
       await import('../../../scripts/utils/pageComplexityDetector.js');

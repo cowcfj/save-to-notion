@@ -74,6 +74,29 @@ describe('頁面複雜度檢測器', () => {
       });
       expect(result.isLongForm).toBe(expected.longForm);
     });
+
+    test('每次偵測各讀取一次更新後的正文', () => {
+      document.body.textContent = 'function';
+
+      const firstResult = detectPageComplexity(document);
+      expect(bodyTextSpy).toHaveBeenCalledTimes(1);
+      document.body.textContent = 'plain article';
+      const secondResult = detectPageComplexity(document);
+
+      expect(bodyTextSpy).toHaveBeenCalledTimes(2);
+      expect(firstResult.metrics.textLength).toBe(8);
+      expect(firstResult.technicalFeatures).toEqual({
+        technicalTermCount: 1,
+        technicalRatio: 1,
+        isTechnical: true,
+      });
+      expect(secondResult.metrics.textLength).toBe(13);
+      expect(secondResult.technicalFeatures).toEqual({
+        technicalTermCount: 0,
+        technicalRatio: 0,
+        isTechnical: false,
+      });
+    });
   });
 
   describe('文字分析契約', () => {

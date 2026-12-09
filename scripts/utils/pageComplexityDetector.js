@@ -437,7 +437,7 @@ function _resolvePageUrlAndTitle(document) {
  * @private
  * @param {Document} document - DOM 文檔對象
  * @param {function(NodeListOf<Element>): void} [onMarkdownCandidates] - 接收 Markdown 容器候選
- * @returns {object} 統計後的指標對象
+ * @returns {object} DOM 指標對象，textLength 由 detectPageComplexity 讀取正文後補入
  */
 function _buildPageMetrics(document, onMarkdownCandidates) {
   const { url, title } = _resolvePageUrlAndTitle(document);
