@@ -21,7 +21,7 @@ General language, commit-message, and PR-title conventions are defined in user-l
 - **Build System:** Rollup.js.
 - **Testing:**
   - Unit Logic / DOM Integration: `Jest`，沿用 `jest.config.js` 的 SWC correctness lane 與既有 mocking patterns。
-  - E2E / Browser Integration: `Playwright`。Runner 與 coverage 歸屬以 [`TESTING_GUIDE.md`](../docs/guides/TESTING_GUIDE.md#runner-and-coverage-authority) 為準。
+  - E2E / Browser Integration: `Playwright`。Runner 設定見 [`playwright.config.js`](../playwright.config.js) 與 [`package.json`](../package.json) 的 `test:e2e`；coverage 由 [`jest.native-esm.config.js`](../jest.native-esm.config.js) 的官方 native ESM lane 負責。
 - **API Client:** `@notionhq/client` (version fixed).
 - **Documentation:** Markdown.
 
