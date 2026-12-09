@@ -14,6 +14,26 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 describe.each(['extract', 'extractAsync'])('ContentExtractor.%s', method => {
+  let querySelectorAll;
+  let querySelector;
+
+  beforeEach(() => {
+    querySelectorAll = jest.spyOn(document, 'querySelectorAll');
+    querySelector = jest.spyOn(document, 'querySelector');
+  });
+
+  function expectMarkdownQueries(groupCount, individualSelectors) {
+    const groupedQueries = querySelectorAll.mock.calls.filter(
+      ([selector]) => selector === markdownGroup
+    );
+    const individualQueries = querySelector.mock.calls
+      .map(([selector]) => selector)
+      .filter(selector => TECHNICAL_CONTENT_SELECTORS.includes(selector));
+
+    expect(groupedQueries).toHaveLength(groupCount);
+    expect(individualQueries).toEqual(individualSelectors);
+  }
+
   test('依 selector 優先順序取正文，並清除工具列及事件屬性', async () => {
     document.body.innerHTML = `
       <div class="docs-content"><p>較早的內容</p></div>
@@ -36,6 +56,7 @@ describe.each(['extract', 'extractAsync'])('ContentExtractor.%s', method => {
     });
     expect(result.content.trim()).toBe('<p>應截取的正文</p>');
     expect(result.rawArticle.content).toBe(result.content);
+    expectMarkdownQueries(1, []);
   });
 
   test('同一 selector 命中多個容器時選 DOM 第一個', async () => {
@@ -47,6 +68,7 @@ describe.each(['extract', 'extractAsync'])('ContentExtractor.%s', method => {
     const result = await ContentExtractor[method](document);
 
     expect(result.content).toBe('<p>第一個同優先序的容器</p>');
+    expectMarkdownQueries(1, []);
   });
 
   test('短文章找不到 Markdown 容器時回退到 Readability', async () => {
@@ -58,16 +80,17 @@ describe.each(['extract', 'extractAsync'])('ContentExtractor.%s', method => {
     expect(result.debug.complexity.metrics.markdownContainers).toBe(0);
     expect(result.rawArticle.textContent).toContain(articleText);
     expect(result.content).toContain(articleText);
+    expectMarkdownQueries(1, []);
   });
 
   test('群組查詢失敗時仍以個別 selector 找到 Markdown 正文', async () => {
     document.body.innerHTML = '<div class="markdown-body"><p>由個別查詢找回的正文</p></div>';
-    const querySelectorAll = document.querySelectorAll.bind(document);
-    jest.spyOn(document, 'querySelectorAll').mockImplementation(selector => {
+    const originalQuerySelectorAll = querySelectorAll.getMockImplementation();
+    querySelectorAll.mockImplementation(selector => {
       if (selector === markdownGroup) {
         throw new Error('Markdown 群組查詢失敗');
       }
-      return querySelectorAll(selector);
+      return originalQuerySelectorAll.call(document, selector);
     });
 
     const result = await ContentExtractor[method](document);
@@ -75,6 +98,7 @@ describe.each(['extract', 'extractAsync'])('ContentExtractor.%s', method => {
     expect(result.debug.complexity.metrics.markdownContainers).toBe(0);
     expect(result.content).toBe('<p>由個別查詢找回的正文</p>');
     expect(result.rawArticle.byline).toBe('MarkdownExtractor');
+    expectMarkdownQueries(1, ['.markdown-body']);
   });
 
   test('長文章直接選擇 Readability', async () => {
@@ -85,6 +109,7 @@ describe.each(['extract', 'extractAsync'])('ContentExtractor.%s', method => {
     expect(result.debug.selection.extractor).toBe('readability');
     expect(result.rawArticle.textContent).toContain(articleText);
     expect(result.content).toContain(articleText);
+    expectMarkdownQueries(1, []);
   });
 
   test('Next.js 結構化結果優先於 Markdown，並略過容器查詢', async () => {
@@ -100,8 +125,6 @@ describe.each(['extract', 'extractAsync'])('ContentExtractor.%s', method => {
     script.type = 'application/json';
     script.textContent = JSON.stringify({ props: { initialProps: { pageProps: { article } } } });
     document.body.append(script);
-    const querySelectorAll = jest.spyOn(document, 'querySelectorAll');
-    const querySelector = jest.spyOn(document, 'querySelector');
 
     const result = await ContentExtractor[method](document);
 
@@ -109,10 +132,7 @@ describe.each(['extract', 'extractAsync'])('ContentExtractor.%s', method => {
     expect(result.blocks.map(block => block.paragraph.rich_text[0].text.content)).toEqual(
       paragraphs
     );
-    expect(querySelectorAll).not.toHaveBeenCalledWith(markdownGroup);
-    for (const selector of TECHNICAL_CONTENT_SELECTORS) {
-      expect(querySelector).not.toHaveBeenCalledWith(selector);
-    }
+    expectMarkdownQueries(0, []);
   });
 });
 

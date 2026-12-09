@@ -264,11 +264,13 @@ export function isDocumentation(options = {}) {
  *
  * @param {Document|Element} container - DOM 容器
  * @param {string} selector - CSS 選擇器
+ * @param {function(NodeListOf<Element>): void} [onMatches] - 接收查詢結果
  * @returns {number} 元素數量
  */
-function countElements(container, selector) {
+function countElements(container, selector, onMatches) {
   try {
     const elements = container.querySelectorAll(selector);
+    onMatches?.(elements);
     return Math.max(elements.length, 0);
   } catch (error) {
     Logger.warn(`無法統計元素 ${selector}`, { action: 'countElements', error: error.message });
@@ -426,9 +428,10 @@ function _resolvePageUrlAndTitle(document) {
  *
  * @private
  * @param {Document} document - DOM 文檔對象
+ * @param {function(NodeListOf<Element>): void} [onMarkdownCandidates] - 接收 Markdown 容器候選
  * @returns {object} 統計後的指標對象
  */
-function _buildPageMetrics(document) {
+function _buildPageMetrics(document, onMarkdownCandidates) {
   const { url, title } = _resolvePageUrlAndTitle(document);
   const isDocSite = isDocumentation({ url, title }).isDoc;
 
@@ -438,7 +441,11 @@ function _buildPageMetrics(document) {
     navElements: countElements(document, 'nav, header, footer, aside, .sidebar, .navigation'),
     contentElements: countElements(document, 'article, main, .content, .post, .entry, section'),
     codeBlocks: countElements(document, 'pre, code, .highlight, .codehilite'),
-    markdownContainers: countElements(document, TECHNICAL_CONTENT_SELECTORS.join(', ')),
+    markdownContainers: countElements(
+      document,
+      TECHNICAL_CONTENT_SELECTORS.join(', '),
+      onMarkdownCandidates
+    ),
     images: countElements(document, 'img'),
     videos: countElements(document, 'video, iframe[src*="youtube"], iframe[src*="vimeo"]'),
     textLength: _getDocumentBodyText(document).trim().length,
@@ -554,9 +561,14 @@ function _deriveComplexityFlags(metrics, technicalFeatures) {
   };
 }
 
-export function detectPageComplexity(document = globalThis.document) {
+/**
+ * @param {Document} [document] - DOM 文檔對象
+ * @param {function(NodeListOf<Element>): void} [onMarkdownCandidates] - 接收 Markdown 容器候選
+ * @returns {object} 頁面複雜度分析結果
+ */
+export function detectPageComplexity(document = globalThis.document, onMarkdownCandidates) {
   try {
-    const metrics = _buildPageMetrics(document);
+    const metrics = _buildPageMetrics(document, onMarkdownCandidates);
     const technicalFeatures = hasTechnicalFeatures(document);
     return _deriveComplexityFlags(metrics, technicalFeatures);
   } catch (error) {

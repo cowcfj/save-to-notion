@@ -124,7 +124,7 @@ describe('content native ESM diagnostics', () => {
   test('ContentExtractor executes the standard Readability path with mocked boundary deps', () => {
     const result = ContentExtractor.extract(document);
 
-    expect(detectPageComplexityMock).toHaveBeenCalledWith(document);
+    expect(detectPageComplexityMock).toHaveBeenCalledWith(document, expect.any(Function));
     expect(parseArticleWithReadabilityMock).toHaveBeenCalledWith(document);
     expect(metadataExtractMock).toHaveBeenCalledWith(
       document,

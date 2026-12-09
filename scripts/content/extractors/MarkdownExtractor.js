@@ -25,14 +25,15 @@ export const MarkdownExtractor = {
    * 嘗試提取 Markdown 內容
    *
    * @param {Document} doc
+   * @param {Element|null} [container] - 已選定的容器，null 表示查無容器
    * @returns {object | null} { content, type: 'html', rawArticle }
    */
-  extract(doc) {
+  extract(doc, container) {
     Logger.log('Executing MarkdownExtractor');
 
-    // 1. 尋找最佳容器
-    const container = this.findContainer(doc);
-    if (!container) {
+    // 1. 使用上游選定的容器，或從文件中查找
+    const contentContainer = container === undefined ? this.findContainer(doc) : container;
+    if (!contentContainer) {
       Logger.warn(
         'MarkdownExtractor activated but no valid container found using strict selectors.'
       );
@@ -40,7 +41,7 @@ export const MarkdownExtractor = {
     }
 
     // 2. 克隆並清洗 DOM
-    const cleanedContainer = this.cleanDOM(container);
+    const cleanedContainer = this.cleanDOM(contentContainer);
 
     // 3. 返回結果
     return {
@@ -58,11 +59,18 @@ export const MarkdownExtractor = {
    * 尋找內容容器
    *
    * @param {Document} doc - DOM Document
+   * @param {NodeListOf<Element>} [candidates] - 群組查詢取得的容器候選，依 DOM 順序排列
    * @returns {Element|null} The found container element or null
    */
-  findContainer(doc) {
+  findContainer(doc, candidates) {
+    if (candidates?.length === 0) {
+      return null;
+    }
+
     for (const selector of TECHNICAL_CONTENT_SELECTORS) {
-      const element = doc.querySelector(selector);
+      const element = candidates
+        ? Array.prototype.find.call(candidates, candidate => candidate.matches(selector))
+        : doc.querySelector(selector);
       if (element) {
         Logger.log('Found Markdown container', { selector });
         return element;
