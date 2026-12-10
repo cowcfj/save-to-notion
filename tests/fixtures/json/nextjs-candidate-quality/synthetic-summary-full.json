@@ -4,6 +4,16 @@
     "sourceKind": "synthetic-control",
     "evidenceClass": "synthetic-control",
     "framework": "nextjs-pages-router",
+    "candidateEvidence": {
+      "0:props.pageProps.pageData": {
+        "classification": "same-article-summary-full",
+        "reason": "synthetic pageData is the summary candidate for the same article"
+      },
+      "0:props.pageProps.article": {
+        "classification": "same-article-summary-full",
+        "reason": "synthetic article is the full candidate for the same article"
+      }
+    },
     "identityEvidence": {
       "classification": "same-article-summary-full",
       "reason": "synthetic fixture intentionally assigns the same article identity"

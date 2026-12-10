@@ -1,6 +1,6 @@
 {
   "_meta": {
-    "sourceStatus": "SUCCESS",
+    "sourceStatus": "NO_STATE_FOUND",
     "sourceKind": "public-observation",
     "evidenceClass": "public-observation",
     "framework": "nextjs-app-router",
@@ -14,7 +14,7 @@
     ],
     "identityEvidence": {
       "classification": "unresolved",
-      "reason": "Current ARTICLE_PATHS do not identify the page's generic article records"
+      "reason": "Observed RSC fragments were summarized but no replayable payload state was retained"
     },
     "confidence": 0.8
   },
@@ -26,7 +26,5 @@
     "wafStatus": "clear",
     "captureTimestamp": "2026-12-10T00:00:00Z"
   },
-  "payload": {
-    "appRouterFragments": []
-  }
+  "payload": null
 }

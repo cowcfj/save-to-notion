@@ -4,6 +4,12 @@
     "sourceKind": "public-observation",
     "evidenceClass": "dynamic-dom-multi-article",
     "framework": "nextjs-pages-router",
+    "candidateEvidence": {
+      "0:props.initialProps.pageProps.article": {
+        "classification": "same-article-equivalent",
+        "reason": "initial structured payload matches the captured article ID"
+      }
+    },
     "payloadSources": [
       {
         "kind": "next-data",
