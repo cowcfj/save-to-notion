@@ -31,7 +31,7 @@ reviews:
   auto_review:
     enabled: true
     incremental_review: true
-    pause_after_reviewed_commits: 5
+    pause_after_reviewed_commits: 0
     drafts: false
   output:
     review_info: true
