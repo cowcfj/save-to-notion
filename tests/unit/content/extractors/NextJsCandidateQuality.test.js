@@ -98,6 +98,8 @@ describe('Next.js candidate quality investigation analyzer', () => {
     expect(blockedReport).toMatchObject({ status: 'BLOCKED', wafStatus: 'blocked' });
     expect(publicReport).toMatchObject({ status: 'NO_STATE_FOUND', wafStatus: 'clear' });
     expect(blockedReport.status).not.toBe(publicReport.status);
+    expect(blockedReport).not.toHaveProperty('candidates');
+    expect(publicReport).not.toHaveProperty('currentResolver');
   });
 
   test('records HK01 infinite-scroll articles as different content, not a fuller candidate', async () => {
@@ -227,6 +229,16 @@ describe('Next.js candidate quality investigation analyzer', () => {
     expect(report.candidates[0]).toMatchObject({ rawTextLength: 14, convertedTextLength: 14 });
   });
 
+  test('matches production HTML semantics for paragraph text while retaining decoded fields', async () => {
+    const fixture = loadFixture(path.join(fixtureRoot, 'synthetic-summary-full.json'), fixtureRoot);
+    fixture.payload.props.pageProps.pageData = {
+      blocks: [{ blockType: 'paragraph', text: '使用 <Component>' }],
+    };
+    const report = await analyzeFixture(fixture);
+
+    expect(report.candidates[0]).toMatchObject({ rawTextLength: 3, convertedTextLength: 3 });
+  });
+
   test('assigns zero text length to textless image and metadata blocks', async () => {
     const fixture = loadFixture(path.join(fixtureRoot, 'synthetic-summary-full.json'), fixtureRoot);
     fixture.payload.props.pageProps.pageData = {
@@ -259,6 +271,8 @@ describe('Next.js candidate quality investigation analyzer', () => {
       status,
       payloadSource: fixture._meta.payloadSources || [],
       identityEvidence: fixture._meta.identityEvidence,
+      sourceKind: fixture._meta.sourceKind,
+      evidenceClass: fixture._meta.evidenceClass,
     });
     expect(report.currentResolver).toEqual({
       earlyStopResult: null,
@@ -294,6 +308,23 @@ describe('Next.js candidate quality investigation analyzer', () => {
         classification: 'different-content',
       }),
     ]);
+  });
+
+  test('retains unusable metadata candidates without reporting resolver success', async () => {
+    const fixture = loadFixture(path.join(fixtureRoot, 'synthetic-summary-full.json'), fixtureRoot);
+    fixture.payload = {
+      props: { pageProps: { article: { title: '只有 metadata', author: '作者' } } },
+    };
+    const report = await analyzeFixture(fixture);
+
+    expect(report).toMatchObject({
+      status: 'NO_CONTENT_PATHS',
+      candidateCount: 1,
+      sourceKind: 'synthetic-control',
+      evidenceClass: 'synthetic-control',
+      candidates: [expect.objectContaining({ usableByCurrentRule: false })],
+      currentResolver: { earlyStopResult: null, completeTraversalResult: null },
+    });
   });
 
   test('keeps heuristic resolver results when no configured article path matches', async () => {

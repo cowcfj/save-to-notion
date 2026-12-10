@@ -260,6 +260,8 @@ async function collectAnalysis(fixture, fixturePath) {
     finalUrl: fixture.capture.finalUrl || null,
     title: fixture.capture.title || null,
     framework: fixture._meta.framework || 'unknown',
+    sourceKind: fixture._meta.sourceKind || 'unknown',
+    evidenceClass: fixture._meta.evidenceClass || 'unknown',
     payloadSource: fixture._meta.payloadSources || [],
     identityEvidence: fixture._meta.identityEvidence || null,
   };
@@ -304,7 +306,7 @@ async function collectAnalysis(fixture, fixturePath) {
   const findResult = result => entries.find(entry => entry.value === result)?.row ?? null;
   return {
     ...base,
-    status: candidates.length > 0 ? 'SUCCESS' : 'NO_CONTENT_PATHS',
+    status: early || complete ? 'SUCCESS' : 'NO_CONTENT_PATHS',
     candidateCount: candidates.length,
     candidates,
     earlyStopResult: early ? { ...findResult(early), rawReference: 'fixture-payload' } : null,
@@ -313,8 +315,10 @@ async function collectAnalysis(fixture, fixturePath) {
 }
 
 export async function summarizeCapture(fixture, fixturePath = '<fixture>') {
-  const analysis = await collectAnalysis(fixture, fixturePath);
-  const { candidates, earlyStopResult, completeTraversalResult, ...summary } = analysis;
+  const summary = await collectAnalysis(fixture, fixturePath);
+  delete summary.candidates;
+  delete summary.earlyStopResult;
+  delete summary.completeTraversalResult;
   return summary;
 }
 
