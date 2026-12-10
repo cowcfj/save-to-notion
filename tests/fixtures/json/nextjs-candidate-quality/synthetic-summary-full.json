@@ -1,0 +1,38 @@
+{
+  "_meta": {
+    "sourceStatus": "SUCCESS",
+    "sourceKind": "synthetic-control",
+    "evidenceClass": "synthetic-control",
+    "framework": "nextjs-pages-router",
+    "identityEvidence": {
+      "classification": "same-article-summary-full",
+      "reason": "synthetic fixture intentionally assigns the same article identity"
+    }
+  },
+  "capture": {
+    "url": "https://fixture.invalid/article",
+    "finalUrl": "https://fixture.invalid/article",
+    "title": "Fixture article",
+    "canonical": "https://fixture.invalid/article",
+    "wafStatus": "clear",
+    "captureTimestamp": "2026-12-10T00:00:00Z"
+  },
+  "payload": {
+    "props": {
+      "pageProps": {
+        "pageData": {
+          "title": "Fixture article",
+          "body": "<p>摘要</p>"
+        },
+        "article": {
+          "title": "Fixture article",
+          "blocks": [
+            { "blockType": "paragraph", "text": "第一段" },
+            { "blockType": "paragraph", "text": "第二段" },
+            { "blockType": "paragraph", "text": "第三段" }
+          ]
+        }
+      }
+    }
+  }
+}
