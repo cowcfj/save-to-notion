@@ -140,7 +140,7 @@ const RAW_METADATA_KEYS = new Set([
 ]);
 
 function collectRawText(value, key = '', seen = new Set(), plainText = false) {
-  const decodedText = plainText || key === 'summary' || key === 'htmlTokens';
+  const decodedText = plainText || key === 'summary' || key === 'htmlTokens' || key === 'text';
   if (typeof value === 'string') {
     if (!RAW_TEXT_KEYS.has(key)) return '';
     return decodedText ? value : stripMarkup(value);

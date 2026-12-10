@@ -236,7 +236,7 @@ describe('Next.js candidate quality investigation analyzer', () => {
     };
     const report = await analyzeFixture(fixture);
 
-    expect(report.candidates[0]).toMatchObject({ rawTextLength: 3, convertedTextLength: 3 });
+    expect(report.candidates[0]).toMatchObject({ rawTextLength: 14, convertedTextLength: 3 });
   });
 
   test('assigns zero text length to textless image and metadata blocks', async () => {

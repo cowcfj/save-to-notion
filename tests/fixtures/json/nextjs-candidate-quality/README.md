@@ -15,6 +15,6 @@
 
 使用 `node tools/analyze-nextjs-candidate-fixtures.mjs --fixtures tests/fixtures/json/nextjs-candidate-quality --output /tmp/nextjs-candidate-quality.json` 產生報告。loader 必須同時收到 fixture 路徑與核准的 fixture root，只接受 root 內的 regular JSON file；CLI 跳過目錄、symlink 與非 JSON 項目。報告也會保留 production resolver 找到的 heuristic 候選，並標明 `candidateSource`。`rawTextLength` 累計正文欄位的文字，包含 summary 與 htmlTokens；`convertedTextLength` 只累計輸出 block 的 rich text/caption，不計 JSON 結構或 metadata。
 
-summary／htmlTokens 是已解碼純文字，統計 MUST 保留 `<Component>` 等字面內容；paragraph 的 `text` 則按現行 converter 的 HTML 欄位語意去除標籤。
+summary／htmlTokens／paragraph `text` 是 source plain text，統計 MUST 保留 `<Component>` 等字面內容；converted block 仍按現行 converter 的 HTML 欄位語意處理 paragraph `text`，所以 source 與 converted 長度可能不同。
 
 output 必須是 fixture root 外、父目錄已存在的 `.json` 路徑，且不得是目錄或 symlink。CLI 以同目錄暫存檔及 rename 替換報告，並以 `<output>.lock` 拒絕同一 output 的同時執行。若程序被強制終止，原報告仍保留；確認該程序已停止後，可移除殘留 lock 與暫存檔再重跑。
