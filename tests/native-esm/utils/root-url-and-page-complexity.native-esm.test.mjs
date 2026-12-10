@@ -47,6 +47,30 @@ describe('root URL and page complexity native ESM siblings', () => {
     restoreAnalytics();
   });
 
+  test('候選回呼失敗仍保留長文的 Markdown 容器計數與策略', async () => {
+    const { detectPageComplexity, selectExtractor } =
+      await import('../../../scripts/utils/pageComplexityDetector.js');
+    const { default: Logger } = await import('../../../scripts/utils/Logger.js');
+    document.body.innerHTML = `<article class="markdown-body">${'文章正文'.repeat(1500)}</article>`;
+    const warn = jest.spyOn(Logger, 'warn').mockImplementation(() => {});
+    const callback = jest.fn(() => {
+      throw new Error('候選交付失敗');
+    });
+    try {
+      const result = detectPageComplexity(document, callback);
+      expect(callback).toHaveBeenCalledTimes(1);
+      expect(callback.mock.calls[0][0][0]).toBe(document.querySelector('.markdown-body'));
+      expect(result.isLongForm).toBe(true);
+      expect(result.metrics.markdownContainers).toBe(1);
+      expect(selectExtractor(result).extractor).toBe('markdown');
+      expect(warn).toHaveBeenCalledWith('無法交付 Markdown 容器候選', {
+        action: 'detectPageComplexity',
+      });
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   test('urlUtils normalizes noisy URLs and resolves stable storage URLs', async () => {
     const {
       buildStableUrlFromNextData,
@@ -128,6 +152,27 @@ describe('root URL and page complexity native ESM siblings', () => {
       })
     );
     expect(report.selection.extractor).toBe('markdown');
+  });
+
+  test('pageComplexityDetector reads and analyzes the page text once in native ESM', async () => {
+    const { detectPageComplexity } =
+      await import('../../../scripts/utils/pageComplexityDetector.js');
+    document.body.textContent = ' \tGo\u3000go FUNCTION c++\n ';
+    const bodyTextSpy = jest.spyOn(document.body, 'textContent', 'get');
+
+    try {
+      const result = detectPageComplexity(document);
+
+      expect(bodyTextSpy).toHaveBeenCalledTimes(1);
+      expect(result.metrics.textLength).toBe(18);
+      expect(result.technicalFeatures).toEqual({
+        technicalTermCount: 3,
+        technicalRatio: 0.75,
+        isTechnical: true,
+      });
+    } finally {
+      bodyTextSpy.mockRestore();
+    }
   });
 
   test('pageComplexityDetector routes cluttered media pages to readability', async () => {
