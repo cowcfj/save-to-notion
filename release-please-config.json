@@ -16,6 +16,7 @@
         "promo-images/",
         "coverage/",
         ".coderabbit.yaml",
+        ".coderabbit/",
         ".deepsource.toml",
         ".pr_agent.toml",
         ".prettierrc",
