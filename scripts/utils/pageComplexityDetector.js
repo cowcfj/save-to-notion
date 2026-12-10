@@ -573,7 +573,7 @@ function _deriveComplexityFlags(metrics, technicalFeatures) {
  * @param {function(NodeListOf<Element>): void} [onMarkdownCandidates] - 接收 Markdown 容器候選
  * @returns {object} 頁面複雜度分析結果
  */
-export function detectPageComplexity(document = globalThis.document, onMarkdownCandidates) {
+export function detectPageComplexity(document = globalThis.document, onMarkdownCandidates = null) {
   try {
     const metrics = _buildPageMetrics(document, onMarkdownCandidates);
     const rawText = _getDocumentBodyText(document);

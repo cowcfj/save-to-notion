@@ -36,6 +36,17 @@ function createComplexity(overrides = {}) {
 }
 
 describe('root URL and page complexity native ESM siblings', () => {
+  beforeEach(() => {
+    document.title = '';
+    document.body.innerHTML = '';
+    history.replaceState(null, '', '/');
+    restoreAnalytics();
+  });
+
+  afterEach(() => {
+    restoreAnalytics();
+  });
+
   test('候選回呼失敗仍保留長文的 Markdown 容器計數與策略', async () => {
     const { detectPageComplexity, selectExtractor } =
       await import('../../../scripts/utils/pageComplexityDetector.js');
@@ -58,17 +69,6 @@ describe('root URL and page complexity native ESM siblings', () => {
     } finally {
       warn.mockRestore();
     }
-  });
-
-  beforeEach(() => {
-    document.title = '';
-    document.body.innerHTML = '';
-    history.replaceState(null, '', '/');
-    restoreAnalytics();
-  });
-
-  afterEach(() => {
-    restoreAnalytics();
   });
 
   test('urlUtils normalizes noisy URLs and resolves stable storage URLs', async () => {
