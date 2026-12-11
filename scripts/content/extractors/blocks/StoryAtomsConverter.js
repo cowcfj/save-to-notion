@@ -5,11 +5,6 @@
 
 import Logger from '../../../utils/Logger.js';
 
-const STORY_ATOM_BUILDERS = {
-  text: (atom, deps) => createBlockFromTextAtom(atom, deps),
-  image: (atom, deps) => createBlockFromImageAtom(atom, deps),
-};
-
 /**
  * 轉換 Yahoo storyAtoms 為 Notion Blocks
  *
@@ -30,8 +25,22 @@ function buildStoryAtomBlock(atom, deps) {
   if (!atom || typeof atom !== 'object') {
     return null;
   }
-  const builder = STORY_ATOM_BUILDERS[atom.type];
-  return builder ? builder(atom, deps) : null;
+  const { type } = atom;
+  if (typeof type !== 'string') {
+    return null;
+  }
+
+  switch (type) {
+    case 'text': {
+      return createBlockFromTextAtom(atom, deps);
+    }
+    case 'image': {
+      return createBlockFromImageAtom(atom, deps);
+    }
+    default: {
+      return null;
+    }
+  }
 }
 
 /**
