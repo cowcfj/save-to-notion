@@ -30,8 +30,11 @@ function buildStoryAtomBlock(atom, deps) {
   if (!atom || typeof atom !== 'object') {
     return null;
   }
-  const builder = STORY_ATOM_BUILDERS[atom.type];
-  return builder ? builder(atom, deps) : null;
+  const { type } = atom;
+  if (typeof type !== 'string' || !Object.hasOwn(STORY_ATOM_BUILDERS, type)) {
+    return null;
+  }
+  return STORY_ATOM_BUILDERS[type](atom, deps);
 }
 
 /**

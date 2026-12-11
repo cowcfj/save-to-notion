@@ -628,8 +628,8 @@
   },
   {
     "fileSuffix": "scripts/content/extractors/blocks/StoryAtomsConverter.js",
-    "lines": [22, 26, 33, 34, 44, 49, 55, 57, 63, 76, 80, 92, 93, 99, 105, 107, 116, 117],
-    "rationale": "Second content breadth cohort must retain source-line hits for StoryAtoms text/image conversion, heading mapping, rich text construction, and image URL extraction."
+    "lines": [22, 26, 33, 34, 35, 37, 47, 52, 58, 60, 66, 79, 83, 95, 96, 102, 108, 110, 119, 120],
+    "rationale": "StoryAtoms text/image conversion, invalid-type rejection without coercion, heading mapping, rich text construction, and image URL extraction must retain source-line hits."
   },
   {
     "fileSuffix": "scripts/content/extractors/temporaryImagePlaceholder.js",
