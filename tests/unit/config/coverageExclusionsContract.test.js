@@ -184,8 +184,14 @@ describe('coverage exclusion contract', () => {
     const sonarProperties = readSonarProperties();
 
     const sources = readCommaSeparatedSonarProperty(sonarProperties, 'sonar.sources');
+    const javascriptSuffixes = readCommaSeparatedSonarProperty(
+      sonarProperties,
+      'sonar.javascript.file.suffixes'
+    );
+
     expect(sources).toEqual(expect.arrayContaining(['scripts', 'pages', 'site']));
     expect(sources).toHaveLength(3);
+    expect(javascriptSuffixes).toContain('.js');
   });
 
   test('Sonar source exclusions do not suppress test debt governance', () => {

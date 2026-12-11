@@ -285,7 +285,18 @@ export default [
     rules: {},
   },
   {
-    files: ['scripts/content/**/*.js', 'scripts/highlighter/**/*.js', 'scripts/performance/**/*.js'],
+    files: ['scripts/**/*.js', 'pages/**/*.js', 'site/**/*.js'],
+    rules: {
+      // 此範圍由 Sonar S3776（threshold=15）主責；其他路徑保留本地檢查。
+      'sonarjs/cognitive-complexity': 'off',
+    },
+  },
+  {
+    files: [
+      'scripts/content/**/*.js',
+      'scripts/highlighter/**/*.js',
+      'scripts/performance/**/*.js',
+    ],
     rules: {
       'no-restricted-imports': [
         'error',
