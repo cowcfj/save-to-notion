@@ -1,8 +1,4 @@
-/**
- * @jest-environment jsdom
- *
- * FloatingRailUI.js 單元測試
- */
+/** @jest-environment jsdom */
 
 import { jest } from '@jest/globals';
 import { registerUiTokenConstantsMock } from './uiTokenConstantsMock.js';
@@ -16,6 +12,7 @@ let applySelectedColor;
 let applyHighlightActive;
 let showColorPalette;
 let hideColorPalette;
+let positionRailPopover;
 
 beforeAll(async () => {
   ({
@@ -26,7 +23,25 @@ beforeAll(async () => {
     applyHighlightActive,
     showColorPalette,
     hideColorPalette,
+    positionRailPopover,
   } = await import('../../../../scripts/highlighter/ui/FloatingRailUI.js'));
+});
+
+describe('positionRailPopover', () => {
+  test.each([null, undefined])('缺少浮層元素時不應拋錯：%s', popover => {
+    expect(() => positionRailPopover(popover)).not.toThrow();
+  });
+
+  test.each([
+    { left: -200, top: -20, right: -100, bottom: 80, x: 208, y: 28 },
+    { left: 1000, top: 740, right: 1100, bottom: 840, x: -84, y: -80 },
+    { left: 30, top: 40, right: 130, bottom: 140, x: 0, y: 0 },
+  ])('浮層在 viewport 內保留 8px 邊界：$left / $top', bounds => {
+    const popover = document.createElement('div');
+    popover.getBoundingClientRect = () => ({ ...bounds, width: 100, height: 100 });
+    positionRailPopover(popover);
+    expect(popover.style.translate).toBe(`${bounds.x}px ${bounds.y}px`);
+  });
 });
 
 function createMockContainer() {
@@ -287,9 +302,11 @@ describe('applyHighlightActive', () => {
 
     applyHighlightActive(btn, true);
     expect(btn.dataset.highlightState).toBe('active');
+    expect(btn.getAttribute('aria-pressed')).toBe('true');
 
     applyHighlightActive(btn, false);
     expect(btn.dataset.highlightState).toBe('inactive');
+    expect(btn.getAttribute('aria-pressed')).toBe('false');
   });
 
   test('inactive 時應移除 active class 並更新 label', () => {

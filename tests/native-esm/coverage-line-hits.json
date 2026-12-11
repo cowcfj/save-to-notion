@@ -16,7 +16,7 @@
   },
   {
     "fileSuffix": "scripts/highlighter/ui/styles/floatingRailStyles.js",
-    "lines": [19, 536],
+    "lines": [20, 65],
     "rationale": "getRailThemeVars and getFloatingRailCSS style generators must retain source-line hits."
   },
   {
@@ -26,7 +26,7 @@
   },
   {
     "fileSuffix": "scripts/highlighter/ui/FloatingRail.js",
-    "lines": [75, 145],
+    "lines": [76, 145],
     "rationale": "FloatingRail constructor and initialize must retain source-line hits."
   },
   {
@@ -431,7 +431,8 @@
     "fileSuffix": "scripts/highlighter/ui/FloatingRailUI.js",
     "lines": [
       14, 15, 17, 19, 23, 24, 28, 29, 30, 34, 38, 43, 48, 54, 56, 59, 60, 61, 66, 71, 72, 78, 81,
-      86, 87, 88, 91, 93, 94, 95, 99, 103, 104, 105, 114, 116, 120, 122
+      86, 87, 88, 91, 93, 94, 95, 99, 103, 104, 105, 114, 116, 117, 122, 125, 126, 127, 128, 129,
+      130, 133, 135
     ],
     "rationale": "Highlighter native ESM cohort must retain source-line hits for FloatingRailUI DOM lookup, rail state rendering, save/sync icon swap, color selection, highlight active state, and palette visibility."
   },
