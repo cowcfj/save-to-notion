@@ -1,5 +1,19 @@
 # 變更日誌 (CHANGELOG)
 
+## [2.82.2](https://github.com/cowcfj/save-to-notion/compare/v2.82.1...v2.82.2) (2026-12-11)
+
+
+### ♻️ 代碼重構
+
+* address Sonar page complexity findings ([#896](https://github.com/cowcfj/save-to-notion/issues/896)) ([fe1052b](https://github.com/cowcfj/save-to-notion/commit/fe1052b8e904eda225895b9296bca0c55eb67850))
+* reuse detected markdown content containers ([#890](https://github.com/cowcfj/save-to-notion/issues/890)) ([7d5e433](https://github.com/cowcfj/save-to-notion/commit/7d5e433944cd1a6325a446215fc7931f91d6317c))
+* reuse page text in complexity detection ([#892](https://github.com/cowcfj/save-to-notion/issues/892)) ([bc76945](https://github.com/cowcfj/save-to-notion/commit/bc76945edccf188008b598e8dd679e2be0535af9))
+
+
+### ⚡ 效能優化
+
+* stop parsed Next.js candidate searches early ([#893](https://github.com/cowcfj/save-to-notion/issues/893)) ([16ad3d6](https://github.com/cowcfj/save-to-notion/commit/16ad3d6bb9f6014d98ab1654451d31cbe040bbfd))
+
 ## [2.82.1](https://github.com/cowcfj/save-to-notion/compare/v2.82.0...v2.82.1) (2026-12-08)
 
 
