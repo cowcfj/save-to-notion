@@ -214,6 +214,7 @@ export class FloatingRail {
     if (this.stateManager.currentState === RailStates.COLLAPSED) {
       this.expand();
     }
+    this._positionVisiblePopovers();
   }
 
   hide() {

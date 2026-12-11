@@ -175,6 +175,36 @@ test('centered palette in 200px viewport keeps toggle clickable', async ({
   }
 });
 
+test('dismissed rail recalculates popovers after resize and reveal', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  const { host, worker, tabId } = await mountRail({ page, context, extensionId }, 'light', 'white');
+  await worker.evaluate(async tabId => {
+    await chrome.scripting.executeScript({
+      target: { tabId },
+      func: () => globalThis.HighlighterV2.rail.dismiss(),
+    });
+  }, tabId);
+  await expect(host).toBeHidden();
+  await page.setViewportSize({ width: 360, height: 500 });
+  await worker.evaluate(() => chrome.storage.sync.set({ floatingRailPosition: 'top' }));
+  await expect(host).toHaveCSS('--rail-top', '25%');
+  await worker.evaluate(async tabId => {
+    await chrome.scripting.executeScript({
+      target: { tabId },
+      func: () => globalThis.HighlighterV2.rail.undismiss(),
+    });
+  }, tabId);
+  await expect(host).toHaveAttribute('data-popover-side', 'left');
+  const toggle = host.locator('[data-action="highlight"]');
+  await toggle.hover();
+  await expectInViewport(host.getByRole('radiogroup'), page);
+  await toggle.click({ timeout: 2000 });
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('long error remains open while crossing gap and scrolling', async ({
   page,
   context,
@@ -316,10 +346,20 @@ for (const scheme of ['light', 'dark']) {
           'aria-pressed',
           'true'
         );
-        const check = await host
-          .locator('.color-indicator')
-          .evaluate(el => getComputedStyle(el, '::before').display);
-        expect(check).toBe('block');
+        const check = await host.locator('.color-indicator').evaluate(el => ({
+          display: getComputedStyle(el, '::before').display,
+          color: getComputedStyle(el, '::before').borderColor,
+          background: getComputedStyle(el).backgroundColor,
+        }));
+        expect(check.display).toBe('block');
+        expect(check.color).toBe('rgb(30, 41, 59)');
+        if (color === 'blue') {
+          expect(check.background).toBe('rgb(204, 231, 255)');
+        }
+        await info.attach(`${color}-checkmark`, {
+          body: JSON.stringify(check),
+          contentType: 'application/json',
+        });
         await expect(host.locator('.color-indicator')).toHaveCSS('transition-duration', '0s');
         await capture(page, info, `${scheme}-white-${color}-active-${size}`);
         await host.locator('[data-action="highlight"]').click();
@@ -350,7 +390,12 @@ for (const scheme of ['light', 'dark']) {
       range.selectNodeContents(el);
       const text = range.getBoundingClientRect();
       const box = el.getBoundingClientRect();
-      if (text.left < box.left || text.right > box.right || text.bottom > box.bottom) {
+      if (
+        text.left < box.left ||
+        text.right > box.right ||
+        text.top < box.top ||
+        text.bottom > box.bottom
+      ) {
         throw new Error('錯誤文字超出 tooltip');
       }
     });

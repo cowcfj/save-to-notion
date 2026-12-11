@@ -322,6 +322,31 @@ describe('FloatingRail lifecycle', () => {
   });
 
   describe('show / hide', () => {
+    test.each([
+      { hide: 'hide', reveal: 'show' },
+      { hide: 'dismiss', reveal: 'undismiss' },
+    ])('$reveal 在隱藏期間 resize 及更新設定後應重新量測浮層方向', async ({ hide, reveal }) => {
+      const rail = new FloatingRail(manager);
+      await rail.initialize();
+      jest
+        .spyOn(rail.host, 'getBoundingClientRect')
+        .mockImplementation(() =>
+          rail.host.style.display === 'none'
+            ? { left: 0, right: 0, width: 0, height: 0 }
+            : { left: innerWidth - 60, right: innerWidth - 16, width: 44, height: 220 }
+        );
+      rail[hide]();
+      globalThis.dispatchEvent(new Event('resize'));
+      rail._applyDisplaySettings({ position: 'top', size: 'small' });
+
+      rail[reveal]();
+
+      expect(rail.host.dataset.popoverSide).toBe('left');
+      expect(rail.host.style.getPropertyValue('--rail-popover-max-width')).toBe(
+        `${innerWidth - 76}px`
+      );
+    });
+
     test('show 應顯示 host 並展開', async () => {
       const rail = new FloatingRail(manager);
       await rail.initialize();
