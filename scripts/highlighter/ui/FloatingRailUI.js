@@ -114,7 +114,20 @@ export function applyHighlightActive(highlightBtn, isActive) {
 export function showColorPalette(palette) {
   if (palette) {
     palette.classList.add('visible');
+    positionRailPopover(palette);
   }
+}
+
+export function positionRailPopover(popover) {
+  if (!popover) {
+    return;
+  }
+  popover.style.translate = 'none';
+  const bounds = popover.getBoundingClientRect();
+  const margin = 8;
+  const x = Math.max(margin - bounds.left, Math.min(0, innerWidth - margin - bounds.right));
+  const y = Math.max(margin - bounds.top, Math.min(0, innerHeight - margin - bounds.bottom));
+  popover.style.translate = `${x}px ${y}px`;
 }
 
 export function hideColorPalette(palette) {

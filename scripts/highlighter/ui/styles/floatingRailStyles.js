@@ -31,6 +31,9 @@ export function getRailThemeVars() {
       --rail-color-action-manage-hover: ${color.actionManageHover};
       --rail-color-primary: ${color.primary};
       --rail-color-danger: ${color.danger};
+      --rail-error-surface: ${UI_TOKENS.status.errorBg};
+      --rail-error-text: ${UI_TOKENS.status.errorText};
+      --rail-error-border: ${UI_TOKENS.status.errorBorder};
 
       --rail-glow-brand: ${hexToRgba(color.brand, 0.35)};
       --rail-glow-action-save: ${hexToRgba(color.actionSave, 0.35)};
@@ -384,7 +387,10 @@ export function getRailActionTooltipCSS() {
       padding: 2px ${spacing.sm};
       border-radius: ${radius.sm};
       font-size: 12px;
-      white-space: nowrap;
+      width: max-content;
+      max-width: min(280px, var(--rail-popover-max-width, calc(100vw - 72px)));
+      white-space: normal;
+      overflow-wrap: anywhere;
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.15s ease;
@@ -497,12 +503,19 @@ export function getRailStatusAndTooltipCSS() {
       right: calc(100% + ${spacing.sm});
       top: 50%;
       transform: translateY(-50%) translateX(4px);
-      background: var(--rail-color-danger);
-      color: var(--rail-color-white);
+      background: var(--rail-error-surface);
+      color: var(--rail-error-text);
+      border: 1px solid var(--rail-error-border);
       padding: 4px ${spacing.sm};
       border-radius: ${radius.sm};
       font-size: 12px;
-      white-space: nowrap;
+      width: max-content;
+      max-width: min(280px, var(--rail-popover-max-width, calc(100vw - 72px)));
+      max-height: calc(100vh - 16px);
+      overflow: auto;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      z-index: 3;
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.2s ease, transform 0.2s ease;
@@ -512,6 +525,13 @@ export function getRailStatusAndTooltipCSS() {
       opacity: 1;
       transform: translateY(-50%) translateX(0);
       pointer-events: auto;
+    }
+
+    :host([data-popover-side="right"]) .color-palette,
+    :host([data-popover-side="right"]) .rail-error-tooltip,
+    :host([data-popover-side="right"]) .rail-action-btn[aria-label]::after {
+      left: calc(100% + ${spacing.sm});
+      right: auto;
     }
 
   `;

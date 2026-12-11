@@ -16,6 +16,7 @@ let applySelectedColor;
 let applyHighlightActive;
 let showColorPalette;
 let hideColorPalette;
+let positionRailPopover;
 
 beforeAll(async () => {
   ({
@@ -26,7 +27,21 @@ beforeAll(async () => {
     applyHighlightActive,
     showColorPalette,
     hideColorPalette,
+    positionRailPopover,
   } = await import('../../../../scripts/highlighter/ui/FloatingRailUI.js'));
+});
+
+describe('positionRailPopover', () => {
+  test.each([
+    { left: -200, top: -20, right: -100, bottom: 80, x: 208, y: 28 },
+    { left: 1000, top: 740, right: 1100, bottom: 840, x: -84, y: -80 },
+    { left: 30, top: 40, right: 130, bottom: 140, x: 0, y: 0 },
+  ])('浮層在 viewport 內保留 8px 邊界：$left / $top', bounds => {
+    const popover = document.createElement('div');
+    popover.getBoundingClientRect = () => ({ ...bounds, width: 100, height: 100 });
+    positionRailPopover(popover);
+    expect(popover.style.translate).toBe(`${bounds.x}px ${bounds.y}px`);
+  });
 });
 
 function createMockContainer() {

@@ -40,7 +40,7 @@ export const UI_TOKENS = {
       iconMuted: 'rgba(31, 33, 38, 0.78)',
       controlSurface: '#ffffff',
       controlHover: '#f1f5f9',
-      controlOutline: '#64748b',
+      controlOutline: '#596579',
       popoverSurface: '#ffffff',
     },
     dark: {

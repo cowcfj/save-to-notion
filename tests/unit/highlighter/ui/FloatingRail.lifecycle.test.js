@@ -140,6 +140,27 @@ describe('FloatingRail lifecycle', () => {
   });
 
   describe('initialize', () => {
+    test('resize 重新定位可見 palette，destroy 後不再處理晚到事件', async () => {
+      const rail = new FloatingRail(manager);
+      await rail.initialize();
+      const palette = rail.container.querySelector('.color-palette');
+      palette.classList.add('visible');
+      const measure = jest.spyOn(palette, 'getBoundingClientRect').mockReturnValue({
+        left: -20,
+        top: -30,
+        right: 80,
+        bottom: 70,
+        width: 100,
+        height: 100,
+      });
+      globalThis.dispatchEvent(new Event('resize'));
+      expect(palette.style.translate).toBe('28px 38px');
+      rail.destroy();
+      measure.mockClear();
+      globalThis.dispatchEvent(new Event('resize'));
+      expect(measure).not.toHaveBeenCalled();
+    });
+
     test('應該初始化 state manager 並綁定事件', async () => {
       const rail = new FloatingRail(manager);
       await rail.initialize();
