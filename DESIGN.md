@@ -163,7 +163,7 @@ Popup action button labels 使用 `text-transform: uppercase` 與 `letter-spacin
 - Disabled: background `--color-disabled`，`cursor: not-allowed`。
 
 **Save / Manage Actions**，Popup 的 `#save-button` 與 `#manage-button.secondary-action`：
-- Popup Save 使用 `--color-action-save-readable` (`#006cdb`)，Manage 使用 `--color-action-manage-readable` (`#7543d6`) / `--color-action-manage-hover`，開始標註使用 `--color-action-highlight-readable` (`#167a36`)。這些深色配對供小字白色 labels 使用；Rail / Onboarding 保留原 action tokens。
+- Popup Save 使用 `--color-action-save-readable` (`#006cdb`) / `--color-action-save-readable-hover` (`#005bbd`)，Manage 使用 `--color-action-manage-readable` (`#7543d6`) / `--color-action-manage-hover`，開始標註使用 `--color-action-highlight-readable` (`#167a36`)。這些深色配對供小字白色 labels 使用；Rail / Onboarding 保留原 action tokens。
 - Hover lift 與 shadow 由 `pages/popup/popup.css` 定義；這些 action variants MUST NOT 被通用 `.btn-primary` 或 `.btn-secondary` 配色覆蓋。
 - Floating Rail 的 Save / Sync 與 Manage 分別使用對應的 `--rail-color-action-save`、`--rail-color-action-manage` bridge，對照第 6 章。
 
@@ -285,7 +285,7 @@ Options page value selections with 2-4 mutually exclusive values use native radi
 
 Popup 的 border-box 外寬為 `320px`（包含 `10px` padding，margin 為 0），採用 narrow vertical layout。開始標註 / 管理標註維持雙欄，Save / Open in Notion 為 full-width；主要元素間距為 `12px`。設計必須能由上到下快速掃描，不能出現 horizontal scrolling，也不得加入 sidebars。
 
-保存目標保留原始名稱與 profile ID，單一 / 多個目標均自然換行（含無空白長字串），不以 tooltip 或 ellipsis 作唯一全文入口。選單目前項目以持續可見的 ✓ 加上 `aria-pressed` 表示；選單內保留 padding 讓 focus outline 可見。狀態沿用 `aria-live` output，成功 / 處理中 / 失敗的文字訊息配合 theme-aware semantic tone；舊 inline color 呼叫仍相容。
+保存目標保留原始名稱與 profile ID，單一 / 多個目標均自然換行（含無空白長字串），不以 tooltip 或 ellipsis 作唯一全文入口。選單目前項目以持續可見的 ✓ 加上 `aria-pressed` 表示；選單內保留 padding 讓 focus outline 可見。狀態沿用 `aria-live` output，成功 / 處理中 / 失敗的文字訊息配合 theme-aware semantic tone；沒有固定文案的錯誤及結構化成功訊息由呼叫端明確指定 tone。Legacy `#d63384` 轉為 error tone，其餘自訂 inline color 優先於 theme tone；結構化內容格式本身不代表成功。
 
 ### Side Panel
 

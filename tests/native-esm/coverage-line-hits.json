@@ -456,9 +456,9 @@
   {
     "fileSuffix": "pages/popup/popupUI.js",
     "lines": [
-      109, 111, 114, 127, 128, 130, 142, 143, 147, 148, 159, 164, 169, 173, 367, 369, 376, 378, 424,
-      429, 456, 459, 467, 483, 486, 492, 495, 498, 513, 516, 522, 531, 532, 550, 553, 565, 583, 598,
-      605, 614, 615
+      109, 111, 114, 127, 128, 130, 142, 143, 147, 148, 159, 164, 169, 173, 365, 367, 374, 376, 422,
+      427, 454, 457, 465, 481, 484, 490, 493, 496, 511, 514, 520, 529, 530, 548, 551, 563, 581, 596,
+      603, 612, 613
     ],
     "rationale": "Page native ESM cohort must retain source-line hits for popup destination selector rendering, static text initialization, account state UI, saved/unsaved page UI, and save success message formatting."
   },

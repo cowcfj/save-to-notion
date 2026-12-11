@@ -840,6 +840,7 @@ class StorageService {
       UPGRADE_RETRY_MAX_DELAY_MS,
       UPGRADE_RETRY_BASE_DELAY_MS * Math.pow(2, attempts - 1)
     );
+    // 僅用於 retry backoff jitter，不涉及安全用途，無需 cryptographic RNG。
     const jitterDelay = Math.floor(delay * (0.5 + Math.random() * 0.5));
     return now + jitterDelay;
   }

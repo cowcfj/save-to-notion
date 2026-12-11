@@ -202,7 +202,7 @@ button {
 }
 
 #save-button:hover {
-  background-color: var(--color-action-save-readable);
+  background-color: var(--color-action-save-readable-hover);
   transform: translateY(-1px);
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
@@ -400,7 +400,7 @@ a:focus-visible {
 }
 
 #status[data-tone='error'] {
-  color: var(--status-error-text) !important;
+  color: var(--status-error-text);
 }
 
 #status[data-tone='success'] {
@@ -477,7 +477,7 @@ a:focus-visible {
 
   #status[data-tone='error'],
   .account-status-error {
-    color: var(--color-danger-light) !important;
+    color: var(--color-danger-light);
   }
 
   #status[data-tone='pending'] {

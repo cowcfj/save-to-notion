@@ -20,7 +20,7 @@ async function renderScenario(page, scenario = {}) {
     } else { ui.updateUIForLoggedOutAccount(elements); }
     ui.updateUIForUnsavedPage(elements, {});
     if (scenario.saved) ui.updateUIForSavedPage(elements, { notionUrl: 'https://www.notion.so/test' });
-    if (scenario.status) ui.setStatus(elements, scenario.status, scenario.color || '');
+    if (scenario.status) ui.setStatus(elements, scenario.status, scenario.color || '', scenario.tone);
     ui.renderDestinationSelector(elements, { profiles: scenario.profiles || [], selectedProfileId: 'selected' });
   })(${JSON.stringify(scenario)})`);
 }
@@ -160,6 +160,9 @@ for (const colorScheme of ['light', 'dark']) {
       for (const { ratio } of contrast) {
         expect(ratio).toBeGreaterThanOrEqual(4.5);
       }
+      await page.locator('#save-button').hover();
+      await expect(page.locator('#save-button')).toHaveCSS('background-color', 'rgb(0, 91, 189)');
+      await page.mouse.move(0, 0);
       if (colorScheme === 'dark') {
         expect(contrast.find(item => item.selector === '#account-button').background).toBe(
           'rgb(40, 44, 52)'
@@ -206,10 +209,47 @@ for (const colorScheme of ['light', 'dark']) {
       ).toBe(true);
       await expect(current).toContainText('A'.repeat(100));
       await expect(page.locator('#status')).toHaveAttribute('data-tone', 'error');
+      await expect(page.locator('#status')).toHaveCSS(
+        'color',
+        colorScheme === 'light' ? 'rgb(153, 27, 27)' : 'rgb(252, 165, 165)'
+      );
       await page.screenshot({ path: testInfo.outputPath('single-error.png'), fullPage: true });
       await renderScenario(page, { status: '儲存失敗：自訂', color: 'purple' });
       await expect(page.locator('#status')).toHaveAttribute('data-tone', 'neutral');
       await expect(page.locator('#status')).toHaveCSS('color', 'rgb(128, 0, 128)');
     });
   }
+
+  test(`Popup semantic status 與 legacy color ${colorScheme}`, async ({
+    page,
+    context,
+    extensionId,
+  }) => {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    await setupStorage(context, extensionId);
+    await page.goto(`chrome-extension://${extensionId}/pages/popup/popup.html`);
+    await expect(page.locator('#status')).toHaveText('開始標註');
+    const status = page.locator('#status');
+    const errorColor = colorScheme === 'light' ? 'rgb(153, 27, 27)' : 'rgb(252, 165, 165)';
+    for (const content of [
+      '資料驗證失敗',
+      ['資料驗證失敗', { type: 'svg', content: '<svg></svg>' }],
+    ]) {
+      await renderScenario(page, { status: content, tone: 'error' });
+      await expect(status).toHaveAttribute('data-tone', 'error');
+      await expect(status).toHaveCSS('color', errorColor);
+    }
+    await renderScenario(page, { status: '舊版錯誤', color: '#d63384' });
+    expect(await status.evaluate(el => el.style.color)).toBe('');
+    await expect(status).toHaveCSS('color', errorColor);
+    await renderScenario(page, { status: '自訂錯誤', color: 'purple', tone: 'error' });
+    await expect(status).toHaveAttribute('data-tone', 'error');
+    await expect(status).toHaveCSS('color', 'rgb(128, 0, 128)');
+    await renderScenario(page, { status: ['一般結構化訊息'] });
+    await expect(status).toHaveAttribute('data-tone', 'neutral');
+    await expect(status).toHaveCSS(
+      'color',
+      colorScheme === 'light' ? 'rgb(30, 41, 59)' : 'rgb(232, 234, 239)'
+    );
+  });
 }

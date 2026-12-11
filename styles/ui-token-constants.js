@@ -47,6 +47,7 @@ export const UI_TOKENS = {
     actionManageHover: '#7C3AED',
     iconOnAccent: '#FFFFFF',
     actionSaveReadable: '#006cdb',
+    actionSaveReadableHover: '#005bbd',
     actionManageReadable: '#7543d6',
     actionHighlightReadable: '#167a36',
   },

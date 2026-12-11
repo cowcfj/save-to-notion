@@ -75,10 +75,29 @@ describe('popupUI', () => {
       expect(elements.status.textContent).toBe('Test message');
     });
 
-    test('應設置狀態文字和顏色', () => {
+    test('legacy error 色交由 semantic tone 呈現', () => {
       setStatus(elements, 'Warning', '#d63384');
       expect(elements.status.textContent).toBe('Warning');
-      expect(elements.status.style.color).toBe('rgb(214, 51, 132)');
+      expect(elements.status.dataset.tone).toBe('error');
+      expect(elements.status.style.color).toBe('');
+    });
+
+    test('沒有前綴的錯誤可明確指定 tone', () => {
+      setStatus(elements, '資料驗證失敗', '', 'error');
+      expect(elements.status.dataset.tone).toBe('error');
+      expect(elements.status.textContent).toBe('資料驗證失敗');
+    });
+
+    test('結構化內容的格式不代表成功，語意由明確 tone 決定', () => {
+      const content = ['資料驗證失敗', { type: 'svg', content: '<svg></svg>' }];
+      setStatus(elements, content);
+      expect(elements.status.dataset.tone).toBe('neutral');
+      setStatus(elements, content, '', 'error');
+      expect(elements.status.dataset.tone).toBe('error');
+      expect(elements.status.textContent).toBe('資料驗證失敗');
+      setStatus(elements, formatSaveSuccessMessage({ created: true }), '', 'success');
+      expect(elements.status.dataset.tone).toBe('success');
+      expect(elements.status.textContent).toContain('建立成功');
     });
   });
 
@@ -162,7 +181,8 @@ describe('popupUI', () => {
       updateUIForUnsavedPage(elements, response);
 
       expect(elements.status.textContent).toBe('原頁面已刪除，請重新儲存。');
-      expect(elements.status.style.color).toBe('rgb(214, 51, 132)');
+      expect(elements.status.dataset.tone).toBe('error');
+      expect(elements.status.style.color).toBe('');
     });
   });
 
