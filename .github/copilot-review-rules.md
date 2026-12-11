@@ -19,9 +19,7 @@
   describe('ModuleName', () => {
     let mockChrome; // 聲明但不初始化
     beforeEach(() => {
-      mockChrome = {
-        /* ... */
-      }; // 在 beforeEach 中初始化
+      mockChrome = {/* ... */}; // 在 beforeEach 中初始化
     });
   });
   ```
@@ -64,9 +62,7 @@ MV3 中 `lastError` 錯誤會自動轉換為 Promise rejection，可直接用 `t
 ```javascript
 // ✅ 現代化錯誤處理（本專案採用）
 try {
-  const results = await chrome.scripting.executeScript({
-    /* ... */
-  });
+  const results = await chrome.scripting.executeScript({/* ... */});
 } catch (error) {
   // 無需檢查 lastError
 }
@@ -146,9 +142,7 @@ const result = await chrome.storage.sync.get(['key']);
 ```javascript
 // TEST_EXPOSURE_START
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = {
-    /* exports */
-  };
+  module.exports = {/* exports */};
 }
 // TEST_EXPOSURE_END
 ```
@@ -182,9 +176,9 @@ if (typeof module !== 'undefined' && module.exports) {
 
 ---
 
-## 🚫 避免重複檢查（DeepSource / ESLint 已覆蓋）
+## 🚫 避免重複檢查
 
-以下檢查項目已由 **DeepSource** 或 **ESLint** 自動處理，Copilot **不需要**重複提出：
+本文件下方的 Sonar 與 Codacy 章節定義工具分工。Copilot 不重述 deterministic tools 已報出的同一問題；若有不同觸發條件、跨檔影響或未掃描範圍，應提出新增證據。工具尚未執行、失敗或沒有結果時，不得假設它已提供保護。
 
 ### ESLint 已處理
 
@@ -200,17 +194,11 @@ if (typeof module !== 'undefined' && module.exports) {
 | `no-else-return`   | 避免 `if` 後的 `else return`     |
 | `regexp/*`         | 正規表達式安全性檢查             |
 
-### DeepSource 已處理
+### Sonar 與 Codacy
 
-| 代碼    | 說明                                         |
-| ------- | -------------------------------------------- |
-| JS-0002 | Console 使用（測試文件已豁免）               |
-| JS-0064 | 變數初始化聲明（測試文件已豁免）             |
-| JS-0105 | 類方法應使用 `this`（特定 Factory 類已豁免） |
-| JS-0241 | Callback literal 模式（Chrome API 豁免）     |
-| JS-0255 | Error-first callback（Chrome API 豁免）      |
-| JS-0417 | Callback literal 檢查（測試豁免）            |
-| JS-0427 | 錯誤日誌格式（scripts 目錄已豁免）           |
+- Sonar 主責適用 source scope 內的 Cognitive Complexity、重複碼與維護性；不能假設它涵蓋 `tools/` 或所有 `.mjs/.cjs`。
+- Codacy 保留有獨特能力的安全、Shell、CSS、JSON、Markdown 與 agent instructions 檢查，包括適用於 HTML／JavaScript template 的 inline-script／long-script 規則。Security 分類或相同 CWE 不代表不同規則等價。
+- 相同根因、位置／路徑與修正方式視為重複。不要只因另一工具存在，就忽略尚未被檢查的契約或正確性問題。
 
 ### 其他自動化工具已處理
 
@@ -219,7 +207,7 @@ if (typeof module !== 'undefined' && module.exports) {
 - **Husky + lint-staged**：提交前自動 lint
 
 > [!NOTE]
-> 如果發現新的模式問題，優先考慮更新 ESLint/DeepSource 規則，而非逐個 PR 審核指出。
+> 如果發現可由靜態規則穩定偵測的新模式，優先考慮更新主責工具；AI review 應補充具體的行為與上下文證據。
 
 ---
 
