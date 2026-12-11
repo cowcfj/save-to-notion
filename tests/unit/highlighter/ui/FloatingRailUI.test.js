@@ -1,8 +1,4 @@
-/**
- * @jest-environment jsdom
- *
- * FloatingRailUI.js 單元測試
- */
+/** @jest-environment jsdom */
 
 import { jest } from '@jest/globals';
 import { registerUiTokenConstantsMock } from './uiTokenConstantsMock.js';
@@ -32,6 +28,10 @@ beforeAll(async () => {
 });
 
 describe('positionRailPopover', () => {
+  test.each([null, undefined])('缺少浮層元素時不應拋錯：%s', popover => {
+    expect(() => positionRailPopover(popover)).not.toThrow();
+  });
+
   test.each([
     { left: -200, top: -20, right: -100, bottom: 80, x: 208, y: 28 },
     { left: 1000, top: 740, right: 1100, bottom: 840, x: -84, y: -80 },
