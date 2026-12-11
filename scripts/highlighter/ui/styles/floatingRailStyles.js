@@ -46,6 +46,11 @@ export function getRailThemeVars() {
       --rail-surface: ${theme.light.surface};
       --rail-border: ${theme.light.border};
       --rail-icon-muted: ${theme.light.iconMuted};
+      --rail-control-surface: ${theme.light.controlSurface};
+      --rail-control-hover: ${theme.light.controlHover};
+      --rail-control-outline: ${theme.light.controlOutline};
+      --rail-dot-outline: ${theme.light.controlOutline};
+      --rail-popover-surface: ${theme.light.popoverSurface};
     }
 
     @media (prefers-color-scheme: dark) {
@@ -53,6 +58,11 @@ export function getRailThemeVars() {
         --rail-surface: ${theme.dark.surface};
         --rail-border: ${theme.dark.border};
         --rail-icon-muted: ${theme.dark.iconMuted};
+        --rail-control-surface: ${theme.dark.controlSurface};
+        --rail-control-hover: ${theme.dark.controlHover};
+        --rail-control-outline: ${theme.dark.controlOutline};
+        --rail-dot-outline: ${theme.light.controlOutline};
+        --rail-popover-surface: ${theme.dark.popoverSurface};
       }
     }
   `;
@@ -305,6 +315,11 @@ export function getRailActionButtonsCSS() {
       height: var(--rail-action-icon-size, 18px);
     }
 
+    .rail-action-btn:focus-visible {
+      outline: 2px solid var(--rail-control-outline);
+      outline-offset: 2px;
+    }
+
     .rail-action-btn svg {
       width: 100%;
       height: 100%;
@@ -318,28 +333,26 @@ export function getRailActionButtonsCSS() {
 export function getRailHighlightToggleCSS() {
   return `
     .rail-highlight-toggle {
-      border: 1px solid transparent;
+      border: 1px solid var(--rail-control-outline);
     }
 
     .rail-highlight-toggle[data-highlight-state="inactive"] {
-      background: var(--rail-highlight-tint, var(--rail-color-primary-a40));
-      background: color-mix(in srgb, var(--rail-highlight-color, var(--rail-color-primary)) 40%, transparent);
+      background: var(--rail-control-surface);
       color: var(--rail-icon-muted);
-      box-shadow: inset 0 0 0 1px var(--rail-ring-white-strong);
+      box-shadow: none;
     }
 
     .rail-highlight-toggle[data-highlight-state="inactive"]:hover,
     .rail-highlight-toggle[data-highlight-state="inactive"]:focus-visible {
-      background: var(--rail-highlight-tint, var(--rail-color-primary-a55));
-      background: color-mix(in srgb, var(--rail-highlight-color, var(--rail-color-primary)) 55%, transparent);
+      background: var(--rail-control-hover);
       transform: translateY(-1px);
     }
 
     .rail-highlight-toggle[data-highlight-state="active"] {
       background: var(--rail-highlight-color, var(--rail-color-primary));
-      border-color: var(--rail-highlight-color, var(--rail-color-primary));
-      color: rgba(0, 0, 0, 0.78);
-      box-shadow: inset 0 0 0 1px var(--rail-ring-white-weak);
+      border-color: var(--rail-dot-outline);
+      color: var(--rail-color-text);
+      box-shadow: none;
       transform: translateY(-1px);
     }
 
@@ -347,7 +360,6 @@ export function getRailHighlightToggleCSS() {
     .rail-highlight-toggle[data-highlight-state="active"]:focus-visible {
       background: var(--rail-highlight-color, var(--rail-color-primary));
       box-shadow:
-        inset 0 0 0 1px var(--rail-ring-white-weak),
         0 2px 6px var(--rail-shadow-black-a18);
     }
 
@@ -388,10 +400,11 @@ export function getRailActionTooltipCSS() {
 export function getRailColorCSS() {
   return `
     .color-indicator {
+      position: relative;
       width: 14px;
       height: 14px;
       border-radius: 50%;
-      border: 2px solid var(--rail-border-white-a60);
+      border: 2px solid var(--rail-dot-outline);
       transition:
         background 0.16s ease,
         border-color 0.16s ease,
@@ -399,8 +412,25 @@ export function getRailColorCSS() {
     }
 
     .rail-highlight-toggle[data-highlight-state="active"] .color-indicator {
-      border-color: var(--rail-border-white-a88);
-      transform: scale(0.86);
+      border-color: var(--rail-dot-outline);
+    }
+
+    .color-indicator::before {
+      content: '';
+      display: none;
+      position: absolute;
+      width: 5px;
+      height: 8px;
+      left: 3px;
+      top: 0;
+      border-style: solid;
+      border-color: var(--rail-color-text);
+      border-width: 0 2px 2px 0;
+      transform: rotate(45deg);
+    }
+
+    .rail-highlight-toggle[aria-pressed="true"] .color-indicator::before {
+      display: block;
     }
 
     .color-palette {
@@ -411,8 +441,8 @@ export function getRailColorCSS() {
       display: flex;
       gap: ${spacing.xs};
       padding: ${spacing.xs};
-      background: var(--rail-surface);
-      border: 1px solid var(--rail-border);
+      background: var(--rail-popover-surface);
+      border: 1px solid var(--rail-control-outline);
       border-radius: ${radius.md};
       box-shadow: ${shadow.sm};
       backdrop-filter: blur(12px);
@@ -420,6 +450,7 @@ export function getRailColorCSS() {
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.15s ease;
+      z-index: 2;
     }
 
     .color-palette.visible {
@@ -431,7 +462,7 @@ export function getRailColorCSS() {
       width: 20px;
       height: 20px;
       border-radius: ${radius.md};
-      border: 2px solid transparent;
+      border: 2px solid var(--rail-dot-outline);
       cursor: pointer;
     }
 
@@ -442,6 +473,8 @@ export function getRailColorCSS() {
 
     .color-swatch.selected {
       border-color: var(--rail-color-brand);
+      outline: 2px solid var(--rail-color-text);
+      outline-offset: -5px;
     }
   `;
 }

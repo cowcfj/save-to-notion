@@ -287,9 +287,11 @@ describe('applyHighlightActive', () => {
 
     applyHighlightActive(btn, true);
     expect(btn.dataset.highlightState).toBe('active');
+    expect(btn.getAttribute('aria-pressed')).toBe('true');
 
     applyHighlightActive(btn, false);
     expect(btn.dataset.highlightState).toBe('inactive');
+    expect(btn.getAttribute('aria-pressed')).toBe('false');
   });
 
   test('inactive 時應移除 active class 並更新 label', () => {
