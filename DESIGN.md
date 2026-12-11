@@ -89,6 +89,12 @@ Theme surface tokens 是 dark-mode-aware 的雙態 token 對組，用於 frosted
 | Theme Surface | `rgba(244, 244, 247, 0.82)`（`--theme-surface-light`） | `rgba(22, 24, 30, 0.78)`（`--theme-surface-dark`） |
 | Theme Border | `rgba(0, 0, 0, 0.06)`（`--theme-border-light`） | `rgba(255, 255, 255, 0.1)`（`--theme-border-dark`） |
 | Theme Icon Muted | `rgba(31, 33, 38, 0.78)`（`--theme-icon-muted-light`） | `rgba(240, 243, 247, 0.88)`（`--theme-icon-muted-dark`） |
+| Control Surface | `#ffffff`（`--theme-control-surface-light`） | `#282c34`（`--theme-control-surface-dark`） |
+| Control Hover | `#f1f5f9`（`--theme-control-hover-light`） | `#363d49`（`--theme-control-hover-dark`） |
+| Control Outline | `#596579`（`--theme-control-outline-light`） | `#94a3b8`（`--theme-control-outline-dark`） |
+| Popover Surface | `#ffffff`（`--theme-popover-surface-light`） | `#22262e`（`--theme-popover-surface-dark`） |
+
+Control / Popover tokens 目前由 Floating Rail 消費；其他頁面的既有 Theme Surface 不變。四種淡色內側的色點邊界皆使用 Light Control Outline，Dark 控制外框則使用 Dark Control Outline，以保留兩側的辨識度。
 
 ### Highlight Palette
 
@@ -295,6 +301,12 @@ Floating Rail 是現行 highlighter content UI。它以 Shadow DOM 隔離樣式�
 
 **Highlight control：** 標註按鈕 MUST 同時表達目前選色與啟用狀態。未啟用時按鈕和中央色點仍須可辨識；黃色等淡色 MUST 具備不依賴該淡色的中性邊界或圖形線索。Active / inactive、hover / focus 不能只靠透明度或細微色差區分，並 MUST 與 `aria-pressed` 一致。四種 highlight palette 的原值保持其內容語意，MUST NOT 為了提高按鈕對比而改動網頁標註或 Notion 同步顏色。
 
+- Inactive 使用不透明 Control Surface、Control Outline 與中央選色色點；hover 切換 Control Hover。
+- Active 保留選色填色，色點內的深色勾形由 `aria-pressed="true"` 直接控制，不依賴動畫。Action buttons 的 focus 使用中性 2px outline。
+- Palette 使用 Popover Surface、Control Outline；四色 swatches 保留 Brand selected border，內側深色 outline 補足非色彩選取線索。
+- Error tooltip 使用既有 `status.errorBg` / `errorText` / `errorBorder`，避免一般文字對比不足。長提示 MUST 換行；浮層依左右可用空間選擇展開方向與最大寬度，避免遮住 anchor。Palette 與 error tooltip 顯示、偏好改變、拖曳及 resize 時，沿用 Rail owner 將 bounds 限於 viewport 8px 邊界。超高錯誤內容採局部捲動。
+- 精確尺寸、層級與狀態選擇器以 `getRailHighlightToggleCSS()`、`getRailColorCSS()`、`getRailStatusAndTooltipCSS()` 與 `positionRailPopover()` 為準。
+
 ### Highlighter Toolbar
 
 **Legacy reference：** Full Toolbar 已退役；本段僅保留歷史設計背景，不是現行 Floating Rail 的實作規格。
@@ -340,6 +352,7 @@ Utility classes 定義於 [`styles/ui-primitives.css`](styles/ui-primitives.css)
 | `--color-brand` / `--color-brand-hover` | `UI_TOKENS.color.brand` / `brandHover` | `--rail-color-brand` / `--rail-color-brand-hover` |
 | `--color-text` / `--color-text-muted` | `UI_TOKENS.color.text` / `textMuted` | `--rail-color-text` / `--rail-color-text-muted` |
 | `--theme-surface-light` / `--theme-surface-dark` | `UI_TOKENS.theme.light.surface` / `theme.dark.surface` | `--rail-surface`，由 `prefers-color-scheme` 切換 |
+| `--theme-control-{surface,hover,outline}-{light,dark}` / `--theme-popover-surface-{light,dark}` | `UI_TOKENS.theme.{light,dark}.{controlSurface,controlHover,controlOutline,popoverSurface}` | `--rail-control-{surface,hover,outline}` / `--rail-popover-surface`；`--rail-dot-outline` 固定消費 Light Control Outline |
 | `--status-success-bg` / `--status-success-text` / `--status-success-border` | `UI_TOKENS.status.successBg` / `successText` / `successBorder` | `--toast-color-success-bg` / `--toast-color-success-text` / `--toast-color-success-border`；warning / error 沿用相同對應方式 |
 | `--spacing-sm` / `--spacing-md` | `UI_TOKENS.spacing.sm` / `spacing.md` | Rail / Toast 的 gap、padding 內插 |
 | `--radius-md` | `UI_TOKENS.radius.md` | Toast border-radius 內插；Rail action 的局部圓角依其樣式核對 |
