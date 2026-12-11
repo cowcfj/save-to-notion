@@ -220,17 +220,23 @@ function parsePathInput(path) {
   return { isValid: false, steps: null };
 }
 
-const PATH_STEP_RESOLVERS = {
-  element: resolveElementNode,
-  text: resolveTextNode,
-};
-
 function resolvePathStep(current, step) {
   const type = step?.type;
-  if (typeof type !== 'string' || !Object.hasOwn(PATH_STEP_RESOLVERS, type)) {
+  if (typeof type !== 'string') {
     return null;
   }
-  return PATH_STEP_RESOLVERS[type](current, step);
+
+  switch (type) {
+    case 'element': {
+      return resolveElementNode(current, step);
+    }
+    case 'text': {
+      return resolveTextNode(current, step);
+    }
+    default: {
+      return null;
+    }
+  }
 }
 
 function resolvePathSteps(startNode, path) {

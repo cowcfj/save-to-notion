@@ -112,10 +112,10 @@
   {
     "fileSuffix": "scripts/highlighter/utils/path.js",
     "lines": [
-      59, 64, 67, 68, 73, 78, 90, 95, 108, 117, 120, 229, 230, 231, 233, 257, 260, 264, 268, 280,
-      292
+      59, 64, 67, 68, 73, 78, 90, 95, 108, 117, 120, 224, 226, 229, 230, 231, 234, 235, 238, 241,
+      244, 263, 266, 270, 274, 286, 298
     ],
-    "rationale": "DOM path serialization, parsing, valid-node resolution, and invalid-step rejection without coercion must retain source-line hits."
+    "rationale": "DOM path serialization, parsing, static element/text resolution, and invalid-step rejection without coercion must retain source-line hits."
   },
   {
     "fileSuffix": "scripts/highlighter/utils/domStability.js",
@@ -631,8 +631,11 @@
   },
   {
     "fileSuffix": "scripts/content/extractors/blocks/StoryAtomsConverter.js",
-    "lines": [22, 26, 33, 34, 35, 37, 47, 52, 58, 60, 66, 79, 83, 95, 96, 102, 108, 110, 119, 120],
-    "rationale": "StoryAtoms text/image conversion, invalid-type rejection without coercion, heading mapping, rich text construction, and image URL extraction must retain source-line hits."
+    "lines": [
+      17, 21, 28, 30, 34, 35, 37, 38, 40, 43, 53, 58, 64, 66, 72, 85, 89, 101, 102, 108, 114, 116,
+      125, 126
+    ],
+    "rationale": "StoryAtoms text/image static dispatch, invalid-type rejection, heading mapping, rich text construction, and image URL extraction must retain source-line hits."
   },
   {
     "fileSuffix": "scripts/content/extractors/temporaryImagePlaceholder.js",
