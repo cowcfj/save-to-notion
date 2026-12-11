@@ -1,7 +1,14 @@
 # Design System: Save to Notion - Smart Clipper
 
-> 本文件遵循 [Google Stitch DESIGN.md format](https://stitch.withgoogle.com/docs/design-md/overview/) 的結構，定義 Chrome extension UI 的設計語言。
+> 本文件參考 [Google Stitch DESIGN.md format](https://stitch.withgoogle.com/docs/design-md/overview/) 與 [DESIGN.md spec](https://github.com/google-labs-code/design.md/blob/main/docs/spec.md) 的內容模型，定義 Chrome extension UI 的設計語言。
 > AI agents 在生成或修改任何 UI component 前，應先閱讀本文件。
+
+### Sources & Scope
+
+- **共用數值：** [`styles/ui-tokens.css`](styles/ui-tokens.css) 是共用 color、spacing、radius 與 focus tokens 的 canonical source；本文說明其語意與適用範圍。Page-level aliases MUST 對齊對應 token。
+- **Shadow DOM：** [`styles/ui-token-constants.js`](styles/ui-token-constants.js) 提供既有 JS 消費端；與 CSS 重疊的 tokens MUST 對齊，隔離方式與已知差異見第 6、7 章。Highlight palette 仍以 [`scripts/highlighter/utils/color.js`](scripts/highlighter/utils/color.js) 為準。
+- **元件規格：** Typography、motion 與未共用的元件細節，按本文指引與下方實作引用核對；既有例外 MUST 保留其 scope 與理由，不以近似色或相同按鈕名稱推定應合併。
+- **結構化輸出：** 本文件維持 prose 與實作引用。若工具需要 YAML tokens，輸出 MUST 由 canonical source 產生或驗證，MUST NOT 另建一套人工維護的數值。
 
 ---
 
@@ -60,7 +67,7 @@ Baseline accessibility 仍然是必要邊界：interactive elements 必須保留
 
 ### Action Colors
 
-Action 色獨立於 Primary Interactive，用於 Popup 與 Onboarding 的雙 CTA hierarchy（save 與 manage 兩個語意分明的動作）。語意載體在 token 名而非色值，**MUST NOT** 與 Primary Interactive 互換。
+Action 色獨立於 Primary Interactive，用於 Popup、Onboarding 與 Floating Rail 的 save / manage hierarchy。語意載體在 token 名而非色值，**MUST NOT** 與 Primary Interactive 互換。
 
 - **Action Save** (`#0a84ff`，`--color-action-save`) 是 Save 流程的 CTA 色（macOS system blue family）。Hover (`#0070e5`，`--color-action-save-hover`)。
 - **Action Manage** (`#8b5cf6`，`--color-action-manage`) 是 Manage 流程的 CTA 色（violet，與 save 形成語意對比）。Hover (`#7c3aed`，`--color-action-manage-hover`)。
@@ -85,7 +92,7 @@ Theme surface tokens 是 dark-mode-aware 的雙態 token 對組，用於 frosted
 
 ### Highlight Palette
 
-Highlight colors 只用於 Highlighter feature，作為 Highlighter Toolbar 與 Sidepanel 文字標註的背景或文字色。Canonical source 是 `scripts/highlighter/utils/color.js`，目前**只允許 4 色**。
+Highlight colors 只用於 Highlighter feature，作為 Floating Rail 色盤與 Sidepanel 文字標註的背景或文字色。Canonical source 是 `scripts/highlighter/utils/color.js`，目前**只允許 4 色**。
 
 | Name | Highlight bg (`COLORS`) | Text Mode color (`TEXT_COLORS`) |
 | --- | --- | --- |
@@ -128,19 +135,36 @@ Popup action button labels 使用 `text-transform: uppercase` 與 `letter-spacin
 
 ## 4. Component Stylings
 
+### Implementation References
+
+閱讀元件規格時，MUST 同時核對對應實作的 default、hover、focus-visible、disabled 與適用的 loading / error states。
+
+| Surface | Canonical Implementation | 適用範圍 |
+| --- | --- | --- |
+| Shared primitives | [`styles/ui-primitives.css`](styles/ui-primitives.css) | `.btn-*`、`.card`、`.switch-*`、`.confirm-dialog` 與 spacing utilities |
+| Popup / Onboarding | [`pages/popup/popup.css`](pages/popup/popup.css)、[`pages/onboarding/onboarding.css`](pages/onboarding/onboarding.css) | Save / Manage actions 與各頁局部樣式 |
+| Options | [`pages/options/options.html`](pages/options/options.html)、[`pages/options/options.css`](pages/options/options.css)、[`pages/options/confirmDialog.js`](pages/options/confirmDialog.js) | 設定選項、原生輸入控制與 destructive confirmation |
+| Sidepanel | [`pages/sidepanel/sidepanel.css`](pages/sidepanel/sidepanel.css) | Highlight cards、tabs、empty / loading states 與刪除動作 |
+| Highlighter | [`floatingRailStyles.js`](scripts/highlighter/ui/styles/floatingRailStyles.js)、[`toastStyles.js`](scripts/highlighter/ui/styles/toastStyles.js)、[`FLOATING_RAIL_HIGHLIGHTER_DESIGN.md`](docs/specs/FLOATING_RAIL_HIGHLIGHTER_DESIGN.md) | 現行 Shadow DOM 內的 Floating Rail 與 Toast；Toolbar 已退役 |
+
 ### Buttons
 
-**Primary Button**，例如 "Save to Notion"：
-- Background: Azure Blue (`#2563eb`)，Hover: `#1d4ed8`。
-- Text: White，13-14px，weight 500。
-- Shape: `border-radius: 8px`，padding `8px 16px`。
-- Hover effect: background 變深，使用輕微 `translateY(-1px)` lift 與 `box-shadow: 0 2px 4px rgba(0,0,0,0.1)`。
-- Disabled: `opacity: 0.6`，`cursor: not-allowed`。
+**Primary Button**，共用 `.btn-primary`：
+- Background: `--color-primary`，Hover: `--color-primary-hover`。
+- Text: `--color-bg`，14px，weight 500。
+- Shape: `--radius-md`，padding `--spacing-sm` / `--spacing-md`。
+- Hover effect: background 變深；共用 primitive 不預設 hover lift。
+- Disabled: background `--color-disabled`，`cursor: not-allowed`。
+
+**Save / Manage Actions**，Popup 的 `#save-button` 與 `#manage-button.secondary-action`：
+- Save 使用 `--color-action-save` / `--color-action-save-hover`；Manage 使用 `--color-action-manage` / `--color-action-manage-hover`。
+- Hover lift 與 shadow 由 `pages/popup/popup.css` 定義；這些 action variants MUST NOT 被通用 `.btn-primary` 或 `.btn-secondary` 配色覆蓋。
+- Floating Rail 的 Save / Sync 與 Manage 分別使用對應的 `--rail-color-action-save`、`--rail-color-action-manage` bridge，對照第 6 章。
 
 **Secondary Button**，例如 "Manage Highlights"、"Cancel"：
 - Canonical default: background White，border `1px solid #e2e8f0`，text `#1e293b`。
 - Canonical hover: background `#f1f5f9`。
-- Popup 的 `#manage-button.secondary-action` 目前使用較淡的 blue-tinted hover treatment（`#f8fafc` / `#eef2ff`），屬已知局部差異；若未來要統一 secondary buttons，應先評估 Popup 的 visual hierarchy。
+- Popup 的 Manage action 使用上方 action variant；`secondary-action` class 名稱不代表它採用共用 `.btn-secondary` 的 neutral 配色。
 
 **Danger Button**，例如 "Clear All" 等 destructive actions：
 - Background: `#fee2e2`，Text: `#ef4444`。
@@ -156,6 +180,7 @@ Popup action button labels 使用 `text-transform: uppercase` 與 `letter-spacin
 - Outer glow: `box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.2)`。
 - Danger buttons 使用 red glow: `rgba(239, 68, 68, 0.2)`。
 - Options sidebar nav item 目前使用 inset focus treatment，這是因應 sidebar active background 的局部差異。
+- Popup 使用 `--color-action-save` outline 與 `--focus-ring-action-save` glow，沿用其 page-scoped action hierarchy。
 
 ### Cards & Containers
 
@@ -163,6 +188,16 @@ Popup action button labels 使用 `text-transform: uppercase` 與 `letter-spacin
 - Resting shadow: `0 1px 3px rgba(0,0,0,0.05)`。
 - Hover: lift 到 `translateY(-2px)`，shadow `0 4px 6px -1px rgba(0,0,0,0.1)`。
 - 共用 `.card` 在 `prefers-reduced-motion: reduce` 下停用 transition 與 hover 位移。
+
+### Elevation & Depth
+
+主要層次由 whitespace、surface tint 與 border 建立。Shadow 用於區分可操作的 card、hover feedback、dialog 或浮於網頁上的 Highlighter；MUST NOT 為靜態內容加入裝飾性 glow 或多層重陰影。元件的精確 shadow 依上方實作引用核對，Shadow DOM 的既有 shadow 值由 `UI_TOKENS.shadow` 提供。
+
+Frosted-glass treatment 限於已採用的浮動表面；MUST 沿用第 2 章 Theme Surfaces 與各元件的 light / dark 實作。Token 名稱中的 light / dark 僅表示值的分組，不會自動啟用 theme switching，也不代表所有頁面已支援 dark mode。
+
+### Shapes
+
+通用形狀沿用 `--radius-sm`、`--radius-md`、`--radius-lg`：小型元素、buttons / inputs、cards / dialogs 分別採用對應尺度。Switch track、knob 與圓形狀態圖示保留其幾何需求；MUST NOT 為了統一圓角而把矩形控制全部改成 pill。精確尺寸與例外以各元件規格為準。
 
 ### Highlight Cards
 
@@ -243,11 +278,17 @@ Side Panel 是 full-height panel，包含 sticky header 與 scrollable content a
 
 Options Page 使用 full-window sidebar layout。Left sidebar 固定 `240px`。Content area 使用 `24px` top/bottom padding 與 `40px` horizontal padding，內容 max-width 為 `800px` 並置中。Sections 以 cards 組織，card 間距為 `24px`。
 
+### Floating Rail
+
+Floating Rail 是現行 highlighter content UI。它以 Shadow DOM 隔離樣式，預設貼於網頁右側、垂直置中；位置與尺寸由 `--rail-top`、`--rail-btn-size` 等局部變數配合使用者設定控制。Collapsed trigger 保持低干擾，展開後採直向 icon actions，色盤向左展開。
+
+表面使用 Theme Surfaces 的 light / dark tokens 與 frosted-glass treatment。Save / Sync、Manage、目前標註顏色 MUST 維持各自語意；MUST NOT 套用下方 legacy Toolbar 的尺寸、位置或 cyan primary 規格。行為邊界以 [`FLOATING_RAIL_HIGHLIGHTER_DESIGN.md`](docs/specs/FLOATING_RAIL_HIGHLIGHTER_DESIGN.md) 為準。
+
 ### Highlighter Toolbar
 
-Highlighter Toolbar 是 Shadow DOM overlay，injected floating panel，position `fixed` 並放在 top-right（`top: 20px; right: 20px`）。寬度範圍是 `240-300px`。使用 `backdrop-filter: blur(10px)`、semi-transparent white background (`rgba(255,255,255,0.95)`) 與 frosted glass border (`rgba(0,0,0,0.08)`)。
+**Legacy reference：** Full Toolbar 已退役；本段僅保留歷史設計背景，不是現行 Floating Rail 的實作規格。
 
-**Critical:** Toolbar styles 全部位於 `scripts/highlighter/ui/styles/toolbarStyles.js` 的 Shadow DOM 內，不能依賴外部 CSS custom properties。需參照下方 token mapping table。
+原 Toolbar 是 Shadow DOM overlay，injected floating panel，position `fixed` 並放在 top-right（`top: 20px; right: 20px`）。寬度範圍是 `240-300px`。使用 `backdrop-filter: blur(10px)`、semi-transparent white background (`rgba(255,255,255,0.95)`) 與 frosted glass border (`rgba(0,0,0,0.08)`)。
 
 ### Whitespace Strategy
 
@@ -273,26 +314,24 @@ Utility classes 定義於 [`styles/ui-primitives.css`](styles/ui-primitives.css)
 
 ## 6. Highlighter Shadow DOM Token Reference
 
-Highlighter 子系統的 Shadow DOM 元件無法直接繼承外部 document root 的 CSS custom properties。為維持視覺一致性與架構可維護性，本專案採用以下策略：
+現行 Floating Rail 與 Toast 的 Shadow DOM 樣式 MUST 在同樹定義所需 tokens，不依賴頁面提供全域 CSS custom properties。
 
-1. **Toolbar 樣式**（`scripts/highlighter/ui/styles/toolbarStyles.js`）：維持 hardcoded 數值對齊（見下表）。
-2. **Floating Rail 與 Toast 樣式**（`scripts/highlighter/ui/styles/{floatingRailStyles,toastStyles}.js`）：採用 **同樹 Token-Var Bridge**。即在 Shadow DOM 內建構 `:host { --<ns>-...: <value>; }` 橋接色彩變數，隨後在同樹樣式中以 `var(--<ns>-...)` 引用。自定義屬性全部於 Host 內部自我定義並局部解析，不依賴外部繼承，完美符合 Shadow DOM 隔離原則，並為 3b（`.css` 靜態遷移）做好準備。
+1. [`styles/ui-token-constants.js`](styles/ui-token-constants.js) 提供 `UI_TOKENS`，與共用 CSS 重疊的值維持一致。
+2. [`floatingRailStyles.js`](scripts/highlighter/ui/styles/floatingRailStyles.js) 與 [`toastStyles.js`](scripts/highlighter/ui/styles/toastStyles.js) 採用 **同樹 Token-Var Bridge**：在 `:host` 定義色彩變數，再於同樹樣式以 `var()` 引用。Spacing、radius 與 shadow 維持既有 JS 內插。
 
-下表將 canonical design tokens 對應到 Highlighter Toolbar 內的 hardcoded 對等值：
+下表以 token 路徑描述現行對應；精確數值依 Sources & Scope 指定的來源核對。
 
-| Design Token (canonical) | Value | Shadow DOM Equivalent |
+| Shared CSS Token | JS Token | Shadow DOM Consumption |
 | --- | --- | --- |
-| Primary Blue | `#2563eb` | `#2eaadc` - intentional divergence，見 Known Divergences |
-| Primary Hover | `#1d4ed8` | `#2590ba` - intentional divergence |
-| Save Button Blue | `#2563eb` | `#2563eb`，已於 2026-04-15 refactor 對齊 |
-| Danger Red | `#ef4444` | `#ef4444` |
-| Danger Hover | `#dc2626` | `#dc2626` |
-| Text Primary | `#1e293b` | `#1a1a1a`，near-equivalent |
-| Text Muted | `#64748b` | `#64748b` |
-| Border Default | `#e2e8f0` | `#e5e7eb`，near-equivalent |
-| Surface bg | `#f8fafc` | `#f8fafc` |
-| Border radius md | 8px | 8px |
-| Border radius lg | 12px | 12px |
+| `--color-action-save` / `--color-action-save-hover` | `UI_TOKENS.color.actionSave` / `actionSaveHover` | `--rail-color-action-save` / `--rail-color-action-save-hover` |
+| `--color-action-manage` / `--color-action-manage-hover` | `UI_TOKENS.color.actionManage` / `actionManageHover` | `--rail-color-action-manage` / `--rail-color-action-manage-hover` |
+| `--color-primary` | `UI_TOKENS.color.primary` | `--rail-color-primary`；不取代 Save / Manage action roles |
+| `--color-brand` / `--color-brand-hover` | `UI_TOKENS.color.brand` / `brandHover` | `--rail-color-brand` / `--rail-color-brand-hover` |
+| `--color-text` / `--color-text-muted` | `UI_TOKENS.color.text` / `textMuted` | `--rail-color-text` / `--rail-color-text-muted` |
+| `--theme-surface-light` / `--theme-surface-dark` | `UI_TOKENS.theme.light.surface` / `theme.dark.surface` | `--rail-surface`，由 `prefers-color-scheme` 切換 |
+| `--status-success-bg` / `--status-success-text` / `--status-success-border` | `UI_TOKENS.status.successBg` / `successText` / `successBorder` | `--toast-color-success-bg` / `--toast-color-success-text` / `--toast-color-success-border`；warning / error 沿用相同對應方式 |
+| `--spacing-sm` / `--spacing-md` | `UI_TOKENS.spacing.sm` / `spacing.md` | Rail / Toast 的 gap、padding 內插 |
+| `--radius-md` | `UI_TOKENS.radius.md` | Toast border-radius 內插；Rail action 的局部圓角依其樣式核對 |
 
 ---
 
@@ -304,17 +343,19 @@ Style sources:
 - `pages/popup/popup.css`
 - `pages/sidepanel/sidepanel.css`
 - `pages/options/options.css`
-- `scripts/highlighter/ui/styles/toolbarStyles.js`
+- `scripts/highlighter/ui/styles/floatingRailStyles.js`
 
-| Token | Canonical | `pages/popup/popup.css` | `pages/sidepanel/sidepanel.css` | `pages/options/options.css` | `toolbarStyles.js` |
+下表的 Legacy Toolbar 欄僅保留歷史對照；現行 Floating Rail 使用第 6 章的 token bridge，不沿用該欄的值。
+
+| Token | Canonical | `pages/popup/popup.css` | `pages/sidepanel/sidepanel.css` | `pages/options/options.css` | Legacy Toolbar（歷史） |
 | --- | --- | --- | --- | --- | --- |
 | **Primary Blue** | `#2563eb` | `#2563eb` aligned | `#2563eb` aligned | `#2563eb` aligned (PR #555) | `#2eaadc` intentional |
 | **Primary Hover** | `#1d4ed8` | `#1d4ed8` aligned | `#1d4ed8` aligned | `#1d4ed8` aligned (PR #555) | `#2590ba` intentional |
 | **Text Primary** | `#1e293b` | `#1e293b` aligned | `#1e293b` aligned | `#1e293b` aligned (PR #555) | `#1a1a1a` near-equivalent |
 | **Border Color** | `#e2e8f0` | local secondary controls use `#cbd5e1` | `#e2e8f0` aligned | `#e2e8f0` aligned (PR #555) | `#e5e7eb` near-equivalent |
-| **Save Button Blue** | `#2563eb` | `#2563eb` aligned | N/A | N/A | `#2563eb` aligned |
-| **Secondary Button** | white / `#e2e8f0` / `#1e293b` | blue-tinted exception for `#manage-button.secondary-action` | aligned for icon/load-more patterns | aligned for standard buttons | action buttons use near-equivalent neutrals |
-| **Button hover lift** | `translateY(-1px)` | `translateY(-1px)` aligned | `translateY(-1px)` for load-more | `translateY(-2px)` on cards | `scale(0.96)` on active state |
+| **Save Action** | `--color-action-save` for Popup / Onboarding / Rail | `--color-action-save` aligned | N/A | N/A | `.nh-btn-save` 當時使用 `--color-primary` 對等值 |
+| **Secondary Button** | white / `#e2e8f0` / `#1e293b` | `#manage-button.secondary-action` 使用 Action Manage variant | aligned for icon/load-more patterns | aligned for standard buttons | action buttons use near-equivalent neutrals |
+| **Hover lift** | 依元件規格；共用 `.btn-primary` 不預設 | `translateY(-1px)` for actions | `translateY(-1px)` for load-more | `translateY(-2px)` on cards | `scale(0.96)` on active state |
 | **Border radius (btn)** | `8px` | `8px` aligned | `8px` aligned | `8px` aligned | `8px` aligned |
 | **Spacing tokens** | `--spacing-*` | tokens defined | tokens defined | tokens defined | hardcoded by Shadow DOM requirement |
 
@@ -336,7 +377,9 @@ Legend:
 
 **Decision date:** 2026-04-15
 
-Highlighter Toolbar 的 primary blue (`#2eaadc`, cyan-tinted) 刻意不同於 global Azure Blue (`#2563eb`)。
+**Historical scope：** 下列決策屬已退役的 full Toolbar。保留其語意理由，但 MUST NOT 據此重建 Toolbar 或把現行 Floating Rail 的 action 色改成 cyan。
+
+原 Highlighter Toolbar 的 primary blue (`#2eaadc`, cyan-tinted) 刻意不同於 global Azure Blue (`#2563eb`)。
 
 **Rationale:** Highlighter 在任意第三方網頁上以 annotation mode 運作。Cyan-tinted blue 作為模式切換的視覺信號，可降低使用者把 highlighter actions 與一般 Popup / Sidepanel interactions 混淆的風險。
 
@@ -346,18 +389,65 @@ Highlighter Toolbar 的 primary blue (`#2eaadc`, cyan-tinted) 刻意不同於 gl
 - `.nh-color-btn.active` box-shadow: `#2eaadc` ring，保留並與 primary color 一致。
 - `scripts/highlighter/ui/components/MiniIcon.js` SVG stroke: `#2eaadc`，保留。
 
-**Already unified:**
-- `.nh-btn-save` ("Save to Notion" action) 已更新為 `#2563eb`，因為語意上與 Popup Save Button 相同。
+**Historical Toolbar Save scope:**
+- `.nh-btn-save` ("Save to Notion" action) 當時使用 global Primary Blue (`#2563eb`)。目前 Popup 與 Floating Rail 的 Save action 使用 Action Save token；歷史 Toolbar 配色不代表現行 action 規格。
 
 ---
 
 ## 8. Non-Goals
 
-- MUST NOT 將 Popup、Sidepanel、Options 或 Highlighter Toolbar 改造成 touch-first UI。
+- MUST NOT 將 Popup、Sidepanel、Options 或 Floating Rail 改造成 touch-first UI。
 - MUST NOT 為純 keyboard-only 或大量標註管理流程改變目前 hover-first visual behavior。
 - MUST NOT 讓 highlight card delete button 常駐顯示；hover-reveal 是保留設計。
 - MUST NOT 引入 onboarding text、教學說明或大面積 explanatory UI 來補足本應由 hierarchy 與 state 表達的資訊。
 
 ---
 
-*Last updated: 2026-05-20*
+## 9. Motion & Micro-interaction
+
+Motion 服務操作回饋、狀態變化與表面出入，維持快速、克制的工具感。以下用途名稱用於描述既有實作，並非新增的 CSS tokens。
+
+| Purpose | Existing Implementation | 設計意圖 |
+| --- | --- | --- |
+| State change | Shared buttons / switches 約 `200ms`；Sidepanel tabs 約 `150ms` | 回應 hover、selection 與 enabled state，MUST NOT 延遲實際操作 |
+| Surface enter / exit | Toast 使用 `200ms ease-out` 的 opacity / transform；Options section enter 使用 `200ms ease-out` | 讓使用者辨識訊息或內容切換，避免大幅位移 |
+| Removal | Sidepanel `.card-removing` 使用 `250ms ease` | 表達該項目已移除，MUST NOT 延長等待或加入裝飾性停頓 |
+
+- 新增 motion MUST 優先使用明確的 `transform` / `opacity` transition；MUST NOT 使用 `transition: all`。既有展開與進度元件的尺寸動畫依各自實作核對。
+- 持續動畫只用於真實的 loading / connecting state；靜止內容 MUST NOT 加入循環飄動或呼吸動畫。
+- `prefers-reduced-motion: reduce` 下 MUST 移除非必要位移、transition 與循環動畫，並保留可辨識的狀態文字或靜態指示。Highlight card 的 hover / focus-within reveal 行為仍依第 4 章保留。
+- Duration 與 easing 由元件 CSS / style module 維護；修改時 MUST 核對上方實作引用，不直接套用外部 spec 的示例數值。
+
+---
+
+## 10. Voice & Content Strategy
+
+介面文字保持精準、平靜、直接。每段文字應協助辨識內容、操作或狀態；MUST NOT 加入行銷誇飾、實作細節或不必要的教學段落。
+
+### Terminology & Action Labels
+
+| Concept | 使用原則 |
+| --- | --- |
+| Save | 表達儲存目前網頁至 Notion；MUST NOT 與更新既有內容的 Sync 混用 |
+| Sync | 表達同步既有頁面或標註變更；MUST NOT 在尚未成功時寫成已完成 |
+| Manage | 表達進入管理介面；按鈕與目的頁 MUST 使用一致的概念名稱 |
+| Highlight | 內容沿用「標註」；工具名稱沿用既有 Highlighter / 標註工具用語 |
+| 保存目標 | 沿用目前儲存位置選擇介面的名稱，避免同一控制在不同頁面任意改稱其他概念 |
+
+- Action label MUST 使用能表達結果的動詞，避免只寫模糊的「確定」或 "Submit"；既有文案需配合實際行為核對，不以通用設計範例批次替換。
+- 英文 headings、labels 與 menu items 預設 sentence case；Popup action buttons 保留第 3 章的 uppercase 視覺樣式。產品名稱、Notion 與使用者自訂內容保留原有大小寫。
+
+### Empty, Loading & Error States
+
+- **Empty：** 簡短說明目前沒有哪類內容；只有現有流程提供可執行動作時才附上對應入口，避免為空白狀態新增額外教學 UI。
+- **Loading：** 使用進行式描述正在儲存、同步或連接；成功回覆前 MUST NOT 顯示完成文案。
+- **Success：** 沿用觸發動作的用語，明確指出已完成的結果。
+- **Error：** 說明失敗的操作；能恢復時提供實際可行的下一步。MUST NOT 顯示內部錯誤代碼、stack trace 或使用者無法處理的清理細節。
+- **Destructive confirmation：** 說明刪除範圍與不可復原性，沿用 Confirm Dialog 與具體動作名稱。
+- **Numbers & dates：** 沿用現有語系與格式化方式；同一介面中的數量、時間與單位 MUST 一致，使用者自訂名稱維持原文。
+
+共用訊息優先核對 [`scripts/config/shared/messages.js`](scripts/config/shared/messages.js)，頁面文字則核對對應 HTML / UI module，避免在不同元件自行改寫同一操作的名稱。
+
+---
+
+*Last updated: 2026-12-12*
