@@ -46,6 +46,24 @@ describe('content runtime message handler native ESM depth coverage', () => {
     };
   });
 
+  test.each([
+    { action: '__proto__' },
+    { action: 'constructor' },
+    { action: 'toString' },
+    { action: 'hasOwnProperty' },
+    { action: ['PING'] },
+  ])('rejects inherited or non-string action $action', ({ action }) => {
+    const handler = createContentRuntimeMessageHandler(dependencies);
+    const response = jest.fn();
+
+    expect(handler({ action }, {}, response)).toBe(false);
+    expect(response).not.toHaveBeenCalled();
+    expect(dependencies.getPreloaderCache).not.toHaveBeenCalled();
+    expect(dependencies.isBundleReady).not.toHaveBeenCalled();
+    expect(dependencies.getHighlighterRuntime).not.toHaveBeenCalled();
+    expect(dependencies.withAvailableFloatingRail).not.toHaveBeenCalled();
+  });
+
   test('dispatches known actions and ignores malformed or unknown messages', () => {
     const handler = createContentRuntimeMessageHandler(dependencies);
     const response = jest.fn();
