@@ -33,13 +33,13 @@ const ARTICLE_METADATA_PATHS = {
   byline: ['byline', 'author.name', 'author'],
 };
 
-const CONVERT_BLOCK_DISPATCH = {
-  image: (self, block) => self._convertImageBlock(block),
-  heading_1: (self, block, type) => self._convertHeadingBlock(block, type),
-  heading_2: (self, block, type) => self._convertHeadingBlock(block, type),
-  heading_3: (self, block, type) => self._convertHeadingBlock(block, type),
-  quote: (self, block) => self._convertQuoteBlock(block),
-};
+const CONVERT_BLOCK_DISPATCH = new Map([
+  ['image', (self, block) => self._convertImageBlock(block)],
+  ['heading_1', (self, block, type) => self._convertHeadingBlock(block, type)],
+  ['heading_2', (self, block, type) => self._convertHeadingBlock(block, type)],
+  ['heading_3', (self, block, type) => self._convertHeadingBlock(block, type)],
+  ['quote', (self, block) => self._convertQuoteBlock(block)],
+]);
 
 const getComponentPageProps = comp =>
   comp?.props?.initialProps?.pageProps || comp?.props?.pageProps || null;
@@ -946,8 +946,12 @@ export const NextJsExtractor = {
       return preConverted;
     }
 
-    const type = NEXTJS_CONFIG.BLOCK_TYPE_MAP[block.blockType] || 'paragraph';
-    const dispatch = CONVERT_BLOCK_DISPATCH[type];
+    const { blockType } = block;
+    const type =
+      typeof blockType === 'string'
+        ? (NEXTJS_CONFIG.BLOCK_TYPE_MAP.get(blockType) ?? 'paragraph')
+        : 'paragraph';
+    const dispatch = CONVERT_BLOCK_DISPATCH.get(type);
     if (dispatch) {
       return dispatch(this, block, type);
     }
