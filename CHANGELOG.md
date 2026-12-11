@@ -1,5 +1,14 @@
 # 變更日誌 (CHANGELOG)
 
+## [2.82.3](https://github.com/cowcfj/save-to-notion/compare/v2.82.2...v2.82.3) (2026-12-11)
+
+
+### 🐛 Bug 修復
+
+* reject invalid content runtime actions ([#897](https://github.com/cowcfj/save-to-notion/issues/897)) ([b86ba99](https://github.com/cowcfj/save-to-notion/commit/b86ba99b35bc923e09cf7509dd042831f8aaa616))
+* reject invalid story atom and highlight path types ([#899](https://github.com/cowcfj/save-to-notion/issues/899)) ([927bc66](https://github.com/cowcfj/save-to-notion/commit/927bc66f6c8fe39cb30c321a8121da1aaf91b14c))
+* reject malformed Next.js block types ([#901](https://github.com/cowcfj/save-to-notion/issues/901)) ([514eac7](https://github.com/cowcfj/save-to-notion/commit/514eac7f928b23e70e622227dda6d77267204243))
+
 ## [2.82.2](https://github.com/cowcfj/save-to-notion/compare/v2.82.1...v2.82.2) (2026-12-11)
 
 
