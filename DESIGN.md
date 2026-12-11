@@ -304,6 +304,7 @@ Floating Rail 是現行 highlighter content UI。它以 Shadow DOM 隔離樣式�
 - Inactive 使用不透明 Control Surface、Control Outline 與中央選色色點；hover 切換 Control Hover。
 - Active 保留選色填色，色點內的深色勾形由 `aria-pressed="true"` 直接控制，不依賴動畫。Action buttons 的 focus 使用中性 2px outline。
 - Palette 使用 Popover Surface、Control Outline；四色 swatches 保留 Brand selected border，內側深色 outline 補足非色彩選取線索。
+- Palette 的最大寬度沿用可用側邊空間，窄視窗採換行排列，色票維持原尺寸，避免蓋住標註按鈕。長錯誤提示以透明通道銜接按鈕；滑鼠停留提示內時維持可見，供捲動閱讀。
 - Error tooltip 使用既有 `status.errorBg` / `errorText` / `errorBorder`，避免一般文字對比不足。長提示 MUST 換行；浮層依左右可用空間選擇展開方向與最大寬度，避免遮住 anchor。Palette 與 error tooltip 顯示、偏好改變、拖曳及 resize 時，沿用 Rail owner 將 bounds 限於 viewport 8px 邊界。超高錯誤內容採局部捲動。
 - 精確尺寸、層級與狀態選擇器以 `getRailHighlightToggleCSS()`、`getRailColorCSS()`、`getRailStatusAndTooltipCSS()` 與 `positionRailPopover()` 為準。
 

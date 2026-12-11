@@ -112,10 +112,8 @@ export class FloatingRail {
       this._appendHostToBody();
     }
 
-    if (this.host.dataset.railStylesInjected !== 'true') {
-      injectRailStylesIntoShadowRoot(this.shadowRoot);
-      this.host.dataset.railStylesInjected = 'true';
-    }
+    injectRailStylesIntoShadowRoot(this.shadowRoot);
+    this.host.dataset.railStylesInjected = 'true';
   }
 
   _appendHostToBody() {
@@ -125,6 +123,7 @@ export class FloatingRail {
         return;
       }
       document.body.append(this.host);
+      this._positionVisiblePopovers();
     };
 
     if (document.body) {

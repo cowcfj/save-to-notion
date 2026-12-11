@@ -148,6 +148,60 @@ async function measureControlContrast(page, host, info) {
   expect(ratios.dot).toBeGreaterThanOrEqual(3);
 }
 
+test('centered palette in 200px viewport keeps toggle clickable', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  const { host, worker, tabId } = await mountRail({ page, context, extensionId }, 'light', 'white');
+  await page.setViewportSize({ width: 200, height: 500 });
+  await worker.evaluate(async tabId => {
+    await chrome.scripting.executeScript({
+      target: { tabId },
+      func: () => {
+        globalThis.HighlighterV2.rail._applyPosition({ top: 130, right: 80 });
+      },
+    });
+  }, tabId);
+  await host.locator('.rail-trigger').hover();
+  const toggle = host.locator('[data-action="highlight"]');
+  await toggle.hover();
+  await expectInViewport(host.getByRole('radiogroup'), page);
+  await toggle.click({ timeout: 2000 });
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  for (const color of COLORS) {
+    await host.locator(`[data-color="${color}"]`).click();
+    await expect(host.locator(`[data-color="${color}"]`)).toHaveAttribute('aria-checked', 'true');
+  }
+});
+
+test('long error remains open while crossing gap and scrolling', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  const { host, worker, tabId } = await mountRail({ page, context, extensionId }, 'light', 'white');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 360, height: 360 });
+  await host.locator('.rail-trigger').hover();
+  const save = host.locator('[data-action="save"]');
+  await save.hover();
+  await setScene(worker, tabId, { error: '無法保存網頁，請檢查網路連線後再試一次。'.repeat(100) });
+  const tooltip = host.getByRole('alert');
+  const button = await save.boundingBox();
+  const box = await tooltip.boundingBox();
+  await page.mouse.move((button.x + box.x + box.width) / 2, button.y + button.height / 2);
+  await expect(host.locator('.rail-trigger')).toHaveAttribute('aria-expanded', 'true');
+  await tooltip.hover();
+  await page.mouse.wheel(0, 180);
+  await expect.poll(() => tooltip.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  await expect
+    .poll(() => tooltip.getAttribute('class'), { timeout: 5000 })
+    .not.toContain('visible');
+  await expect(tooltip).toHaveCSS('opacity', '1');
+  await expect(host.locator('.rail-trigger')).toHaveAttribute('aria-expanded', 'true');
+});
+
 for (const scheme of ['light', 'dark']) {
   test(`${scheme}-drag-left-popovers-keep-toggle-operable`, async ({
     page,

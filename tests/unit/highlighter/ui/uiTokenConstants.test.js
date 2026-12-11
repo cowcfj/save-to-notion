@@ -16,7 +16,13 @@ test.each(['light', 'dark'])('%s control tokens 在 CSS、JS 與 native ESM mock
     popoverSurface: 'popover-surface',
   };
   for (const [property, token] of Object.entries(roles)) {
-    const cssValue = css.match(new RegExp(String.raw`--theme-${token}-${scheme}:\s*([^;]+);`))?.[1];
+    const declaration = css
+      .split('\n')
+      .map(line => line.trim())
+      .find(line => line.startsWith(`--theme-${token}-${scheme}:`));
+    const cssValue = declaration
+      ?.slice(declaration.indexOf(':') + 1, declaration.indexOf(';'))
+      .trim();
     expect(cssValue).toBeDefined();
     expect(UI_TOKENS.theme[scheme][property]).toBe(cssValue);
     expect(MOCK_TOKENS.theme[scheme][property]).toBe(cssValue);

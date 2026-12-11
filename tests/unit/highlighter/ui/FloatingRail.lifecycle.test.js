@@ -16,6 +16,7 @@ import {
   createPointerMouseEvent,
   dispatchTriggerPointerDown,
   createFloatingRailContainer,
+  injectRailStylesIntoShadowRoot,
   checkPageStatus,
   savePageFromRail,
   syncHighlights,
@@ -35,6 +36,25 @@ describe('FloatingRail lifecycle', () => {
   });
 
   describe('constructor', () => {
+    test('延遲掛載後重新量測方向', () => {
+      const body = document.body;
+      const descriptor = Object.getOwnPropertyDescriptor(document, 'body');
+      try {
+        Object.defineProperty(document, 'body', { configurable: true, get: () => null });
+        const rail = new FloatingRail(manager);
+        const position = jest.spyOn(rail, '_positionVisiblePopovers');
+        Object.defineProperty(document, 'body', { configurable: true, get: () => body });
+        document.dispatchEvent(new Event('DOMContentLoaded'));
+        expect(rail.host.isConnected).toBe(true);
+        expect(position).toHaveBeenCalledTimes(1);
+      } finally {
+        if (descriptor) {
+          Object.defineProperty(document, 'body', descriptor);
+        } else {
+          delete document.body;
+        }
+      }
+    });
     test('應該要求 HighlightManager', () => {
       expect(() => new FloatingRail(null)).toThrow('HighlightManager is required');
     });
@@ -52,11 +72,13 @@ describe('FloatingRail lifecycle', () => {
       const existingHost = document.createElement('div');
       existingHost.id = TEST_RAIL_HOST_ID;
       existingHost.dataset.railOwner = 'true';
+      existingHost.dataset.railStylesInjected = 'true';
       existingHost.attachShadow({ mode: 'open' });
       document.body.append(existingHost);
 
       const rail = new FloatingRail(manager);
       expect(rail.host).toBe(existingHost);
+      expect(injectRailStylesIntoShadowRoot).toHaveBeenCalledWith(existingHost.shadowRoot);
     });
 
     test('重用既有 host 時應建立 fresh rail container 並移除舊 container', () => {

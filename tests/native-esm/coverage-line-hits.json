@@ -16,7 +16,7 @@
   },
   {
     "fileSuffix": "scripts/highlighter/ui/styles/floatingRailStyles.js",
-    "lines": [19, 589],
+    "lines": [19, 609],
     "rationale": "getRailThemeVars and getFloatingRailCSS style generators must retain source-line hits."
   },
   {
@@ -26,7 +26,7 @@
   },
   {
     "fileSuffix": "scripts/highlighter/ui/FloatingRail.js",
-    "lines": [76, 146],
+    "lines": [76, 145],
     "rationale": "FloatingRail constructor and initialize must retain source-line hits."
   },
   {

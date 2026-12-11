@@ -445,6 +445,9 @@ export function getRailColorCSS() {
       top: 50%;
       transform: translateY(-50%);
       display: flex;
+      width: max-content;
+      max-width: var(--rail-popover-max-width, calc(100vw - 72px));
+      flex-wrap: wrap;
       gap: ${spacing.xs};
       padding: ${spacing.xs};
       background: var(--rail-popover-surface);
@@ -465,6 +468,7 @@ export function getRailColorCSS() {
     }
 
     .color-swatch {
+      flex-shrink: 0;
       width: 20px;
       height: 20px;
       border-radius: ${radius.md};
@@ -521,10 +525,26 @@ export function getRailStatusAndTooltipCSS() {
       transition: opacity 0.2s ease, transform 0.2s ease;
     }
 
-    .rail-error-tooltip.visible {
+    .rail-error-tooltip.visible,
+    .rail-error-tooltip:hover {
       opacity: 1;
       transform: translateY(-50%) translateX(0);
       pointer-events: auto;
+    }
+
+    .rail-action-btn:has(.rail-error-tooltip.visible)::before,
+    .rail-action-btn:has(.rail-error-tooltip:hover)::before {
+      content: '';
+      position: absolute;
+      right: 100%;
+      top: 0;
+      width: ${spacing.sm};
+      height: 100%;
+    }
+
+    :host([data-popover-side="right"]) .rail-action-btn:has(.rail-error-tooltip)::before {
+      left: 100%;
+      right: auto;
     }
 
     :host([data-popover-side="right"]) .color-palette,
@@ -603,7 +623,9 @@ export function getFloatingRailCSS() {
 }
 
 export function injectRailStylesIntoShadowRoot(shadowRoot) {
-  const style = document.createElement('style');
+  const style = shadowRoot.querySelector('style') || document.createElement('style');
   style.textContent = getFloatingRailCSS();
-  shadowRoot.append(style);
+  if (!style.parentNode) {
+    shadowRoot.append(style);
+  }
 }
