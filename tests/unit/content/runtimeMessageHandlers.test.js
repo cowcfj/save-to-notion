@@ -80,25 +80,12 @@ describe('content runtime message router', () => {
     }
   );
 
-  test.each(['UNKNOWN_ACTION', '__proto__', 'constructor', 'toString', 'hasOwnProperty'])(
-    'rejects unregistered action %s without response or business side effects',
-    action => {
-      const { handler, dependencies } = createRouter();
-      const sendResponse = jest.fn();
-
-      expect(handler({ action }, {}, sendResponse)).toBe(false);
-      expect(sendResponse).not.toHaveBeenCalled();
-      expect(dependencies.getPreloaderCache).not.toHaveBeenCalled();
-      expect(dependencies.isBundleReady).not.toHaveBeenCalled();
-      expect(dependencies.getStableUrl).not.toHaveBeenCalled();
-      expect(dependencies.setStableUrl).not.toHaveBeenCalled();
-      expect(dependencies.getHighlighterRuntime).not.toHaveBeenCalled();
-      expect(dependencies.withAvailableFloatingRail).not.toHaveBeenCalled();
-      expect(dependencies.revealFloatingRail).not.toHaveBeenCalled();
-    }
-  );
-
   test.each([
+    { name: 'unknown', action: 'UNKNOWN_ACTION' },
+    { name: '__proto__', action: '__proto__' },
+    { name: 'constructor', action: 'constructor' },
+    { name: 'toString', action: 'toString' },
+    { name: 'hasOwnProperty', action: 'hasOwnProperty' },
     { name: 'missing', action: undefined },
     { name: 'null', action: null },
     { name: 'number', action: 42 },
