@@ -1,9 +1,4 @@
-/**
- * @jest-environment jsdom
- *
- * FloatingRail lifecycle unit tests.
- */
-
+/** @jest-environment jsdom */
 import {
   FloatingRail,
   RailStates,
@@ -296,7 +291,7 @@ describe('FloatingRail lifecycle', () => {
         await expect(rail.initialize()).resolves.toBeUndefined();
         expect(() => rail.destroy()).not.toThrow();
       } finally {
-        if (globalThis.chrome?.storage && originalOnChanged !== undefined) {
+        if (originalOnChanged !== undefined && globalThis.chrome?.storage) {
           globalThis.chrome.storage.onChanged = originalOnChanged;
         }
       }
@@ -323,9 +318,9 @@ describe('FloatingRail lifecycle', () => {
 
   describe('show / hide', () => {
     test.each([
-      { hide: 'hide', reveal: 'show' },
-      { hide: 'dismiss', reveal: 'undismiss' },
-    ])('$reveal 在隱藏期間 resize 及更新設定後應重新量測浮層方向', async ({ hide, reveal }) => {
+      { name: 'show', hide: rail => rail.hide(), reveal: rail => rail.show() },
+      { name: 'undismiss', hide: rail => rail.dismiss(), reveal: rail => rail.undismiss() },
+    ])('$name 在隱藏期間 resize 及更新設定後應重新量測浮層方向', async ({ hide, reveal }) => {
       const rail = new FloatingRail(manager);
       await rail.initialize();
       jest
@@ -335,11 +330,11 @@ describe('FloatingRail lifecycle', () => {
             ? { left: 0, right: 0, width: 0, height: 0 }
             : { left: innerWidth - 60, right: innerWidth - 16, width: 44, height: 220 }
         );
-      rail[hide]();
+      hide(rail);
       globalThis.dispatchEvent(new Event('resize'));
       rail._applyDisplaySettings({ position: 'top', size: 'small' });
 
-      rail[reveal]();
+      reveal(rail);
 
       expect(rail.host.dataset.popoverSide).toBe('left');
       expect(rail.host.style.getPropertyValue('--rail-popover-max-width')).toBe(
