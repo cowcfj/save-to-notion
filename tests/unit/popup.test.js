@@ -7,6 +7,7 @@
 /* global chrome */
 
 let getElements;
+let renderDestinationSelector;
 let setStatus;
 let setButtonState;
 let updateUIForSavedPage;
@@ -23,6 +24,7 @@ let ERROR_MESSAGES;
 beforeAll(async () => {
   ({
     getElements,
+    renderDestinationSelector,
     setStatus,
     setButtonState,
     updateUIForSavedPage,
@@ -78,6 +80,35 @@ describe('popupUI', () => {
       expect(elements.status.textContent).toBe('Warning');
       expect(elements.status.style.color).toBe('rgb(214, 51, 132)');
     });
+  });
+
+  test('semantic status 可從 error 清除，且保留任意 inline color 相容性', () => {
+    setStatus(elements, '失敗', '#d63384');
+    expect(elements.status.dataset.tone).toBe('error');
+    setStatus(elements, '重新開始');
+    expect(elements.status.dataset.tone).toBe('neutral');
+    expect(elements.status.style.color).toBe('');
+    setStatus(elements, '儲存失敗：自訂', 'purple');
+    expect(elements.status.dataset.tone).toBe('neutral');
+    expect(elements.status.style.color).toBe('purple');
+  });
+
+  test('完整保存目標保留 profileId、原名與 selected contract', () => {
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      `<div id="destination-section"><span id="destination-current"></span><button id="destination-toggle"></button><div id="destination-menu"></div></div>`
+    );
+    const name = '研究Research'.repeat(20);
+    renderDestinationSelector(getElements(), {
+      profiles: [
+        { id: 'selected', name },
+        { id: 'other', name: 'A'.repeat(100) },
+      ],
+      selectedProfileId: 'selected',
+    });
+    expect(document.querySelector('#destination-current').dataset.profileId).toBe('selected');
+    expect(document.querySelector('#destination-current').textContent).toContain(name);
+    expect(document.querySelector('[aria-pressed="true"]').textContent).toBe(name);
   });
 
   describe('setButtonState', () => {

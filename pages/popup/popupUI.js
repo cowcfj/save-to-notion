@@ -281,6 +281,27 @@ export function renderDestinationSelector(elements, state) {
   renderDestinationMenu(elements.destinationMenu, profiles, selectedProfile.id);
 }
 
+function resolveStatusTone(content, color) {
+  const text = color === '' && typeof content === 'string' ? content : '';
+  let tone = 'neutral';
+  if (
+    color === '#d63384' ||
+    [UI_MESSAGES.POPUP.SAVE_FAILED_PREFIX, UI_MESSAGES.POPUP.HIGHLIGHT_FAILED_PREFIX].some(prefix =>
+      text.startsWith(prefix)
+    )
+  ) {
+    tone = 'error';
+  } else if ([UI_MESSAGES.POPUP.SAVING, UI_MESSAGES.POPUP.HIGHLIGHT_STARTING].includes(text)) {
+    tone = 'pending';
+  } else if (
+    Array.isArray(content) ||
+    [UI_MESSAGES.POPUP.PAGE_READY, UI_MESSAGES.POPUP.HIGHLIGHT_ACTIVATED].includes(text)
+  ) {
+    tone = 'success';
+  }
+  return tone;
+}
+
 /**
  * 設置狀態訊息
  *
@@ -297,6 +318,9 @@ export function setStatus(elements, content, color = '') {
 
   status.replaceChildren();
   status.style.color = color;
+  if (status.dataset) {
+    status.dataset.tone = resolveStatusTone(content, color);
+  }
   renderStatusContent(status, content);
 }
 
@@ -323,7 +347,9 @@ export function setButtonText(button, text) {
   if (!button) {
     return;
   }
-  /* 優先使用 .btn-text 元素，若不存在則直接設置 button.textContent */
+  /*
+  優先使用 .btn-text 元素，若不存在則直接設置 button.textContent
+  */
   const textSpan = button.querySelector('.btn-text');
   if (textSpan) {
     textSpan.textContent = text;

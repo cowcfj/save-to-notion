@@ -527,6 +527,7 @@ function buildUploadRequestBody(snapshotPayload, force, options) {
  * 準備 fetch body 與對應的傳輸編碼，計算完整請求的 UTF-8 大小。
  *
  * @param {string} jsonBody
+ * @returns {Promise<object>} 傳輸內容、編碼與大小
  */
 async function prepareUploadRequestBody(jsonBody) {
   const rawBody = new Blob([jsonBody]);
