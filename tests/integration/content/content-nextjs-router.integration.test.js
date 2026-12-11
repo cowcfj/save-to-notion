@@ -70,6 +70,60 @@ describe('ContentExtractor Next.js router integration', () => {
     delete globalThis.fetch;
   });
 
+  test.each([
+    ['物件', { toString: null }],
+    ['圖片陣列', ['image']],
+    ['標題陣列', ['heading1']],
+  ])('JSON %s blockType 不應中斷提取或誤選轉換器', async (_name, blockType) => {
+    document.title = '目前文章標題';
+    const nextScript = document.createElement('script');
+    nextScript.id = '__NEXT_DATA__';
+    nextScript.type = 'application/json';
+    nextScript.textContent = JSON.stringify({
+      page: '/news/current',
+      props: {
+        pageProps: {
+          article: {
+            title: '目前文章標題',
+            blocks: [
+              {
+                blockType,
+                text: '第一段內容',
+                image: { url: 'https://example.com/image.jpg' },
+              },
+              { blockType: 'paragraph', text: '第二段內容' },
+              { blockType: 'paragraph', text: '第三段內容' },
+            ],
+          },
+        },
+      },
+    });
+    document.body.append(nextScript);
+
+    const result = await ContentExtractor.extractAsync(document);
+
+    expect(result.type).toBe('nextjs');
+    expect(result.metadata.title).toBe('目前文章標題');
+    expect(result.blocks).toEqual([
+      {
+        object: 'block',
+        type: 'paragraph',
+        paragraph: { rich_text: [{ type: 'text', text: { content: '第一段內容' } }] },
+      },
+      {
+        object: 'block',
+        type: 'paragraph',
+        paragraph: { rich_text: [{ type: 'text', text: { content: '第二段內容' } }] },
+      },
+      {
+        object: 'block',
+        type: 'paragraph',
+        paragraph: { rich_text: [{ type: 'text', text: { content: '第三段內容' } }] },
+      },
+    ]);
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+
   test('extractAsync 在 stale next-data 情境下使用當前 router component', async () => {
     const nextScript = document.createElement('script');
     nextScript.id = '__NEXT_DATA__';

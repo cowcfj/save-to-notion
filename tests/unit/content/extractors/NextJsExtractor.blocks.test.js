@@ -321,6 +321,127 @@ describe('NextJsExtractor Block Conversion', () => {
       expect(output[0].paragraph.rich_text[0].text.content).toBe('Valid');
     });
 
+    it.each([
+      ['無法轉型的物件', { toString: null }],
+      ['一般物件', {}],
+      ['圖片陣列', ['image']],
+      ['標題陣列', ['heading1']],
+      ['空陣列', []],
+      ['null', null],
+      ['undefined', undefined],
+      ['布林值', true],
+      ['數字', 1],
+      ['未知字串', 'unsupported'],
+      ['constructor', 'constructor'],
+      ['toString', 'toString'],
+      ['__proto__', '__proto__'],
+    ])('%s 類型應回退 paragraph 並保留後續段落', (_name, blockType) => {
+      const output = NextJsExtractor.convertBlocks([
+        {
+          blockType,
+          text: '保留原始文字',
+          image: { url: 'https://example.com/image.jpg' },
+        },
+        { blockType: 'paragraph', text: '後續正常段落' },
+      ]);
+
+      expect(output).toEqual([
+        {
+          object: 'block',
+          type: 'paragraph',
+          paragraph: { rich_text: [{ type: 'text', text: { content: '保留原始文字' } }] },
+        },
+        {
+          object: 'block',
+          type: 'paragraph',
+          paragraph: { rich_text: [{ type: 'text', text: { content: '後續正常段落' } }] },
+        },
+      ]);
+    });
+
+    it('無文字的異常類型應略過該 block 並保留後續段落', () => {
+      const output = NextJsExtractor.convertBlocks([
+        { blockType: { toString: null } },
+        { blockType: 'paragraph', text: '後續正常段落' },
+      ]);
+
+      expect(output).toEqual([
+        {
+          object: 'block',
+          type: 'paragraph',
+          paragraph: { rich_text: [{ type: 'text', text: { content: '後續正常段落' } }] },
+        },
+      ]);
+    });
+
+    it.each([
+      ['text', 'paragraph'],
+      ['paragraph', 'paragraph'],
+      ['heading', 'heading_2'],
+      ['heading1', 'heading_1'],
+      ['heading2', 'heading_2'],
+      ['heading3', 'heading_3'],
+      ['heading_1', 'heading_1'],
+      ['heading_2', 'heading_2'],
+      ['heading_3', 'heading_3'],
+      ['quote', 'quote'],
+      ['blockquote', 'quote'],
+      ['list', 'paragraph'],
+      ['code', 'paragraph'],
+    ])('合法 %s 類型應轉換為 %s', (blockType, expectedType) => {
+      const output = NextJsExtractor.convertBlocks([{ blockType, text: '<b>文章內容</b>' }]);
+
+      expect(output).toEqual([
+        {
+          object: 'block',
+          type: expectedType,
+          [expectedType]: { rich_text: [{ type: 'text', text: { content: '文章內容' } }] },
+        },
+      ]);
+    });
+
+    it('合法 image 類型應保留圖片而不採用段落文字', () => {
+      const output = NextJsExtractor.convertBlocks([
+        {
+          blockType: 'image',
+          text: '不應作為段落',
+          image: { url: 'https://example.com/image.jpg', caption: '圖片說明' },
+        },
+      ]);
+
+      expect(output).toEqual([
+        {
+          object: 'block',
+          type: 'image',
+          image: {
+            type: 'external',
+            external: { url: 'https://example.com/image.jpg' },
+            caption: [{ type: 'text', text: { content: '圖片說明' } }],
+          },
+        },
+      ]);
+    });
+
+    it.each([
+      { blockType: 'summary', summary: ['優先內容'], expectedType: 'quote' },
+      {
+        blockType: 'text',
+        htmlTokens: [[{ type: 'text', content: '優先內容' }]],
+        expectedType: 'paragraph',
+      },
+      { blockType: 'list', items: ['優先內容'], expectedType: 'bulleted_list_item' },
+    ])('$blockType pre-conversion 應優先於文字 fallback', ({ expectedType, ...block }) => {
+      const output = NextJsExtractor.convertBlocks([{ ...block, text: '不應選用的文字' }]);
+
+      expect(output).toEqual([
+        {
+          object: 'block',
+          type: expectedType,
+          [expectedType]: { rich_text: [{ type: 'text', text: { content: '優先內容' } }] },
+        },
+      ]);
+    });
+
     it('should convert heading blocks', () => {
       const input = [{ blockType: 'heading_1', text: 'H1' }];
       const output = NextJsExtractor.convertBlocks(input);
