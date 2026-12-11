@@ -96,7 +96,6 @@ if (globalThis.window !== undefined && !globalThis.HighlighterV2) {
 
   // 🔑 異步初始化：runtime stable URL 與 pageStatus/settings 並行收集。
   // 若 pageStatus 已提供 stableUrl，不等待 waitForStableUrl timeout。
-  /* eslint-disable unicorn/prefer-top-level-await -- content bundle outputs UMD; top-level await breaks Rollup */
   void (async () => {
     try {
       const runtimeStableUrlPromise = waitForStableUrl({
@@ -146,5 +145,4 @@ if (globalThis.window !== undefined && !globalThis.HighlighterV2) {
       fallbackInitialize();
     }
   })();
-  /* eslint-enable unicorn/prefer-top-level-await */
 }

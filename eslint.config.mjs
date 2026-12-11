@@ -9,6 +9,22 @@ import compat from 'eslint-plugin-compat';
 import jsdoc from 'eslint-plugin-jsdoc';
 
 const nonAdoptedUnicornRules = {
+  // 保留既有 JSDoc 與明確控制流程；recommended 新增的樣式規則需個別採納。
+  'unicorn/no-asterisk-prefix-in-documentation-comments': 'off',
+  'unicorn/single-line-block-comment-style': 'off',
+  'unicorn/prefer-combined-guards': 'off',
+  'unicorn/prefer-simple-condition-first': 'off',
+  'unicorn/no-unnecessary-parameters': 'off',
+  'unicorn/no-useless-coercion': 'off',
+  'unicorn/no-unnecessary-boolean-comparison': 'off',
+  'unicorn/prefer-block-statement-over-iife': 'off',
+  'unicorn/prefer-default-parameters': 'off',
+  'unicorn/prefer-options-parameter': 'off',
+  'unicorn/prefer-dom-node-html-methods': 'off',
+  'unicorn/prefer-single-object-destructuring': 'off',
+  'unicorn/no-unnecessary-string-trim': 'off',
+  'unicorn/prefer-then-catch': 'off',
+  'unicorn/no-negated-condition': 'off',
   'unicorn/better-dom-traversing': 'off',
   'unicorn/class-reference-in-static-methods': 'off',
   'unicorn/consistent-boolean-name': 'off',
@@ -88,6 +104,10 @@ export default [
         document: 'readonly',
         console: 'readonly',
         navigator: 'readonly',
+        Image: 'readonly',
+        performance: 'readonly',
+        CustomEvent: 'readonly',
+        devicePixelRatio: 'readonly',
 
         // Node.js globals
         process: 'readonly',

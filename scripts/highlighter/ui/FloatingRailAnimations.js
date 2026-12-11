@@ -115,13 +115,13 @@ function emitParticles(container, count, spread, duration) {
   for (let i = 0; i < count; i++) {
     const particle = document.createElement('span');
     particle.className = 'rail-particle';
-    // eslint-disable-next-line sonarjs/pseudo-random -- visual-only animation jitter
+
     const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
-    // eslint-disable-next-line sonarjs/pseudo-random -- visual-only animation jitter
+
     const dist = spread * (0.7 + Math.random() * 0.6);
     const tx = Math.cos(angle) * dist;
     const ty = Math.sin(angle) * dist;
-    // eslint-disable-next-line sonarjs/pseudo-random -- visual-only particle sizing
+
     const size = 4 + Math.random() * 3;
     particle.style.cssText = `
       position: absolute; top: 50%; left: 50%;
