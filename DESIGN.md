@@ -94,7 +94,7 @@ Theme surface tokens 是 dark-mode-aware 的雙態 token 對組，用於 frosted
 | Control Outline | `#596579`（`--theme-control-outline-light`） | `#94a3b8`（`--theme-control-outline-dark`） |
 | Popover Surface | `#ffffff`（`--theme-popover-surface-light`） | `#22262e`（`--theme-popover-surface-dark`） |
 
-Control / Popover tokens 目前由 Floating Rail 消費；其他頁面的既有 Theme Surface 不變。四種淡色內側的色點邊界皆使用 Light Control Outline，Dark 控制外框則使用 Dark Control Outline，以保留兩側的辨識度。
+Control / Popover tokens 由 Floating Rail 與 Popup 消費。Popup body 使用不透明的 `--theme-page-surface-light` (`#ffffff`) / `--theme-page-surface-dark` (`#161820`)，文字使用 `--theme-page-text-light` (`#1e293b`) / `--theme-page-text-dark` (`#e8eaef`)，不以 floating surface 的 alpha 充當頁面底色。四種淡色內側的色點邊界皆使用 Light Control Outline，Dark 控制外框則使用 Dark Control Outline，以保留兩側的辨識度。
 
 ### Highlight Palette
 
@@ -163,7 +163,7 @@ Popup action button labels 使用 `text-transform: uppercase` 與 `letter-spacin
 - Disabled: background `--color-disabled`，`cursor: not-allowed`。
 
 **Save / Manage Actions**，Popup 的 `#save-button` 與 `#manage-button.secondary-action`：
-- Save 使用 `--color-action-save` / `--color-action-save-hover`；Manage 使用 `--color-action-manage` / `--color-action-manage-hover`。
+- Popup Save 使用 `--color-action-save-readable` (`#006cdb`)，Manage 使用 `--color-action-manage-readable` (`#7543d6`) / `--color-action-manage-hover`，開始標註使用 `--color-action-highlight-readable` (`#167a36`)。這些深色配對供小字白色 labels 使用；Rail / Onboarding 保留原 action tokens。
 - Hover lift 與 shadow 由 `pages/popup/popup.css` 定義；這些 action variants MUST NOT 被通用 `.btn-primary` 或 `.btn-secondary` 配色覆蓋。
 - Floating Rail 的 Save / Sync 與 Manage 分別使用對應的 `--rail-color-action-save`、`--rail-color-action-manage` bridge，對照第 6 章。
 
@@ -283,7 +283,9 @@ Options page value selections with 2-4 mutually exclusive values use native radi
 
 ### Popup
 
-Popup 固定寬度為 `320px`，採用 narrow vertical single-column layout。Buttons full-width stack。Body padding 是 `10px`，主要元素間距約 `12px`。設計必須能由上到下快速掃描，不能出現 horizontal scrolling，也不得加入 sidebars。
+Popup 的 border-box 外寬為 `320px`（包含 `10px` padding，margin 為 0），採用 narrow vertical layout。開始標註 / 管理標註維持雙欄，Save / Open in Notion 為 full-width；主要元素間距為 `12px`。設計必須能由上到下快速掃描，不能出現 horizontal scrolling，也不得加入 sidebars。
+
+保存目標保留原始名稱與 profile ID，單一 / 多個目標均自然換行（含無空白長字串），不以 tooltip 或 ellipsis 作唯一全文入口。選單目前項目以持續可見的 ✓ 加上 `aria-pressed` 表示；選單內保留 padding 讓 focus outline 可見。狀態沿用 `aria-live` output，成功 / 處理中 / 失敗的文字訊息配合 theme-aware semantic tone；舊 inline color 呼叫仍相容。
 
 ### Side Panel
 
