@@ -640,9 +640,9 @@
     "fileSuffix": "scripts/content/runtimeMessageHandlers.js",
     "lines": [
       21, 22, 23, 35, 40, 50, 51, 53, 92, 94, 103, 105, 115, 130, 136, 140, 142, 163, 168, 169, 170,
-      187, 188, 191, 192, 205, 210, 215
+      187, 188, 191, 192, 205, 210, 211, 212, 215, 216
     ],
-    "rationale": "Second content breadth cohort must retain source-line hits for content runtime router ping, stable URL mutation, highlight DOM removal, and floating rail activation."
+    "rationale": "Content breadth cohort 必須保留 runtime router 的 ping、stable URL 更新、標註 DOM 移除、Floating Rail 啟動，以及拒絕繼承屬性與非字串 action 的 source-line 命中。"
   },
   {
     "fileSuffix": "scripts/content/sanitizers/htmlSanitizer.js",

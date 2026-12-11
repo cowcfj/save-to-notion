@@ -207,11 +207,12 @@ export function createContentRuntimeMessageHandler(dependencies) {
       return false;
     }
 
-    const handler = runtimeMessageHandlers[request.action];
-    if (!handler) {
+    const { action } = request;
+    if (typeof action !== 'string' || !Object.hasOwn(runtimeMessageHandlers, action)) {
       return false;
     }
 
+    const handler = runtimeMessageHandlers[action];
     return handler(request, sendResponse);
   };
 }
