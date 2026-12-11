@@ -110,6 +110,25 @@ afterEach(() => {
 });
 
 describe('remaining content native ESM diagnostics', () => {
+  test('Markdown 候選保留 selector 優先序、DOM 順序與清洗行為', () => {
+    document.body.innerHTML = `
+      <section class="docs-content">較低優先序</section>
+      <form class="markdown-body"><input name="matches"><p onclick="bad()">第一正文</p></form>
+      <article class="markdown-body">第二正文</article>
+    `;
+    const candidates = document.querySelectorAll('.docs-content, .markdown-body');
+    const selected = MarkdownExtractor.findContainer(document, candidates);
+
+    expect(selected).toBe(candidates[1]);
+    const result = MarkdownExtractor.extract(document, selected);
+    expect(result.content).toContain('第一正文');
+    expect(result.content).not.toMatch(/較低優先序|第二正文|onclick|<input/);
+    expect(
+      MarkdownExtractor.findContainer(document, document.querySelectorAll('.missing'))
+    ).toBeNull();
+    expect(MarkdownExtractor.extract(document, null)).toBeNull();
+  });
+
   test('content converters, sanitizers, and markdown extraction execute real source modules', () => {
     document.body.innerHTML = `
       <article class="markdown-body">

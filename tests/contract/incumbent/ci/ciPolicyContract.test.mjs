@@ -105,6 +105,7 @@ describe('CI policy contract', () => {
 
     expect(rootPackageConfig['exclude-paths']).toEqual(
       expect.arrayContaining([
+        '.coderabbit/',
         '.github/',
         'docs/',
         'examples/',

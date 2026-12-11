@@ -264,16 +264,27 @@ export function isDocumentation(options = {}) {
  *
  * @param {Document|Element} container - DOM 容器
  * @param {string} selector - CSS 選擇器
+ * @param {function(NodeListOf<Element>): void} [onMatches] - 接收查詢結果
  * @returns {number} 元素數量
  */
-function countElements(container, selector) {
+function countElements(container, selector, onMatches) {
+  let elements;
+  let count;
   try {
-    const elements = container.querySelectorAll(selector);
-    return Math.max(elements.length, 0);
+    elements = container.querySelectorAll(selector);
+    count = Math.max(elements.length, 0);
   } catch (error) {
     Logger.warn(`無法統計元素 ${selector}`, { action: 'countElements', error: error.message });
     return 0;
   }
+
+  try {
+    onMatches?.(elements);
+  } catch {
+    Logger.warn('無法交付 Markdown 容器候選', { action: 'detectPageComplexity' });
+  }
+
+  return count;
 }
 
 /**
@@ -378,11 +389,10 @@ function _isTechnicalText(technicalRatio, technicalTermCount) {
  * 檢測技術內容特徵
  * 檢查頁面是否包含大量技術相關的內容
  *
- * @param {Document} document - DOM 文檔對象
+ * @param {string} rawText - 整頁原始文字
  * @returns {{technicalTermCount: number, technicalRatio: number, isTechnical: boolean}} 技術特徵分析結果
  */
-function hasTechnicalFeatures(document) {
-  const rawText = _getDocumentBodyText(document);
+function hasTechnicalFeatures(rawText) {
   const textContent = rawText.toLowerCase();
 
   const technicalTermCount = _countTechnicalTerms(rawText, textContent);
@@ -426,9 +436,10 @@ function _resolvePageUrlAndTitle(document) {
  *
  * @private
  * @param {Document} document - DOM 文檔對象
- * @returns {object} 統計後的指標對象
+ * @param {function(NodeListOf<Element>): void} [onMarkdownCandidates] - 接收 Markdown 容器候選
+ * @returns {object} DOM 指標對象，textLength 由 detectPageComplexity 讀取正文後補入
  */
-function _buildPageMetrics(document) {
+function _buildPageMetrics(document, onMarkdownCandidates) {
   const { url, title } = _resolvePageUrlAndTitle(document);
   const isDocSite = isDocumentation({ url, title }).isDoc;
 
@@ -438,10 +449,13 @@ function _buildPageMetrics(document) {
     navElements: countElements(document, 'nav, header, footer, aside, .sidebar, .navigation'),
     contentElements: countElements(document, 'article, main, .content, .post, .entry, section'),
     codeBlocks: countElements(document, 'pre, code, .highlight, .codehilite'),
-    markdownContainers: countElements(document, TECHNICAL_CONTENT_SELECTORS.join(', ')),
+    markdownContainers: countElements(
+      document,
+      TECHNICAL_CONTENT_SELECTORS.join(', '),
+      onMarkdownCandidates
+    ),
     images: countElements(document, 'img'),
     videos: countElements(document, 'video, iframe[src*="youtube"], iframe[src*="vimeo"]'),
-    textLength: _getDocumentBodyText(document).trim().length,
   };
 }
 
@@ -554,10 +568,17 @@ function _deriveComplexityFlags(metrics, technicalFeatures) {
   };
 }
 
-export function detectPageComplexity(document = globalThis.document) {
+/**
+ * @param {Document} [document] - DOM 文檔對象
+ * @param {function(NodeListOf<Element>): void} [onMarkdownCandidates] - 接收 Markdown 容器候選
+ * @returns {object} 頁面複雜度分析結果
+ */
+export function detectPageComplexity(document = globalThis.document, onMarkdownCandidates = null) {
   try {
-    const metrics = _buildPageMetrics(document);
-    const technicalFeatures = hasTechnicalFeatures(document);
+    const metrics = _buildPageMetrics(document, onMarkdownCandidates);
+    const rawText = _getDocumentBodyText(document);
+    metrics.textLength = rawText.trim().length;
+    const technicalFeatures = hasTechnicalFeatures(rawText);
     return _deriveComplexityFlags(metrics, technicalFeatures);
   } catch (error) {
     Logger.error('頁面複雜度檢測失敗', { action: 'detectPageComplexity', error });
