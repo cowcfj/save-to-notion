@@ -195,6 +195,15 @@ Popup action button labels 使用 `text-transform: uppercase` 與 `letter-spacin
 
 Frosted-glass treatment 限於已採用的浮動表面；MUST 沿用第 2 章 Theme Surfaces 與各元件的 light / dark 實作。Token 名稱中的 light / dark 僅表示值的分組，不會自動啟用 theme switching，也不代表所有頁面已支援 dark mode。
 
+### Glass Surface Legibility
+
+本節是設計與驗收要求，不代表現有元件的所有狀態已達標。
+
+- **跨背景辨識：** Floating Rail、色盤與 tooltip MUST 在淺色、深色、彩色 / 圖片及密集文字背景上維持清楚的輪廓與前後層級。半透明表面 MUST 配合穩定的邊框、前景或局部底色；MUST NOT 只靠 blur、白色內框或提高透明色的比例辨識控制。
+- **材質與狀態：** 一般表面、浮出的色盤及訊息提示 SHOULD 透過 surface、border 與克制的 shadow 區分層級；狀態色仍服務 Save、Manage、選色與錯誤語意，MUST NOT 為玻璃效果改成全白操作色或新增背景漸層。
+- **實際對比：** 一般文字以合成後背景達到至少 `4.5:1` 為驗收目標；辨識控制或狀態所必要的圖形線索以相鄰顏色至少 `3:1` 為目標。MUST 檢查實際依賴的線索，不能以原始 token、加粗字體、text-shadow 或單一白底計算宣稱跨背景符合要求。
+- **視覺驗收：** 修改浮動表面時 MUST 比較相同 viewport、尺寸、選色、狀態及背景下的前後畫面，涵蓋 Light / Dark。初步可使用重用 production DOM / CSS 的預覽；交付前 MUST 在載入 extension 的 Chrome 驗證。截圖、計算與功能測試各自提供不同證據，不能互相替代。
+
 ### Shapes
 
 通用形狀沿用 `--radius-sm`、`--radius-md`、`--radius-lg`：小型元素、buttons / inputs、cards / dialogs 分別採用對應尺度。Switch track、knob 與圓形狀態圖示保留其幾何需求；MUST NOT 為了統一圓角而把矩形控制全部改成 pill。精確尺寸與例外以各元件規格為準。
@@ -283,6 +292,8 @@ Options Page 使用 full-window sidebar layout。Left sidebar 固定 `240px`。C
 Floating Rail 是現行 highlighter content UI。它以 Shadow DOM 隔離樣式，預設貼於網頁右側、垂直置中；位置與尺寸由 `--rail-top`、`--rail-btn-size` 等局部變數配合使用者設定控制。Collapsed trigger 保持低干擾，展開後採直向 icon actions，色盤向左展開。
 
 表面使用 Theme Surfaces 的 light / dark tokens 與 frosted-glass treatment。Save / Sync、Manage、目前標註顏色 MUST 維持各自語意；MUST NOT 套用下方 legacy Toolbar 的尺寸、位置或 cyan primary 規格。行為邊界以 [`FLOATING_RAIL_HIGHLIGHTER_DESIGN.md`](docs/specs/FLOATING_RAIL_HIGHLIGHTER_DESIGN.md) 為準。
+
+**Highlight control：** 標註按鈕 MUST 同時表達目前選色與啟用狀態。未啟用時按鈕和中央色點仍須可辨識；黃色等淡色 MUST 具備不依賴該淡色的中性邊界或圖形線索。Active / inactive、hover / focus 不能只靠透明度或細微色差區分，並 MUST 與 `aria-pressed` 一致。四種 highlight palette 的原值保持其內容語意，MUST NOT 為了提高按鈕對比而改動網頁標註或 Notion 同步顏色。
 
 ### Highlighter Toolbar
 
