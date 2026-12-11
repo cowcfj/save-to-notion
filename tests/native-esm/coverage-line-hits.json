@@ -111,8 +111,11 @@
   },
   {
     "fileSuffix": "scripts/highlighter/utils/path.js",
-    "lines": [59, 64, 67, 68, 73, 78, 90, 95, 108, 117, 120, 254, 257, 261, 265, 277, 289],
-    "rationale": "DOM path serialization, parsing, resolution, and invalid-path branches must retain source-line hits."
+    "lines": [
+      59, 64, 67, 68, 73, 78, 90, 95, 108, 117, 120, 229, 230, 231, 233, 257, 260, 264, 268, 280,
+      292
+    ],
+    "rationale": "DOM path serialization, parsing, valid-node resolution, and invalid-step rejection without coercion must retain source-line hits."
   },
   {
     "fileSuffix": "scripts/highlighter/utils/domStability.js",

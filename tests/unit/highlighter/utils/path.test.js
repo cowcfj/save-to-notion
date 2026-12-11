@@ -2,6 +2,8 @@
  * @jest-environment jsdom
  */
 
+import { jest } from '@jest/globals';
+
 import {
   getNodePath,
   parsePathFromString,
@@ -221,6 +223,53 @@ describe('utils/path', () => {
       const node = getNodeByPath([{ type: 'comment', index: 0 }]);
 
       expect(node).toBeNull();
+    });
+
+    test.each([
+      ['prototype', '__proto__'],
+      ['constructor', 'constructor'],
+      ['toString', 'toString'],
+      ['hasOwnProperty', 'hasOwnProperty'],
+      ['missing', undefined],
+      ['null', null],
+      ['number', 1],
+      ['boolean', true],
+      ['array', ['element']],
+      ['object', {}],
+    ])('returns null for %s step types at any path position', (_label, type) => {
+      const div = document.createElement('div');
+      document.body.append(div);
+      const invalidStep = { type, tag: 'div', index: 0 };
+
+      expect(getNodeByPath([invalidStep])).toBeNull();
+      expect(getNodeByPath([{ type: 'element', tag: 'div', index: 0 }, invalidStep])).toBeNull();
+    });
+
+    test.each([null, undefined])('returns null for a missing step (%s)', step => {
+      expect(getNodeByPath([step])).toBeNull();
+    });
+
+    test('does not coerce an object step type to a resolver key', () => {
+      const div = document.createElement('div');
+      document.body.append(div);
+      const toString = jest.fn(() => 'element');
+
+      expect(getNodeByPath([{ type: { toString }, tag: 'div', index: 0 }])).toBeNull();
+      expect(toString).not.toHaveBeenCalled();
+    });
+
+    test('resolves a valid element and text path to the original text node', () => {
+      const div = document.createElement('div');
+      const text = document.createTextNode('保留標註文字');
+      div.append(text);
+      document.body.append(div);
+
+      expect(
+        getNodeByPath([
+          { type: 'element', tag: 'div', index: 0 },
+          { type: 'text', index: 0 },
+        ])
+      ).toBe(text);
     });
 
     test('should return null for unsupported path input objects', () => {

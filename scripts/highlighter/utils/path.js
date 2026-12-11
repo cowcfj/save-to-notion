@@ -226,8 +226,11 @@ const PATH_STEP_RESOLVERS = {
 };
 
 function resolvePathStep(current, step) {
-  const resolver = PATH_STEP_RESOLVERS[step.type];
-  return resolver ? resolver(current, step) : null;
+  const type = step?.type;
+  if (typeof type !== 'string' || !Object.hasOwn(PATH_STEP_RESOLVERS, type)) {
+    return null;
+  }
+  return PATH_STEP_RESOLVERS[type](current, step);
 }
 
 function resolvePathSteps(startNode, path) {
