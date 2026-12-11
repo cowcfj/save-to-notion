@@ -28,6 +28,15 @@
   --theme-control-outline-dark: #94a3b8;
   --theme-popover-surface-dark: #22262e;
 
+  /* === Popup: solid page 與可讀 action 配對 === */
+  --theme-page-surface-light: #ffffff;
+  --theme-page-surface-dark: #161820;
+  --theme-page-text-light: #1e293b;
+  --theme-page-text-dark: #e8eaef;
+  --color-action-save-readable: #006cdb;
+  --color-action-manage-readable: #7543d6;
+  --color-action-highlight-readable: #167a36;
+
   /* === Color: Danger === */
   --color-danger: #ef4444;
   --color-danger-hover: #dc2626;

@@ -46,9 +46,14 @@ export const UI_TOKENS = {
     actionManage: '#8B5CF6',
     actionManageHover: '#7C3AED',
     iconOnAccent: '#FFFFFF',
+    actionSaveReadable: '#006cdb',
+    actionManageReadable: '#7543d6',
+    actionHighlightReadable: '#167a36',
   },
   theme: {
     light: {
+      pageSurface: '#ffffff',
+      pageText: '#1e293b',
       surface: 'rgba(244, 244, 247, 0.82)',
       border: 'rgba(0, 0, 0, 0.06)',
       iconMuted: 'rgba(31, 33, 38, 0.78)',
@@ -58,6 +63,8 @@ export const UI_TOKENS = {
       popoverSurface: '#ffffff',
     },
     dark: {
+      pageSurface: '#161820',
+      pageText: '#e8eaef',
       surface: 'rgba(22, 24, 30, 0.78)',
       border: 'rgba(255, 255, 255, 0.10)',
       iconMuted: 'rgba(240, 243, 247, 0.88)',
