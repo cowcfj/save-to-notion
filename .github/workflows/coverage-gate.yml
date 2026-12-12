@@ -145,3 +145,106 @@ jobs:
           disable_search: true
           fail_ci_if_error: false
           use_oidc: true
+
+  node26-compatibility:
+    name: Node 26 Compatibility
+    needs: coverage-classifier
+    if: needs.coverage-classifier.outputs.should-run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: ${{ github.event_name == 'pull_request' && 'manual-heavy-gate' || 'coverage-auto' }}
+    permissions:
+      contents: read
+    steps:
+      - name: 簽出 repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: 設定 Node.js
+        uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238
+        with:
+          node-version: 26.x
+          package-manager-cache: false
+
+      - name: 設定候選 npm cache
+        run: echo "npm_config_cache=$RUNNER_TEMP/node26-npm-cache" >> "$GITHUB_ENV"
+
+      - name: 確認冷安裝並固定 npm
+        run: |
+          test ! -d node_modules
+          test ! -e "$npm_config_cache"
+          npm install -g npm@11.8.0 --ignore-scripts
+
+      - name: 記錄並斷言候選 runtime
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          mkdir -p .tmp/node26-validation
+          node -e "if (process.versions.node.split('.')[0] !== '26') process.exit(1)"
+          test "$(npm --version)" = '11.8.0'
+          {
+            node -e 'console.log(JSON.stringify({node:process.versions.node,v8:process.versions.v8,os:process.platform,arch:process.arch}))'
+            npm --version
+            uname -a
+            git rev-parse HEAD
+            printf 'PR head: %s\nPR base: %s\n' "$PR_HEAD_SHA" "$PR_BASE_SHA"
+            printf 'Run: %s/%s/actions/runs/%s/attempts/%s\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+            sha256sum package-lock.json
+          } | tee .tmp/node26-validation/runtime.txt
+
+      - name: 安裝依賴
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+          PUPPETEER_SKIP_CHROMIUM_DOWNLOAD: 'true'
+        run: npm ci --ignore-scripts
+
+      - name: 確認安裝沒有改變 manifests
+        run: git diff --exit-code -- package.json package-lock.json
+
+      - name: 準備測試建置環境
+        run: cp scripts/config/env/build.example.js scripts/config/env/build.js
+
+      - name: 執行全量 SWC correctness
+        run: npm test -- --ci --runInBand --json --outputFile=.tmp/node26-validation/swc.json
+
+      - name: 執行候選 native ESM coverage
+        run: npm run test:coverage
+
+      - name: 收集候選覆蓋率證據
+        if: always()
+        run: |
+          mkdir -p .tmp/node26-validation
+          if [ -d coverage/native-esm ]; then
+            cp -R coverage/native-esm .tmp/node26-validation/native-esm
+          fi
+
+      - name: 執行 lint
+        run: npm run lint
+
+      - name: 建置 production bundle
+        run: npm run build:prod
+
+      - name: 驗證 message boundaries
+        run: node tools/check-message-boundaries.mjs --require-all
+
+      - name: 打包候選 extension
+        run: bash tools/package-extension.sh ci-node26 --unpacked-dir=.tmp/ci-node26-extension
+
+      - name: 驗證候選 package surface
+        run: node tools/check-extension-package-surface.mjs --unpacked-dir=.tmp/ci-node26-extension
+
+      - name: 驗證候選 hard size gates
+        run: node tools/check-size-gates.mjs --mode=hard --scope=all --unpacked-dir=.tmp/ci-node26-extension --report-file=.tmp/node26-validation/size.json
+
+      - name: 保存候選驗證證據
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: node26-validation-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .tmp/node26-validation/
+          retention-days: 7
+          include-hidden-files: true
