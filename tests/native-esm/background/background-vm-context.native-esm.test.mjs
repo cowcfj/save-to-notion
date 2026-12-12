@@ -1,13 +1,21 @@
 /**
  * @jest-environment ./tests/native-esm/background/BackgroundVmEnvironment.mjs
  */
-import { expect, test } from '@jest/globals';
+import { expect, jest, test } from '@jest/globals';
 import vm from 'node:vm';
 import { execFileSync } from 'node:child_process';
 import { importBackgroundEntrypoint } from './backgroundLifecycleHarness.mjs';
 
 const key = Symbol.for('notion-chrome.backgroundVmContext');
-const context = () => globalThis[key]();
+const context = () => {
+  const accessor = Object.getOwnPropertyDescriptor(globalThis, key)?.value;
+  if (typeof accessor !== 'function') {
+    throw new TypeError(
+      'Background lifecycle harness requires an active BackgroundVmEnvironment context.'
+    );
+  }
+  return accessor();
+};
 
 async function evaluate(source) {
   const module = new vm.SourceTextModule(source, { context: context() });
@@ -111,6 +119,90 @@ test.each([undefined, () => null, () => ({})])(
     }
   }
 );
+
+test.each([
+  ['missing', undefined],
+  ['non-callable', { configurable: true, value: {} }],
+  [
+    'accessor',
+    {
+      configurable: true,
+      get: () => {
+        throw new Error('unexpected bridge getter');
+      },
+    },
+  ],
+])(
+  'lifecycle: context helper rejects %s bridge explicitly without invoking getters',
+  (_name, replacement) => {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, key);
+    try {
+      delete globalThis[key];
+      if (replacement) Object.defineProperty(globalThis, key, replacement);
+      expect(context).toThrow(
+        'Background lifecycle harness requires an active BackgroundVmEnvironment context.'
+      );
+    } finally {
+      restore(key, descriptor);
+    }
+  }
+);
+
+test('lifecycle: real harness rejects a bridge getter without invoking it', async () => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, key);
+  const getter = jest.fn(() => {
+    throw new Error('unexpected bridge getter');
+  });
+  try {
+    Object.defineProperty(globalThis, key, { configurable: true, get: getter });
+    await expect(importBackgroundEntrypoint()).rejects.toThrow(
+      'Background lifecycle harness requires an active BackgroundVmEnvironment context.'
+    );
+    expect(getter).not.toHaveBeenCalled();
+  } finally {
+    restore(key, descriptor);
+  }
+});
+
+test('lifecycle: setup preserves the original error when cleanup also rejects', () => {
+  const source = `
+    import assert from 'node:assert/strict';
+    import { TestEnvironment } from 'jest-environment-jsdom';
+    import Environment from './tests/native-esm/background/BackgroundVmEnvironment.mjs';
+    const config = { projectConfig: { testEnvironmentOptions: {}, globals: {}, fakeTimers: {} } };
+    const metadata = { console, docblockPragmas: {}, testPath: 'background-vm-context' };
+    const env = new Environment(config, metadata);
+    const host = env.global;
+    const key = Symbol.for('notion-chrome.backgroundVmContext');
+    const originalSetup = TestEnvironment.prototype.setup;
+    const originalTeardown = TestEnvironment.prototype.teardown;
+    const setupError = new Error('original setup failure');
+    const cleanupError = new Error('secondary cleanup failure');
+    let cleanupCalls = 0;
+    TestEnvironment.prototype.setup = async () => { throw setupError; };
+    TestEnvironment.prototype.teardown = async function () {
+      cleanupCalls++;
+      await originalTeardown.call(this);
+      throw cleanupError;
+    };
+    try { await assert.rejects(env.setup(), error => error === setupError); }
+    finally {
+      TestEnvironment.prototype.setup = originalSetup;
+      TestEnvironment.prototype.teardown = originalTeardown;
+      if (env.getVmContext()) await env.teardown();
+    }
+    assert.equal(cleanupCalls, 1);
+    assert.equal(env.getVmContext(), null);
+    assert.equal(Object.hasOwn(host, key), false);
+  `;
+  expect(() =>
+    execFileSync(process.execPath, ['--input-type=module', '-e', source], {
+      cwd: process.cwd(),
+      timeout: 15000,
+      encoding: 'utf8',
+    })
+  ).not.toThrow();
+});
 
 test('lifecycle: real environment restores bridge descriptors and releases saved accessors', () => {
   const source = `

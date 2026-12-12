@@ -126,7 +126,10 @@ async function importBackgroundEntrypoint() {
   }
 
   const { identifier, source } = await readTrustedBackgroundEntrypointSource();
-  const accessor = globalThis[Symbol.for('notion-chrome.backgroundVmContext')];
+  const accessor = Object.getOwnPropertyDescriptor(
+    globalThis,
+    Symbol.for('notion-chrome.backgroundVmContext')
+  )?.value;
   const context = typeof accessor === 'function' ? accessor() : null;
   if (context === null || typeof context !== 'object' || !vm.isContext(context)) {
     throw new TypeError(

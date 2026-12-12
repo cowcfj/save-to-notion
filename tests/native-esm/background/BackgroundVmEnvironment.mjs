@@ -15,7 +15,11 @@ export default class BackgroundVmEnvironment extends TestEnvironment {
       });
       this.bridgeInstalled = true;
     } catch (error) {
-      await this.teardown();
+      try {
+        await this.teardown();
+      } catch {
+        // 清理失敗不得遮蔽原始 setup 錯誤。
+      }
       throw error;
     }
   }
