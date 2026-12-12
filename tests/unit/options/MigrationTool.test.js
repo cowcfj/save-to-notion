@@ -153,6 +153,144 @@ describe('MigrationTool', () => {
     expect(migrationTool.elements.progressContainer.classList.contains('hidden')).toBe(true);
   });
 
+  test('批次期間選取變更仍鎖定按鈕並拒絕另一個批次', async () => {
+    let settle;
+    chrome.runtime.sendMessage.mockClear();
+    chrome.runtime.sendMessage.mockReturnValue(
+      new Promise(resolve => {
+        settle = resolve;
+      })
+    );
+    migrationTool.renderMigrationList([
+      { url: 'https://example.com/one', highlightCount: 1 },
+      { url: 'https://example.com/two', highlightCount: 1 },
+    ]);
+    const checkboxes =
+      migrationTool.elements.migrationItems.querySelectorAll('input[type="checkbox"]');
+    checkboxes[0].click();
+    const pending = migrationTool.performSelectedMigration();
+    expect(checkboxes[0].disabled).toBe(true);
+    expect(checkboxes[1].disabled).toBe(true);
+    checkboxes[1].click();
+    expect(checkboxes[1].checked).toBe(false);
+    migrationTool.updateActionButtons();
+    expect(migrationTool.elements.executeButton.disabled).toBe(true);
+    expect(migrationTool.elements.deleteButton.disabled).toBe(true);
+    expect(migrationTool.elements.scanButton.disabled).toBe(true);
+    await migrationTool.performSelectedMigration();
+    await migrationTool.performSelectedDeletion();
+    expect(chrome.runtime.sendMessage).toHaveBeenCalledTimes(1);
+    expect(getConfirmDialogMock()).not.toHaveBeenCalled();
+    expect(migrationTool.elements.progressContainer.classList.contains('hidden')).toBe(false);
+    settle({ success: false, error: '合成批次錯誤' });
+    await pending;
+    expect(migrationTool.elements.executeButton.disabled).toBe(false);
+    expect(checkboxes[0].disabled).toBe(false);
+    expect(checkboxes[1].disabled).toBe(false);
+    expect(migrationTool.elements.progressContainer.classList.contains('hidden')).toBe(true);
+  });
+
+  test('批次成功後同步清除項目勾選與選取計數', async () => {
+    migrationTool.renderMigrationList([
+      { url: 'https://example.com/one', highlightCount: 1 },
+      { url: 'https://example.com/two', highlightCount: 1 },
+    ]);
+    const checkboxes =
+      migrationTool.elements.migrationItems.querySelectorAll('input[type="checkbox"]');
+    checkboxes[0].click();
+    checkboxes[1].click();
+    expect(migrationTool.elements.selectedCount.textContent).toBe('已選 2 項');
+    chrome.runtime.sendMessage.mockResolvedValue({
+      success: true,
+      results: { success: 2, total: 2, failed: 0, details: [] },
+    });
+
+    await migrationTool.performSelectedMigration();
+
+    expect(migrationTool.selectedUrls.size).toBe(0);
+    expect(Array.from(checkboxes).every(checkbox => !checkbox.checked)).toBe(true);
+    expect(migrationTool.elements.selectAllCheckbox.checked).toBe(false);
+    expect(migrationTool.elements.selectAllCheckbox.indeterminate).toBe(false);
+    expect(migrationTool.elements.selectedCount.textContent).toBe('已選 0 項');
+    expect(migrationTool.elements.executeButton.disabled).toBe(true);
+  });
+
+  test('sendMessage 同步拋錯時仍還原進度與操作控制', async () => {
+    migrationTool.selectedUrls.add('https://example.com/one');
+    chrome.runtime.sendMessage.mockImplementation(() => {
+      throw new Error('Runtime unavailable');
+    });
+
+    await expect(migrationTool.performSelectedMigration()).resolves.toBeUndefined();
+
+    expect(migrationTool.batchInProgress).toBe(false);
+    expect(migrationTool.batchRequestPending).toBe(false);
+    expect(migrationTool.elements.progressContainer.classList.contains('hidden')).toBe(true);
+    expect(migrationTool.elements.executeButton.disabled).toBe(false);
+    expect(migrationTool.elements.scanButton.disabled).toBe(false);
+    expect(migrationTool.elements.migrationResult.textContent).toContain('操作失敗');
+  });
+
+  test.each(['performSelectedMigration', 'performSelectedDeletion'])(
+    '%s 等待逾時會恢復控制項，遲到的成功不得覆蓋結果',
+    async method => {
+      jest.useFakeTimers();
+      let settle;
+      chrome.runtime.sendMessage.mockClear();
+      chrome.runtime.sendMessage.mockReturnValue(
+        new Promise(resolve => {
+          settle = resolve;
+        })
+      );
+      migrationTool.selectedUrls.add('https://example.com/one');
+      const pending = migrationTool[method]();
+      await jest.advanceTimersByTimeAsync(299_999);
+      expect(migrationTool.elements.executeButton.disabled).toBe(true);
+      expect(migrationTool.elements.progressContainer.classList.contains('hidden')).toBe(false);
+      await jest.advanceTimersByTimeAsync(1);
+      expect(migrationTool.elements.executeButton.disabled).toBe(false);
+      await pending;
+      expect(migrationTool.elements.progressContainer.classList.contains('hidden')).toBe(true);
+      expect(migrationTool.elements.migrationResult.textContent).toContain('等待批次操作逾時');
+      expect(migrationTool.elements.migrationResult.textContent).toContain('背景可能仍在處理');
+      const timeoutResult = migrationTool.elements.migrationResult.textContent;
+      expect(migrationTool.batchRequestPending).toBe(true);
+      await migrationTool[method]();
+      expect(chrome.runtime.sendMessage).toHaveBeenCalledTimes(1);
+      expect(migrationTool.elements.progressContainer.classList.contains('hidden')).toBe(true);
+      expect(migrationTool.elements.migrationResult.textContent).toContain(
+        '上一個批次仍在背景處理'
+      );
+      const blockedResult = migrationTool.elements.migrationResult.textContent;
+      settle({ success: true, results: { success: 1, total: 1, failed: 0, details: [] } });
+      await jest.advanceTimersByTimeAsync(0);
+      expect(migrationTool.batchRequestPending).toBe(false);
+      expect(migrationTool.elements.migrationResult.textContent).toBe(blockedResult);
+      expect(timeoutResult).toContain('等待批次操作逾時');
+      expect(migrationTool.selectedUrls.size).toBe(1);
+      expect(jest.getTimerCount()).toBe(0);
+    }
+  );
+
+  test.each(['resolve', 'reject'])('批次 %s 在 deadline 前結束會清除等待 timer', async outcome => {
+    jest.useFakeTimers();
+    migrationTool.selectedUrls.add('https://example.com/one');
+    if (outcome === 'resolve') {
+      chrome.runtime.sendMessage.mockResolvedValue({
+        success: true,
+        results: { success: 1, total: 1, failed: 0, details: [] },
+      });
+    } else {
+      chrome.runtime.sendMessage.mockRejectedValue(new Error('合成失敗'));
+    }
+    await migrationTool.performSelectedMigration();
+    expect(jest.getTimerCount()).toBe(0);
+    const result = migrationTool.elements.migrationResult.textContent;
+    await jest.advanceTimersByTimeAsync(300_000);
+    expect(migrationTool.elements.migrationResult.textContent).toBe(result);
+    expect(migrationTool.elements.scanButton.disabled).toBe(false);
+  });
+
   describe('scanForLegacyHighlights', () => {
     test('成功掃描並找到舊版標註', async () => {
       const mockResult = {

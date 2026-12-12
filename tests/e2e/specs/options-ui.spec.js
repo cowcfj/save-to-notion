@@ -13,10 +13,23 @@ test('已選控制的 focus 可辨識且偏好可保存', async ({ page, extensi
   await page.keyboard.press('Tab');
   const selected = page.locator('#ui-zoom-level-1');
   await selected.focus();
+  await expect(selected).toBeChecked();
+  await expect(selected).toBeFocused();
   const focus = await selected.evaluate(input => {
     const style = globalThis.getComputedStyle(input.nextElementSibling);
-    return { outline: style.outlineColor, background: style.backgroundColor };
+    return {
+      visible: input.matches(':focus-visible'),
+      width: style.outlineWidth,
+      style: style.outlineStyle,
+      offset: style.outlineOffset,
+      outline: style.outlineColor,
+      background: style.backgroundColor,
+    };
   });
+  expect(focus.visible).toBe(true);
+  expect(focus.width).toBe('2px');
+  expect(focus.style).toBe('solid');
+  expect(focus.offset).toBe('-4px');
   expect(focus.outline).not.toBe(focus.background);
   await selected.scrollIntoViewIfNeeded();
   await page.screenshot({
@@ -63,7 +76,8 @@ test('鎖定原因可讀且登入入口可達', async ({ page, extensionId }) =>
 test('長名稱搜尋結果可完整閱讀', async ({ page, extensionId }, testInfo) => {
   await openOptions(page, extensionId);
   await page.setViewportSize({ width: 640, height: 900 });
-  await page.evaluate(async () => {
+  const fullTitle = '研究Research'.repeat(30);
+  await page.evaluate(async fullTitle => {
     const { SearchableDatabaseSelector } = await import(
       chrome.runtime.getURL('pages/options/SearchableDatabaseSelector.js')
     );
@@ -76,14 +90,15 @@ test('長名稱搜尋結果可完整閱讀', async ({ page, extensionId }, testI
       {
         id: 'synthetic-target',
         object: 'page',
-        title: [{ plain_text: '研究Research'.repeat(30) }],
+        title: [{ plain_text: fullTitle }],
         parent: { type: 'workspace' },
       },
     ]);
     selector.showDropdown();
-  });
+  }, fullTitle);
   const title = page.locator('.database-title').first();
   await expect(title).toBeVisible();
+  await expect(title).toHaveText(`${fullTitle} 工作區`);
   expect(await title.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   await page.screenshot({ path: testInfo.outputPath('long-search.png') });
 });
@@ -138,6 +153,21 @@ test('production renderers 呈現雲端及數據狀態，dialog 可安全取消'
       }
     }, state);
     await expect(page.locator('#cloud-sync-card')).toBeVisible();
+    await expect(page.locator('#drive-state-disconnected')).toBeVisible({
+      visible: state === 'disconnected',
+    });
+    await expect(page.locator('#drive-state-connected')).toBeVisible({
+      visible: state === 'ready' || state === 'error',
+    });
+    await expect(page.locator('#drive-loading-overlay')).toBeVisible({
+      visible: state === 'connecting',
+    });
+    if (state === 'connecting') {
+      await expect(page.locator('#drive-loading-text')).toHaveText('正在連接測試服務');
+    }
+    if (state === 'ready' || state === 'error') {
+      await expect(page.locator('#drive-connected-email')).toHaveText('synthetic@example.invalid');
+    }
     if (state === 'error') {
       await expect(page.locator('#drive-error-banner')).toBeVisible();
     }
@@ -224,6 +254,34 @@ test('production renderers 呈現雲端及數據狀態，dialog 可安全取消'
   expect(await page.evaluate(() => globalThis.optionsDialogResult)).toBe(false);
   await expect(trigger).toBeFocused();
 });
+
+for (const zoom of [1, 2]) {
+  test(`短視窗導覽及內容可捲動操作 zoom=${zoom}`, async ({ page, extensionId }) => {
+    await page.setViewportSize({ width: 320, height: 120 });
+    await openOptions(page, extensionId);
+    await page.evaluate(zoom => {
+      document.body.style.zoom = zoom;
+    }, zoom);
+    for (const section of sections) {
+      const tab = page.locator(`#tab-${section}`);
+      await tab.click();
+      await expect(tab).toBeInViewport();
+      await expect(tab).toHaveAttribute('aria-selected', 'true');
+      const content = page.locator('.content-area');
+      const bounds = await content.boundingBox();
+      expect(bounds.height).toBeGreaterThan(0);
+      expect(bounds.y + bounds.height).toBeLessThanOrEqual(121);
+      const heading = page.locator(`#section-${section} h2`).first();
+      await heading.scrollIntoViewIfNeeded();
+      await expect(heading).toBeInViewport();
+    }
+    await page.locator('#tab-general').click();
+    const target = page.locator('label[for="floating-rail-position-top"]');
+    await target.click();
+    await expect(target).toBeInViewport();
+    await expect(page.locator('#floating-rail-position-top')).toBeChecked();
+  });
+}
 
 for (const [width, height] of [
   [1440, 900],
