@@ -293,7 +293,9 @@ Side Panel 是 full-height panel，包含 sticky header 與 scrollable content a
 
 ### Options Page
 
-Options Page 使用 full-window sidebar layout。Left sidebar 固定 `240px`。Content area 使用 `24px` top/bottom padding 與 `40px` horizontal padding，內容 max-width 為 `800px` 並置中。Sections 以 cards 組織，card 間距為 `24px`。
+Options Page 使用 full-window sidebar layout。Left sidebar 以 border-box 固定 `240px`。小於 `900px` 的窄視窗改為頂部可換行 section navigation，content 水平 padding 為 `16px`；保留原七個分類與單一主要 content scroll container。Options 明確使用 `color-scheme: light`，OS Dark 下仍呈現 Light 配對。Content area 使用 `24px` top/bottom padding 與 `40px` horizontal padding，內容 max-width 為 `800px` 並置中。Sections 以 cards 組織，card 間距為 `24px`。
+
+Options 的 segmented radios 以深色內框配白色間隔表達 focus，避免與 selected primary fill 混合；dot rail 使用獨立深色 outline。Disabled 相依群組保留全文，以虛線框與中性底色、底線表示最後選取項目，不降低整區 opacity。Locked feature 保留可讀說明與原生 disabled controls；雲端 warning / error 使用 canonical status background / text / border 配對。搜尋結果長名稱自然換行。
 
 ### Floating Rail
 
