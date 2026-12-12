@@ -38,6 +38,7 @@ describe('popupUI.js', () => {
       },
       status: {
         textContent: '',
+        dataset: {},
         style: { color: '' },
         replaceChildren: jest.fn(),
         append: jest.fn(),
@@ -213,6 +214,11 @@ describe('popupUI.js', () => {
       setStatus(mockElements, 'Test Status');
       expect(mockElements.status.textContent).toBe('Test Status');
       expect(mockElements.status.style.color).toBe('');
+    });
+
+    it('儲存進行中應標示 pending tone', () => {
+      setStatus(mockElements, UI_MESSAGES.POPUP.SAVING);
+      expect(mockElements.status.dataset.tone).toBe('pending');
     });
 
     it('如果 status 元素不存在，不應該報錯', () => {
