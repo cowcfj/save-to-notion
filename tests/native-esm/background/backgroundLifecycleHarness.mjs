@@ -126,7 +126,13 @@ async function importBackgroundEntrypoint() {
   }
 
   const { identifier, source } = await readTrustedBackgroundEntrypointSource();
-  const context = vm.createContext(globalThis);
+  const accessor = globalThis[Symbol.for('notion-chrome.backgroundVmContext')];
+  const context = typeof accessor === 'function' ? accessor() : null;
+  if (context === null || typeof context !== 'object' || !vm.isContext(context)) {
+    throw new TypeError(
+      'Background lifecycle harness requires an active BackgroundVmEnvironment context.'
+    );
+  }
   // Test-only VM execution of realpath-verified repo-local background.js for native ESM lifecycle parity.
   // prettier-ignore
   const backgroundModule = new vm.SourceTextModule(source, { context, identifier }); // NOSONAR - S1523: test-only realpath-verified repo-local background.js.

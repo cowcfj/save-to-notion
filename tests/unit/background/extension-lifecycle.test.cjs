@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @jest-environment ./tests/native-esm/background/BackgroundVmEnvironment.mjs
  */
 
 const loggerMock = {

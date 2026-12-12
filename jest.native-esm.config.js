@@ -14,6 +14,7 @@ export default {
     '<rootDir>/tests/native-esm/background/background-lifecycle-depth.native-esm.test.mjs',
     '<rootDir>/tests/native-esm/background/background-lifecycle.native-esm.test.mjs',
     '<rootDir>/tests/native-esm/background/background-state.native-esm.test.mjs',
+    '<rootDir>/tests/native-esm/background/background-vm-context.native-esm.test.mjs',
     '<rootDir>/tests/native-esm/background/background-tab-listeners.native-esm.test.mjs',
     '<rootDir>/tests/native-esm/background/handlers/backgroundHandlers.native-esm.test.mjs',
     '<rootDir>/tests/native-esm/background/handlers/backgroundRemaining.native-esm.test.mjs',

@@ -1,3 +1,6 @@
+/**
+ * @jest-environment ./tests/native-esm/background/BackgroundVmEnvironment.mjs
+ */
 import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
 
 import {
@@ -209,7 +212,14 @@ function resetLoggerMocks() {
   }
 }
 
+let globalDescriptors;
 beforeEach(() => {
+  globalDescriptors = new Map(
+    ['chrome', 'Logger', 'self', 'actionHandlers'].map(key => [
+      key,
+      Object.getOwnPropertyDescriptor(globalThis, key),
+    ])
+  );
   resetLoggerMocks();
   resetDriveMocks();
   jest.spyOn(console, 'warn').mockImplementation(() => {});
@@ -221,11 +231,117 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   resetLoggerMocks();
-  delete globalThis.chrome;
-  delete globalThis.Logger;
+  for (const [key, descriptor] of globalDescriptors) {
+    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+    else delete globalThis[key];
+  }
 });
 
 describe('background lifecycle native ESM depth coverage', () => {
+  test('registered listeners use live globals while constructor dependencies stay captured', async () => {
+    const chromeA = makeDefaultChrome();
+    chromeA.storage.local.get.mockResolvedValue({ driveSyncFrequency: 'off' });
+    globalThis.chrome = chromeA;
+    globalThis.Logger = loggerMock;
+    await importBackgroundEntrypoint();
+    const alarmListener = chromeA.alarms.onAlarm.addListener.mock.calls[0][0];
+    const startupListener = chromeA.runtime.onStartup.addListener.mock.calls[0][0];
+    const loggerB = makeLoggerMock();
+    const chromeB = makeDefaultChrome();
+    const descriptors = new Map(
+      ['Logger', 'chrome'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)])
+    );
+    try {
+      globalThis.Logger = loggerB;
+      globalThis.chrome = chromeB;
+      runAutoUploadMock.mockRejectedValueOnce(new Error('live failure'));
+      await alarmListener({ name: 'drive-auto-sync', scheduledTime: 0 });
+      expect(loggerB.error).toHaveBeenCalledWith('[Alarm] Drive 自動同步失敗', {
+        action: 'auto_sync',
+        reason: 'live failure',
+      });
+      expect(loggerMock.error).not.toHaveBeenCalled();
+      expect(tabServiceInstances[0].logger).toBe(loggerMock);
+      chromeB.storage.local.get.mockResolvedValue({ driveSyncFrequency: 'daily' });
+      chromeB.alarms.get.mockResolvedValue({ periodInMinutes: 1440 });
+      const reached = new Promise(resolve =>
+        chromeB.alarms.get.mockImplementationOnce(async name => {
+          resolve(name);
+          return { periodInMinutes: 1440 };
+        })
+      );
+      chromeA.storage.local.get.mockClear();
+      startupListener();
+      await expect(reached).resolves.toBe('drive-auto-sync');
+      expect(chromeB.storage.local.get).toHaveBeenCalledWith('driveSyncFrequency');
+      expect(chromeA.storage.local.get).not.toHaveBeenCalled();
+    } finally {
+      for (const [key, descriptor] of descriptors)
+        Object.defineProperty(globalThis, key, descriptor);
+      cleanup(chromeB);
+    }
+  });
+
+  test.each([
+    ['Error', () => new Error('error message'), 'error message'],
+    ['TypeError', () => new TypeError('type message'), 'type message'],
+    ['RangeError', () => new RangeError('range message'), 'range message'],
+    ['ReferenceError', () => new ReferenceError('reference message'), 'reference message'],
+    ['AggregateError', () => new AggregateError([], 'aggregate message'), 'aggregate message'],
+    [
+      'object',
+      () => ({ message: 'wrong branch', toString: () => 'object reason' }),
+      'object reason',
+    ],
+    ['string', () => 'string reason', 'string reason'],
+  ])('production catch classifies %s rejection', async (_name, makeReason, expected) => {
+    globalThis.chrome.storage.local.get.mockResolvedValue({ driveSyncFrequency: 'off' });
+    globalThis.Logger = loggerMock;
+    await importBackgroundEntrypoint();
+    runAutoUploadMock.mockRejectedValueOnce(makeReason());
+    await globalThis.chrome.alarms.onAlarm.addListener.mock.calls[0][0]({
+      name: 'drive-auto-sync',
+      scheduledTime: 0,
+    });
+    expect(loggerMock.error).toHaveBeenCalledWith('[Alarm] Drive 自動同步失敗', {
+      action: 'auto_sync',
+      reason: expected,
+    });
+  });
+
+  test('reload publishes fresh services and handlers without calling old listeners', async () => {
+    Object.defineProperty(globalThis, 'self', { configurable: true, value: globalThis });
+    const chromeA = globalThis.chrome;
+    chromeA.storage.local.get.mockResolvedValue({ driveSyncFrequency: 'off' });
+    globalThis.Logger = loggerMock;
+    const surfaceA = unwrapTestExports(await importBackgroundEntrypoint());
+    const serviceA = tabServiceInstances[0];
+    const listenerA = chromeA.alarms.onAlarm.addListener.mock.calls[0][0];
+    const oldError = loggerMock.error;
+    cleanup(chromeA);
+    resetDriveMocks();
+    const chromeB = makeDefaultChrome();
+    chromeB.storage.local.get.mockResolvedValue({ driveSyncFrequency: 'off' });
+    const loggerB = makeLoggerMock();
+    globalThis.chrome = chromeB;
+    globalThis.Logger = loggerB;
+    const surfaceB = unwrapTestExports(await importBackgroundEntrypoint());
+    expect(surfaceB).not.toBe(surfaceA);
+    expect(surfaceB.storageService).not.toBe(surfaceA.storageService);
+    expect(surfaceB.actionHandlers).not.toBe(surfaceA.actionHandlers);
+    expect(globalThis.actionHandlers).toBe(surfaceB.actionHandlers);
+    expect(tabServiceInstances[0]).not.toBe(serviceA);
+    const listenerB = chromeB.alarms.onAlarm.addListener.mock.calls[0][0];
+    expect(listenerB).not.toBe(listenerA);
+    runAutoUploadMock.mockRejectedValueOnce(new Error('reload failure'));
+    await listenerB({ name: 'drive-auto-sync', scheduledTime: 0 });
+    expect(loggerB.error).toHaveBeenCalledWith('[Alarm] Drive 自動同步失敗', {
+      action: 'auto_sync',
+      reason: 'reload failure',
+    });
+    expect(oldError).not.toHaveBeenCalled();
+  });
+
   test('logs drive dirty tracking failures while preserving the original storage result', async () => {
     const chrome = makeDefaultChrome();
     chrome.storage.local.get.mockResolvedValue({ driveSyncFrequency: 'off' });
