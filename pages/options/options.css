@@ -1,4 +1,5 @@
 :root {
+  color-scheme: light;
   /* Surface-specific tokens (options page only) */
   --sidebar-bg: #ffffff;
   --sidebar-active: #eff6ff;
@@ -69,6 +70,8 @@ body {
 
 /* Layout */
 .app-container {
+  box-sizing: border-box;
+  min-width: 0;
   display: flex;
   width: 100%;
   height: 100%;
@@ -76,7 +79,46 @@ body {
 }
 
 /* Sidebar */
+@media (max-width: 899px) {
+  .app-container {
+    flex-direction: column;
+  }
+
+  .app-container .sidebar {
+    width: 100%;
+    max-height: 40%;
+    overflow-y: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--border-color);
+    padding: var(--spacing-sm) var(--spacing-md);
+  }
+
+  .sidebar .sidebar-header {
+    margin-bottom: var(--spacing-sm);
+  }
+
+  .sidebar .nav-links {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .sidebar .nav-item {
+    gap: var(--spacing-sm);
+    padding: var(--spacing-sm);
+  }
+
+  .sidebar .sidebar-footer {
+    display: none;
+  }
+
+  .app-container .content-area {
+    padding: var(--spacing-lg) var(--spacing-md);
+    padding-block: min(var(--spacing-lg), 5vh);
+  }
+}
+
 .sidebar {
+  box-sizing: border-box;
   width: 240px;
   background-color: var(--sidebar-bg);
   border-right: 1px solid var(--border-color);
@@ -181,6 +223,9 @@ body {
 
 /* Content Area */
 .content-area {
+  box-sizing: border-box;
+  min-width: 0;
+  scroll-padding: var(--spacing-lg);
   flex: 1;
   overflow-y: auto;
   min-height: 0;
@@ -189,6 +234,8 @@ body {
 }
 
 .settings-section {
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: none;
   max-width: 800px;
   margin: 0 auto;
@@ -266,13 +313,14 @@ body {
 }
 
 .input-wrapper {
+  flex-wrap: wrap;
   display: flex;
   gap: var(--spacing-sm);
 }
 
 .input-wrapper > input,
 .input-wrapper > select {
-  flex: 1;
+  flex: 1 1 180px;
   min-width: 0;
 }
 
@@ -349,10 +397,10 @@ select:focus {
 }
 
 .help-text {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text-secondary);
   margin-top: var(--spacing-xs);
-  line-height: 1.4;
+  line-height: 1.5;
 }
 
 .text-sm {
@@ -456,6 +504,7 @@ select:focus {
 }
 
 .auth-actions {
+  flex-wrap: wrap;
   display: flex;
   gap: var(--spacing-sm);
 }
@@ -1139,6 +1188,7 @@ select:focus {
 }
 
 .feature-content {
+  min-width: 0;
   flex: 1;
 }
 
@@ -1156,6 +1206,8 @@ select:focus {
 
 /* FAQ 區域 */
 .faq-header {
+  flex-wrap: wrap;
+  gap: var(--spacing-sm);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -1376,9 +1428,7 @@ h4 .icon-svg {
   display: flex;
   align-items: center;
   gap: 6px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .database-meta-compact {
@@ -1387,14 +1437,15 @@ h4 .icon-svg {
   gap: 8px;
   font-size: 12px;
   color: var(--text-secondary);
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
 }
 
 .meta-group {
   display: flex;
   align-items: center;
   gap: 4px;
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .meta-separator {
@@ -1565,12 +1616,14 @@ h4 .icon-svg {
 }
 
 .profile-details {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
 .profile-name-row {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: var(--spacing-xs);
@@ -1605,9 +1658,8 @@ h4 .icon-svg {
 
 /* --- Locked Features --- */
 .locked-feature {
-  pointer-events: none;
-  opacity: 0.6;
-  filter: grayscale(1);
+  background: var(--color-bg-page);
+  border-style: dashed;
   position: relative;
 }
 
@@ -1618,10 +1670,10 @@ h4 .icon-svg {
 
 /* --- Drive Source Warning (帳號隔離警示) --- */
 .drive-source-warning {
-  color: var(--warning-color);
+  color: var(--status-warning-text);
   font-size: 0.85rem;
   padding: 6px 10px;
-  background: rgba(245, 158, 11, 0.12);
+  background: var(--status-warning-bg);
   border-radius: 6px;
   margin: 8px 0 0;
 }
@@ -1680,8 +1732,8 @@ h4 .icon-svg {
 
 /* Cloud Sync Card — conflict banner */
 .drive-conflict-banner {
-  background: rgba(234, 179, 8, 0.12);
-  border: 1px solid rgba(234, 179, 8, 0.3);
+  background: var(--status-warning-bg);
+  border: 1px solid var(--status-warning-border);
   border-radius: 8px;
   padding: 12px 14px;
   margin-bottom: 14px;
@@ -1692,28 +1744,28 @@ h4 .icon-svg {
   align-items: center;
   gap: 8px;
   margin-bottom: 6px;
-  color: var(--color-warning-strong);
+  color: var(--status-warning-text);
 }
 
 .drive-conflict-title {
-  color: var(--color-warning-strong);
+  color: var(--status-warning-text);
   font-size: 0.875rem;
 }
 
 /* Cloud Sync Card — error banner content */
 .drive-error-content {
-  background: rgba(239, 68, 68, 0.1);
-  border: 1px solid rgba(239, 68, 68, 0.3);
+  background: var(--status-error-bg);
+  border: 1px solid var(--status-error-border);
   border-radius: 8px;
   padding: 10px 12px;
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  color: var(--color-danger);
+  color: var(--status-error-text);
 }
 
 .drive-error-code {
-  color: var(--color-danger-light);
+  color: var(--status-error-text);
   font-weight: 500;
 }
 
@@ -1928,9 +1980,9 @@ h4 .icon-svg {
 }
 
 .segmented-radio-option input:focus-visible + span {
-  outline: 2px solid var(--primary-color);
-  outline-offset: -2px;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+  outline: 2px solid var(--text-primary);
+  outline-offset: -4px;
+  box-shadow: inset 0 0 0 2px var(--color-bg);
 }
 
 .dot-rail-radio-group {
@@ -2007,11 +2059,13 @@ h4 .icon-svg {
 }
 
 .dot-rail-option:has(input:focus-visible)::before {
-  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.2);
+  outline: 2px solid var(--text-primary);
+  outline-offset: 3px;
 }
 
 .segmented-radio-group:has(input:disabled) {
-  opacity: 0.6;
+  background: var(--color-bg-hover);
+  border-style: dashed;
 }
 
 .segmented-radio-option input:disabled {
@@ -2020,5 +2074,11 @@ h4 .icon-svg {
 
 .segmented-radio-option input:disabled + span {
   cursor: not-allowed;
+  color: var(--text-secondary);
+  background: var(--color-bg-hover);
 }
 
+.segmented-radio-option input:disabled:checked + span {
+  color: var(--text-primary);
+  box-shadow: inset 0 -3px var(--text-secondary);
+}

@@ -13,6 +13,10 @@ import { sanitizeApiError } from '../../scripts/utils/ApiErrorSanitizer.js';
 import { MigrationScanner } from './MigrationScanner.js';
 import { confirmDialog } from './confirmDialog.js';
 
+// 僅限制 UI 等待，不取消背景批次，也不自動重試。
+const BATCH_RESPONSE_TIMEOUT_MS = 5 * 60_000;
+const MIGRATION_CHECKBOX_SELECTOR = 'input[type="checkbox"]';
+
 const BATCH_OPERATION_TYPES = Object.freeze({
   MIGRATION: 'migration',
   DELETION: 'deletion',
@@ -43,6 +47,8 @@ export class MigrationTool {
     this.scanner = new MigrationScanner();
     this.elements = {};
     this.scanResult = null;
+    this.batchInProgress = false;
+    this.batchRequestPending = false;
     /** @type {Set<string>} 已選擇的 URL 集合 */
     this.selectedUrls = new Set();
   }
@@ -104,6 +110,10 @@ export class MigrationTool {
    * @returns {Promise<void>}
    */
   async scanForLegacyHighlights() {
+    if (this.batchInProgress || this.batchRequestPending) {
+      return;
+    }
+
     const { scanStatus, scanButton } = this.elements;
 
     // 顯示掃描中狀態
@@ -336,7 +346,7 @@ export class MigrationTool {
       return;
     }
 
-    const checkboxes = migrationItems.querySelectorAll('input[type="checkbox"]');
+    const checkboxes = migrationItems.querySelectorAll(MIGRATION_CHECKBOX_SELECTOR);
     checkboxes.forEach(checkbox => {
       checkbox.checked = checked;
       const url = checkbox.value;
@@ -362,7 +372,7 @@ export class MigrationTool {
       return;
     }
 
-    const checkboxes = migrationItems.querySelectorAll('input[type="checkbox"]');
+    const checkboxes = migrationItems.querySelectorAll(MIGRATION_CHECKBOX_SELECTOR);
     const totalCount = checkboxes.length;
     const checkedCount = this.selectedUrls.size;
 
@@ -393,6 +403,11 @@ export class MigrationTool {
    * 更新操作按鈕的啟用狀態
    */
   updateActionButtons() {
+    if (this.batchInProgress || this.batchRequestPending) {
+      this.setButtonsDisabled(true);
+      return;
+    }
+    this.setButtonsDisabled(false);
     const { executeButton, deleteButton, scanButton } = this.elements;
     const hasSelection = this.selectedUrls.size > 0;
 
@@ -423,6 +438,12 @@ export class MigrationTool {
    * @returns {Promise<void>}
    */
   async performSelectedDeletion() {
+    if (this.batchInProgress || this.batchRequestPending) {
+      if (this.batchRequestPending && !this.batchInProgress) {
+        this.showErrorResult('上一個批次仍在背景處理，請稍候或重新掃描確認結果。');
+      }
+      return;
+    }
     if (!(await this.confirmSelectedDeletion())) {
       return;
     }
@@ -435,7 +456,7 @@ export class MigrationTool {
    * @returns {Promise<boolean>}
    */
   async confirmSelectedDeletion() {
-    if (this.selectedUrls.size === 0) {
+    if (this.batchInProgress || this.batchRequestPending || this.selectedUrls.size === 0) {
       return false;
     }
     return confirmDialog({
@@ -454,24 +475,55 @@ export class MigrationTool {
    * @returns {Promise<void>}
    */
   async runSelectedBatchOperation(operation) {
-    if (this.selectedUrls.size === 0) {
+    if (this.batchInProgress || this.batchRequestPending || this.selectedUrls.size === 0) {
+      if (this.batchRequestPending && !this.batchInProgress) {
+        this.showErrorResult('上一個批次仍在背景處理，請稍候或重新掃描確認結果。');
+      }
       return;
     }
 
     const urls = this.getSelectedUrls();
+    this.batchInProgress = true;
     this.showBatchProgress(operation.progressText);
+    let timeoutId;
+    let responsePromise;
+    let timedOut = false;
+    const timeoutError = new Error('Migration batch response timeout');
 
     try {
-      const response = await chrome.runtime.sendMessage({
-        action: operation.action,
-        urls,
+      this.batchRequestPending = true;
+      responsePromise = Promise.resolve(
+        chrome.runtime.sendMessage({ action: operation.action, urls })
+      ).finally(() => {
+        this.batchRequestPending = false;
+        if (timedOut) {
+          return this.scanForLegacyHighlights();
+        }
       });
+      const response = await Promise.race([
+        responsePromise,
+        new Promise((_resolve, reject) => {
+          timeoutId = setTimeout(() => reject(timeoutError), BATCH_RESPONSE_TIMEOUT_MS);
+        }),
+      ]);
 
       this.completeBatchProgress();
       this.handleBatchOperationResponse(operation.type, response, urls);
     } catch (error) {
-      this.showBatchOperationError(error, operation.errorContext);
+      if (error === timeoutError) {
+        timedOut = true;
+        this.showErrorResult(
+          '等待批次操作逾時。背景可能仍在處理，遷移、刪除及掃描暫時停用；背景回覆後會自動重新掃描。'
+        );
+      } else {
+        this.showBatchOperationError(error, operation.errorContext);
+      }
     } finally {
+      clearTimeout(timeoutId);
+      if (!responsePromise) {
+        this.batchRequestPending = false;
+      }
+      this.batchInProgress = false;
       this.finishBatchOperation();
     }
   }
@@ -512,6 +564,7 @@ export class MigrationTool {
     const { progressContainer, progressBar, progressText } = this.elements;
     this.setButtonsDisabled(true);
     if (progressContainer) {
+      progressContainer.classList.remove('hidden');
       progressContainer.style.display = 'block';
     }
     if (progressBar) {
@@ -543,6 +596,7 @@ export class MigrationTool {
   finishBatchOperation() {
     const { progressContainer } = this.elements;
     if (progressContainer) {
+      progressContainer.classList.add('hidden');
       progressContainer.style.display = 'none';
     }
     this.updateActionButtons();
@@ -566,7 +620,7 @@ export class MigrationTool {
   handleBatchMigrationResponse(response) {
     if (response?.success) {
       this.showBatchMigrationResult(response.results);
-      this.selectedUrls.clear();
+      this.clearSelectedUrls();
     } else {
       this.showErrorResult(response?.error || '批量遷移失敗');
     }
@@ -582,7 +636,7 @@ export class MigrationTool {
     const results = response?.results;
     if (response?.success && results) {
       this.showDeletionResponseResult(results, urls.length);
-      this.selectedUrls.clear();
+      this.clearSelectedUrls();
       this.scheduleLegacyHighlightsRescan();
     } else {
       this.showErrorResult(response?.error || '批量刪除失敗');
@@ -732,7 +786,8 @@ export class MigrationTool {
    * @param {boolean} disabled
    */
   setButtonsDisabled(disabled) {
-    const { executeButton, deleteButton, scanButton } = this.elements;
+    const { executeButton, deleteButton, scanButton, selectAllCheckbox, migrationItems } =
+      this.elements;
     if (executeButton) {
       executeButton.disabled = disabled;
     }
@@ -742,6 +797,28 @@ export class MigrationTool {
     if (scanButton) {
       scanButton.disabled = disabled;
     }
+    if (selectAllCheckbox) {
+      selectAllCheckbox.disabled = disabled;
+    }
+    migrationItems?.querySelectorAll(MIGRATION_CHECKBOX_SELECTOR).forEach(checkbox => {
+      checkbox.disabled = disabled;
+    });
+  }
+
+  /**
+   * 清除選取資料並同步項目核取框、全選控制與計數。
+   */
+  clearSelectedUrls() {
+    this.selectedUrls.clear();
+    const { migrationItems, selectAllCheckbox } = this.elements;
+    migrationItems?.querySelectorAll(MIGRATION_CHECKBOX_SELECTOR).forEach(checkbox => {
+      checkbox.checked = false;
+    });
+    if (selectAllCheckbox) {
+      selectAllCheckbox.checked = false;
+      selectAllCheckbox.indeterminate = false;
+    }
+    this.updateSelectedCount();
   }
 
   /**
