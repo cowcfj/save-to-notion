@@ -512,6 +512,7 @@ export class MigrationTool {
     const { progressContainer, progressBar, progressText } = this.elements;
     this.setButtonsDisabled(true);
     if (progressContainer) {
+      progressContainer.classList.remove('hidden');
       progressContainer.style.display = 'block';
     }
     if (progressBar) {
@@ -543,6 +544,7 @@ export class MigrationTool {
   finishBatchOperation() {
     const { progressContainer } = this.elements;
     if (progressContainer) {
+      progressContainer.classList.add('hidden');
       progressContainer.style.display = 'none';
     }
     this.updateActionButtons();

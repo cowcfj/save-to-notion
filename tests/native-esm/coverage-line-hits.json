@@ -763,8 +763,8 @@
   {
     "fileSuffix": "pages/options/MigrationTool.js",
     "lines": [
-      50, 57, 85, 106, 126, 149, 186, 242, 273, 313, 332, 358, 416, 456, 465, 486, 511, 530, 543,
-      566, 581, 598, 626, 652, 668, 827, 903, 934, 974, 1007, 1031, 1063, 1095
+      50, 57, 85, 106, 126, 149, 186, 242, 273, 313, 332, 358, 416, 456, 465, 486, 511, 515, 531,
+      544, 548, 568, 583, 600, 628, 654, 670, 829, 905, 936, 976, 1009, 1033, 1065, 1097
     ],
     "rationale": "Options native ESM parity cohort must retain source-line hits for MigrationTool initialization, scan rendering, selection state, batch migration/delete result handling, pending lists, failed-list deletion, and storage update dispatch."
   },

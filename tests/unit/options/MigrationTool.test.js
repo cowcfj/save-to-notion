@@ -61,7 +61,7 @@ const renderMigrationToolDom = () => {
         <button id="migration-delete-button" class="btn-danger" disabled>刪除</button>
       </div>
     </div>
-    <div id="migration-progress" style="display: none">
+    <div id="migration-progress" class="progress-container hidden" style="display: none">
       <div class="progress-bar">
         <div id="migration-progress-bar" class="progress-fill"></div>
       </div>
@@ -144,6 +144,13 @@ describe('MigrationTool', () => {
     jest.useRealTimers();
     jest.clearAllMocks();
     delete globalThis.chrome;
+  });
+
+  test('批量進度解除 hidden 並在結束後隱藏', () => {
+    migrationTool.showBatchProgress('正在遷移測試資料');
+    expect(migrationTool.elements.progressContainer.classList.contains('hidden')).toBe(false);
+    migrationTool.finishBatchOperation();
+    expect(migrationTool.elements.progressContainer.classList.contains('hidden')).toBe(true);
   });
 
   describe('scanForLegacyHighlights', () => {
