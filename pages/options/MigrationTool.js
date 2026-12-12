@@ -110,6 +110,10 @@ export class MigrationTool {
    * @returns {Promise<void>}
    */
   async scanForLegacyHighlights() {
+    if (this.batchInProgress || this.batchRequestPending) {
+      return;
+    }
+
     const { scanStatus, scanButton } = this.elements;
 
     // 顯示掃描中狀態
@@ -399,7 +403,7 @@ export class MigrationTool {
    * 更新操作按鈕的啟用狀態
    */
   updateActionButtons() {
-    if (this.batchInProgress) {
+    if (this.batchInProgress || this.batchRequestPending) {
       this.setButtonsDisabled(true);
       return;
     }
@@ -483,6 +487,7 @@ export class MigrationTool {
     this.showBatchProgress(operation.progressText);
     let timeoutId;
     let responsePromise;
+    let timedOut = false;
     const timeoutError = new Error('Migration batch response timeout');
 
     try {
@@ -491,6 +496,9 @@ export class MigrationTool {
         chrome.runtime.sendMessage({ action: operation.action, urls })
       ).finally(() => {
         this.batchRequestPending = false;
+        if (timedOut) {
+          return this.scanForLegacyHighlights();
+        }
       });
       const response = await Promise.race([
         responsePromise,
@@ -503,7 +511,10 @@ export class MigrationTool {
       this.handleBatchOperationResponse(operation.type, response, urls);
     } catch (error) {
       if (error === timeoutError) {
-        this.showErrorResult('等待批次操作逾時。背景可能仍在處理，請稍後重新掃描確認結果。');
+        timedOut = true;
+        this.showErrorResult(
+          '等待批次操作逾時。背景可能仍在處理，遷移、刪除及掃描暫時停用；背景回覆後會自動重新掃描。'
+        );
       } else {
         this.showBatchOperationError(error, operation.errorContext);
       }

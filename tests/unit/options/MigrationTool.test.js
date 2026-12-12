@@ -232,15 +232,20 @@ describe('MigrationTool', () => {
   });
 
   test.each([
-    ['migration', () => migrationTool.performSelectedMigration()],
-    ['deletion', () => migrationTool.performSelectedDeletion()],
-  ])('%s 等待逾時會恢復控制項，遲到的成功不得覆蓋結果', async (_operation, performBatch) => {
+    ['migration success', 'resolve', () => migrationTool.performSelectedMigration()],
+    ['migration failure', 'reject', () => migrationTool.performSelectedMigration()],
+    ['deletion success', 'resolve', () => migrationTool.performSelectedDeletion()],
+    ['deletion failure', 'reject', () => migrationTool.performSelectedDeletion()],
+  ])('%s 等待逾時會鎖定操作，背景回覆後自動重新掃描', async (_operation, outcome, performBatch) => {
     jest.useFakeTimers();
-    let settle;
+    mockScanner.scanStorage.mockResolvedValue({ needsMigration: false, items: [] });
+    let resolveResponse;
+    let rejectResponse;
     chrome.runtime.sendMessage.mockClear();
     chrome.runtime.sendMessage.mockReturnValue(
-      new Promise(resolve => {
-        settle = resolve;
+      new Promise((resolve, reject) => {
+        resolveResponse = resolve;
+        rejectResponse = reject;
       })
     );
     migrationTool.selectedUrls.add('https://example.com/one');
@@ -249,24 +254,34 @@ describe('MigrationTool', () => {
     expect(migrationTool.elements.executeButton.disabled).toBe(true);
     expect(migrationTool.elements.progressContainer.classList.contains('hidden')).toBe(false);
     await jest.advanceTimersByTimeAsync(1);
-    expect(migrationTool.elements.executeButton.disabled).toBe(false);
+    expect(migrationTool.elements.executeButton.disabled).toBe(true);
+    expect(migrationTool.elements.scanButton.disabled).toBe(true);
     await pending;
     expect(migrationTool.elements.progressContainer.classList.contains('hidden')).toBe(true);
     expect(migrationTool.elements.migrationResult.textContent).toContain('等待批次操作逾時');
     expect(migrationTool.elements.migrationResult.textContent).toContain('背景可能仍在處理');
     const timeoutResult = migrationTool.elements.migrationResult.textContent;
     expect(migrationTool.batchRequestPending).toBe(true);
+    expect(mockScanner.scanStorage).not.toHaveBeenCalled();
+    await migrationTool.scanForLegacyHighlights();
+    expect(mockScanner.scanStorage).not.toHaveBeenCalled();
     await performBatch();
     expect(chrome.runtime.sendMessage).toHaveBeenCalledTimes(1);
     expect(migrationTool.elements.progressContainer.classList.contains('hidden')).toBe(true);
     expect(migrationTool.elements.migrationResult.textContent).toContain('上一個批次仍在背景處理');
-    const blockedResult = migrationTool.elements.migrationResult.textContent;
-    settle({ success: true, results: { success: 1, total: 1, failed: 0, details: [] } });
+    if (outcome === 'resolve') {
+      resolveResponse({ success: true, results: { success: 1, total: 1, failed: 0, details: [] } });
+    } else {
+      rejectResponse(new Error('晚到的合成失敗'));
+    }
     await jest.advanceTimersByTimeAsync(0);
     expect(migrationTool.batchRequestPending).toBe(false);
-    expect(migrationTool.elements.migrationResult.textContent).toBe(blockedResult);
+    expect(mockScanner.scanStorage).toHaveBeenCalledTimes(1);
+    expect(migrationTool.elements.scanButton.disabled).toBe(false);
+    expect(migrationTool.elements.migrationResult.textContent).toBe('');
+    expect(migrationTool.elements.scanStatus.textContent).toContain('未發現舊版格式');
     expect(timeoutResult).toContain('等待批次操作逾時');
-    expect(migrationTool.selectedUrls.size).toBe(1);
+    expect(migrationTool.selectedUrls.size).toBe(0);
     expect(jest.getTimerCount()).toBe(0);
   });
 

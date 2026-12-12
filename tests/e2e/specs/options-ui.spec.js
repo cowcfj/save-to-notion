@@ -38,11 +38,41 @@ test('已選控制的 focus 可辨識且偏好可保存', async ({ page, extensi
   });
   const dot = page.locator('#floating-rail-position-middle');
   await dot.focus();
-  expect(
-    await dot.evaluate(
-      input => globalThis.getComputedStyle(input.parentElement, '::before').outlineWidth
-    )
-  ).toBe('2px');
+  const dotFocus = await dot.evaluate(input => {
+    const parseColor = color => color.match(/[\d.]+/g)?.map(Number) ?? [];
+    const luminance = color => {
+      const [red, green, blue] = parseColor(color).map(value => {
+        const channel = value / 255;
+        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+      });
+      return red * 0.2126 + green * 0.7152 + blue * 0.0722;
+    };
+    const outlineStyle = globalThis.getComputedStyle(input.parentElement, '::before');
+    let surface = input.parentElement;
+    let background = '';
+    while (surface) {
+      background = globalThis.getComputedStyle(surface).backgroundColor;
+      const channels = parseColor(background);
+      if (channels.length < 4 || channels[3] > 0) {
+        break;
+      }
+      surface = surface.parentElement;
+    }
+    const outlineChannels = parseColor(outlineStyle.outlineColor);
+    const contrast = (luminance(outlineStyle.outlineColor) + 0.05) / (luminance(background) + 0.05);
+    return {
+      visible: input.matches(':focus-visible'),
+      width: outlineStyle.outlineWidth,
+      style: outlineStyle.outlineStyle,
+      outlineAlpha: outlineChannels[3] ?? 1,
+      contrast: Math.max(contrast, 1 / contrast),
+    };
+  });
+  expect(dotFocus.visible).toBe(true);
+  expect(dotFocus.width).toBe('2px');
+  expect(dotFocus.style).toBe('solid');
+  expect(dotFocus.outlineAlpha).toBe(1);
+  expect(dotFocus.contrast).toBeGreaterThanOrEqual(3);
   await page.screenshot({ path: testInfo.outputPath('dot-focus.png'), animations: 'disabled' });
   await page.locator('label[for="floating-rail-position-top"]').click();
   await page.reload();
