@@ -1,4 +1,5 @@
 :root {
+  color-scheme: light;
   /* Surface-specific tokens (options page only) */
   --sidebar-bg: #ffffff;
   --sidebar-active: #eff6ff;
@@ -69,6 +70,8 @@ body {
 
 /* Layout */
 .app-container {
+  box-sizing: border-box;
+  min-width: 0;
   display: flex;
   width: 100%;
   height: 100%;
@@ -76,7 +79,43 @@ body {
 }
 
 /* Sidebar */
+@media (max-width: 899px) {
+  .app-container {
+    flex-direction: column;
+  }
+
+  .app-container .sidebar {
+    width: 100%;
+    border-right: 0;
+    border-bottom: 1px solid var(--border-color);
+    padding: var(--spacing-sm) var(--spacing-md);
+  }
+
+  .sidebar .sidebar-header {
+    margin-bottom: var(--spacing-sm);
+  }
+
+  .sidebar .nav-links {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .sidebar .nav-item {
+    gap: var(--spacing-sm);
+    padding: var(--spacing-sm);
+  }
+
+  .sidebar .sidebar-footer {
+    display: none;
+  }
+
+  .app-container .content-area {
+    padding: var(--spacing-lg) var(--spacing-md);
+  }
+}
+
 .sidebar {
+  box-sizing: border-box;
   width: 240px;
   background-color: var(--sidebar-bg);
   border-right: 1px solid var(--border-color);
@@ -181,6 +220,9 @@ body {
 
 /* Content Area */
 .content-area {
+  box-sizing: border-box;
+  min-width: 0;
+  scroll-padding: var(--spacing-lg);
   flex: 1;
   overflow-y: auto;
   min-height: 0;
@@ -189,6 +231,8 @@ body {
 }
 
 .settings-section {
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: none;
   max-width: 800px;
   margin: 0 auto;
@@ -349,10 +393,10 @@ select:focus {
 }
 
 .help-text {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text-secondary);
   margin-top: var(--spacing-xs);
-  line-height: 1.4;
+  line-height: 1.5;
 }
 
 .text-sm {
