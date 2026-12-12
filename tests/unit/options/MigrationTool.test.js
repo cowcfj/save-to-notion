@@ -231,46 +231,44 @@ describe('MigrationTool', () => {
     expect(migrationTool.elements.migrationResult.textContent).toContain('操作失敗');
   });
 
-  test.each(['performSelectedMigration', 'performSelectedDeletion'])(
-    '%s 等待逾時會恢復控制項，遲到的成功不得覆蓋結果',
-    async method => {
-      jest.useFakeTimers();
-      let settle;
-      chrome.runtime.sendMessage.mockClear();
-      chrome.runtime.sendMessage.mockReturnValue(
-        new Promise(resolve => {
-          settle = resolve;
-        })
-      );
-      migrationTool.selectedUrls.add('https://example.com/one');
-      const pending = migrationTool[method]();
-      await jest.advanceTimersByTimeAsync(299_999);
-      expect(migrationTool.elements.executeButton.disabled).toBe(true);
-      expect(migrationTool.elements.progressContainer.classList.contains('hidden')).toBe(false);
-      await jest.advanceTimersByTimeAsync(1);
-      expect(migrationTool.elements.executeButton.disabled).toBe(false);
-      await pending;
-      expect(migrationTool.elements.progressContainer.classList.contains('hidden')).toBe(true);
-      expect(migrationTool.elements.migrationResult.textContent).toContain('等待批次操作逾時');
-      expect(migrationTool.elements.migrationResult.textContent).toContain('背景可能仍在處理');
-      const timeoutResult = migrationTool.elements.migrationResult.textContent;
-      expect(migrationTool.batchRequestPending).toBe(true);
-      await migrationTool[method]();
-      expect(chrome.runtime.sendMessage).toHaveBeenCalledTimes(1);
-      expect(migrationTool.elements.progressContainer.classList.contains('hidden')).toBe(true);
-      expect(migrationTool.elements.migrationResult.textContent).toContain(
-        '上一個批次仍在背景處理'
-      );
-      const blockedResult = migrationTool.elements.migrationResult.textContent;
-      settle({ success: true, results: { success: 1, total: 1, failed: 0, details: [] } });
-      await jest.advanceTimersByTimeAsync(0);
-      expect(migrationTool.batchRequestPending).toBe(false);
-      expect(migrationTool.elements.migrationResult.textContent).toBe(blockedResult);
-      expect(timeoutResult).toContain('等待批次操作逾時');
-      expect(migrationTool.selectedUrls.size).toBe(1);
-      expect(jest.getTimerCount()).toBe(0);
-    }
-  );
+  test.each([
+    ['migration', () => migrationTool.performSelectedMigration()],
+    ['deletion', () => migrationTool.performSelectedDeletion()],
+  ])('%s 等待逾時會恢復控制項，遲到的成功不得覆蓋結果', async (_operation, performBatch) => {
+    jest.useFakeTimers();
+    let settle;
+    chrome.runtime.sendMessage.mockClear();
+    chrome.runtime.sendMessage.mockReturnValue(
+      new Promise(resolve => {
+        settle = resolve;
+      })
+    );
+    migrationTool.selectedUrls.add('https://example.com/one');
+    const pending = performBatch();
+    await jest.advanceTimersByTimeAsync(299_999);
+    expect(migrationTool.elements.executeButton.disabled).toBe(true);
+    expect(migrationTool.elements.progressContainer.classList.contains('hidden')).toBe(false);
+    await jest.advanceTimersByTimeAsync(1);
+    expect(migrationTool.elements.executeButton.disabled).toBe(false);
+    await pending;
+    expect(migrationTool.elements.progressContainer.classList.contains('hidden')).toBe(true);
+    expect(migrationTool.elements.migrationResult.textContent).toContain('等待批次操作逾時');
+    expect(migrationTool.elements.migrationResult.textContent).toContain('背景可能仍在處理');
+    const timeoutResult = migrationTool.elements.migrationResult.textContent;
+    expect(migrationTool.batchRequestPending).toBe(true);
+    await performBatch();
+    expect(chrome.runtime.sendMessage).toHaveBeenCalledTimes(1);
+    expect(migrationTool.elements.progressContainer.classList.contains('hidden')).toBe(true);
+    expect(migrationTool.elements.migrationResult.textContent).toContain('上一個批次仍在背景處理');
+    const blockedResult = migrationTool.elements.migrationResult.textContent;
+    settle({ success: true, results: { success: 1, total: 1, failed: 0, details: [] } });
+    await jest.advanceTimersByTimeAsync(0);
+    expect(migrationTool.batchRequestPending).toBe(false);
+    expect(migrationTool.elements.migrationResult.textContent).toBe(blockedResult);
+    expect(timeoutResult).toContain('等待批次操作逾時');
+    expect(migrationTool.selectedUrls.size).toBe(1);
+    expect(jest.getTimerCount()).toBe(0);
+  });
 
   test.each(['resolve', 'reject'])('批次 %s 在 deadline 前結束會清除等待 timer', async outcome => {
     jest.useFakeTimers();
