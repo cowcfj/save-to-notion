@@ -1,4 +1,7 @@
 /**
+ * @jest-environment ./tests/native-esm/background/BackgroundVmEnvironment.mjs
+ */
+/**
  * Background Script Lifecycle Tests
  */
 

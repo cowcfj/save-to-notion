@@ -1,3 +1,6 @@
+/**
+ * @jest-environment ./tests/native-esm/background/BackgroundVmEnvironment.mjs
+ */
 import { describe, expect, jest, test } from '@jest/globals';
 import {
   importBackgroundEntrypoint,
