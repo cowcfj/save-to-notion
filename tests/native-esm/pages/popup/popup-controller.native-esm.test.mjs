@@ -59,7 +59,10 @@ const mockEnvModule = {
 };
 
 await jest.unstable_mockModule('../../../../pages/popup/popupUI.js', () => mockPopupUiModule);
-await jest.unstable_mockModule('../../../../pages/popup/popupActions.js', () => mockPopupActionsModule);
+await jest.unstable_mockModule(
+  '../../../../pages/popup/popupActions.js',
+  () => mockPopupActionsModule
+);
 await jest.unstable_mockModule('../../../../scripts/utils/Logger.js', () => mockLoggerModule);
 await jest.unstable_mockModule('../../../../scripts/config/env/index.js', () => mockEnvModule);
 
@@ -435,12 +438,16 @@ describe('popup.js Controller', () => {
 
       expect(setStatus).toHaveBeenCalledWith(
         mockElements,
-        expect.stringContaining(expectedMessage)
+        expect.stringContaining(expectedMessage),
+        '',
+        'error'
       );
       if (unexpectedMessage) {
         expect(setStatus).not.toHaveBeenCalledWith(
           mockElements,
-          expect.stringContaining(unexpectedMessage)
+          expect.stringContaining(unexpectedMessage),
+          '',
+          'error'
         );
       }
       if (expectPrimaryActionsDisabled) {
@@ -528,10 +535,12 @@ describe('popup.js Controller', () => {
         notionPageId: 'page-123',
       };
       savePage.mockResolvedValue(saveResponse);
+      formatSaveSuccessMessage.mockReturnValueOnce(['儲存成功！']);
 
       await triggerEvent(mockElements.saveButton);
 
       expect(setStatus).toHaveBeenCalledWith(mockElements, UI_MESSAGES.POPUP.SAVING);
+      expect(setStatus).toHaveBeenCalledWith(mockElements, ['儲存成功！'], '', 'success');
       expect(savePage).toHaveBeenCalledWith('default');
       expect(formatSaveSuccessMessage).toHaveBeenCalled();
       expect(updateUIForSavedPage).toHaveBeenCalledWith(mockElements, saveResponse);
@@ -699,7 +708,12 @@ describe('popup.js Controller', () => {
 
       await triggerEvent(mockElements.openNotionButton);
 
-      expect(setStatus).toHaveBeenCalledWith(mockElements, expect.stringContaining('資料驗證失敗'));
+      expect(setStatus).toHaveBeenCalledWith(
+        mockElements,
+        expect.stringContaining('資料驗證失敗'),
+        '',
+        'error'
+      );
       expect(Logger.error).toHaveBeenCalledWith('Failed to open Notion page', {
         action: 'openNotionPage',
         error: 'Invalid Notion URL',

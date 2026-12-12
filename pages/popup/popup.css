@@ -4,11 +4,20 @@
   --brand-accent: #ff8060;
 }
 
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
 body {
   font-family:
     -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif,
     'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol';
   width: 320px;
+  margin: 0;
+  background: var(--theme-page-surface-light);
+  color: var(--theme-page-text-light);
   padding: 10px;
   text-align: center;
 }
@@ -52,7 +61,7 @@ h2 {
   width: 100%;
   min-height: 32px;
   display: grid;
-  grid-template-columns: minmax(64px, 1fr) auto minmax(64px, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: var(--spacing-sm);
 }
@@ -63,6 +72,8 @@ h2 {
 
 .account-section {
   justify-self: end;
+  min-width: 0;
+  max-width: 100%;
   align-items: center;
   justify-content: center;
 }
@@ -70,7 +81,10 @@ h2 {
 #status {
   font-size: 14px;
   min-height: 20px;
-  color: #1e293b;
+  width: 100%;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+  color: var(--theme-page-text-light);
 }
 
 .sr-only {
@@ -101,7 +115,7 @@ button {
     box-shadow 0.2s ease,
     opacity 0.2s ease;
   transform: translateY(0);
-  margin-bottom: var(--spacing-sm);
+  margin-bottom: 0;
   font-weight: 500;
   display: flex;
   align-items: center;
@@ -120,12 +134,12 @@ button {
   letter-spacing: 0.5px;
   font-size: 13px;
   /* Slightly smaller font for uppercase to balance weight */
-  line-height: 1;
-  /* Enforce tight line height to prevent text box from being taller than icon */
+  line-height: 1.4;
+  /* 允許文字自然換行，保留小字行距。 */
 }
 
 #highlight-button {
-  background-color: #34c759;
+  background-color: var(--color-action-highlight-readable);
 }
 
 .annotation-actions {
@@ -136,7 +150,7 @@ button {
 }
 
 .annotation-actions > button {
-  margin-bottom: var(--spacing-sm);
+  margin-bottom: 0;
   min-width: 0;
   padding-left: var(--spacing-sm);
   padding-right: var(--spacing-sm);
@@ -164,19 +178,19 @@ button {
 }
 
 #highlight-button:hover {
-  background-color: #2ba84a;
+  background-color: var(--status-success-text);
   transform: translateY(-1px);
   box-shadow: 0 2px 4px rgba(52, 199, 89, 0.32);
 }
 
 #save-button {
-  background-color: var(--color-action-save);
+  background-color: var(--color-action-save-readable);
 }
 
 #manage-button.secondary-action {
-  background-color: var(--color-action-manage);
+  background-color: var(--color-action-manage-readable);
   color: #ffffff;
-  border: 1px solid var(--color-action-manage);
+  border: 1px solid var(--color-action-manage-readable);
 }
 
 #manage-button.secondary-action:hover {
@@ -188,7 +202,7 @@ button {
 }
 
 #save-button:hover {
-  background-color: var(--color-action-save-hover);
+  background-color: var(--color-action-save-readable-hover);
   transform: translateY(-1px);
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
@@ -210,17 +224,17 @@ button {
 
 .destination-current {
   flex: 1;
-  height: 32px;
-  padding: 0 var(--spacing-sm);
+  min-width: 0;
+  min-height: 32px;
+  padding: var(--spacing-sm);
+  overflow-wrap: anywhere;
   border-left: 3px solid var(--color-action-save);
   background: #f8fafc;
   border-radius: var(--radius-sm);
   line-height: 1.2;
   display: flex;
   align-items: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
 }
 
 .destination-toggle {
@@ -246,17 +260,19 @@ button {
   margin-top: var(--spacing-xs);
   border: 1px solid #cbd5e1;
   border-radius: var(--radius-sm);
-  overflow: hidden;
+  padding: var(--spacing-xs);
 }
 
 .destination-menu-item {
   width: 100%;
   min-height: 36px;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
   padding: 8px 10px;
   margin: 0;
   border-radius: 0;
   background: #ffffff;
-  color: #1e293b;
+  color: var(--theme-page-text-light);
   text-align: left;
   justify-content: flex-start;
   text-transform: none;
@@ -267,7 +283,7 @@ button {
 .destination-menu-item:hover,
 .destination-menu-item[aria-pressed='true'] {
   background: #eff6ff;
-  color: var(--color-action-save);
+  color: var(--color-action-save-readable);
   transform: none;
   box-shadow: none;
 }
@@ -275,7 +291,7 @@ button {
 /* v2.7.0: Open in Notion 按鈕樣式 */
 #open-notion-button {
   background-color: #000000;
-  margin-bottom: var(--spacing-sm);
+  margin-bottom: 0;
 }
 
 #open-notion-button:hover {
@@ -286,9 +302,10 @@ button {
 
 .account-button {
   width: auto;
-  min-width: 68px;
+  min-width: 0;
+  max-width: 100%;
   min-height: 32px;
-  padding: 0 var(--spacing-sm);
+  padding: 4px;
   margin: 0;
   border-radius: 999px;
   background: #f8fafc;
@@ -303,7 +320,7 @@ button {
 
 .account-button:hover {
   background: #eef2ff;
-  color: var(--color-action-save);
+  color: var(--color-action-save-readable);
   transform: translateY(-1px);
   box-shadow: 0 2px 5px rgba(15, 23, 42, 0.12);
 }
@@ -337,13 +354,13 @@ button {
 
 .settings-button:hover {
   background: #f8fafc;
-  color: var(--color-action-save);
+  color: var(--color-action-save-readable);
   border-color: #cbd5e1;
   text-decoration: none;
 }
 
 .account-status-error {
-  color: #d63384;
+  color: var(--status-error-text);
 }
 
 .account-icon {
@@ -382,99 +399,93 @@ a:focus-visible {
   }
 }
 
+#status[data-tone='error'] {
+  color: var(--status-error-text);
+}
+
+#status[data-tone='success'] {
+  color: var(--status-success-text);
+}
+
+#status[data-tone='pending'] {
+  color: var(--status-warning-text);
+}
+
+.destination-menu-item[aria-pressed='true']::before {
+  content: '✓';
+  flex-shrink: 0;
+  margin-right: var(--spacing-sm);
+  font-weight: 700;
+}
+
+.account-button .btn-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+
 @media (prefers-color-scheme: dark) {
   body {
-    background: #161820;
-    color: #e8eaef;
+    background: var(--theme-page-surface-dark);
+    color: var(--theme-page-text-dark);
   }
 
-  #status {
-    color: #e8eaef;
+  #status,
+  #popup-title,
+  .destination-section,
+  .settings-button {
+    color: var(--theme-page-text-dark);
   }
 
-  #popup-title {
-    color: #f4f5f7;
-  }
-
-  #manage-button.secondary-action {
-    background-color: var(--color-action-manage);
-    color: #ffffff;
-    border-color: var(--color-action-manage);
-  }
-
-  #manage-button.secondary-action:hover {
-    background-color: var(--color-action-manage-hover);
-    color: #ffffff;
-    border-color: var(--color-action-manage-hover);
-  }
-
-  .destination-section {
-    color: #c9ccd4;
-  }
-
-  .destination-current {
-    background: #1f2128;
-    color: #e8eaef;
-    border-left-color: var(--color-action-save);
-  }
-
-  .destination-toggle {
-    background: #23262e;
-    color: #e8eaef;
-  }
-
-  .destination-toggle:hover {
-    background: #2c2f38;
+  .destination-current,
+  .destination-toggle,
+  .account-button,
+  #open-notion-button {
+    background: var(--theme-control-surface-dark);
+    color: var(--theme-page-text-dark);
+    border-color: var(--theme-control-outline-dark);
   }
 
   .destination-menu {
-    border-color: #2c2f38;
+    border-color: var(--theme-control-outline-dark);
   }
 
   .destination-menu-item {
-    background: #1c1f28;
-    color: #e8eaef;
+    background: var(--theme-popover-surface-dark);
+    color: var(--theme-page-text-dark);
   }
 
   .destination-menu-item:hover,
-  .destination-menu-item[aria-pressed='true'] {
-    background: #1d2c40;
-    color: #4aa3ff;
-  }
-
-  #open-notion-button {
-    background-color: #1a1a1a;
-    color: #f4f5f7;
-  }
-
+  .destination-menu-item[aria-pressed='true'],
+  .destination-toggle:hover,
+  .account-button:hover,
+  .settings-button:hover,
   #open-notion-button:hover {
-    background-color: #2a2a2a;
-  }
-
-  .account-button {
-    background: #21232b;
-    color: #e8eaef;
-    border-color: #2c2f38;
-  }
-
-  .account-button:hover {
-    background: #1d2c40;
-    color: #4aa3ff;
+    background: var(--theme-control-hover-dark);
+    color: var(--theme-page-text-dark);
   }
 
   .account-button.is-signed-in {
-    background: #1f3a32;
-    color: #a7f3d0;
-    border-color: #2f6a55;
+    background: var(--theme-control-surface-dark);
+    border-color: var(--theme-control-outline-dark);
+    color: var(--status-success-bg);
   }
 
-  .settings-button {
-    color: #c9ccd4;
+  #status[data-tone='success'] {
+    color: var(--status-success-bg);
   }
 
-  .settings-button:hover {
-    background: #21232b;
-    color: #4aa3ff;
-    border-color: #2c2f38;
+  #status[data-tone='error'],
+  .account-status-error {
+    color: var(--color-danger-light);
+  }
+
+  #status[data-tone='pending'] {
+    color: var(--status-warning-bg);
+  }
+
+  button:focus-visible,
+  a:focus-visible {
+    outline-color: var(--theme-control-outline-dark);
   }
 }

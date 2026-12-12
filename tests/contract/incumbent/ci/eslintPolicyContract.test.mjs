@@ -58,6 +58,47 @@ function lintText(relativePath, source) {
 }
 
 describe('ESLint policy contract', () => {
+  test('保留既有 JSDoc 格式與 explicit guards，不自動採納樣式改寫規則', () => {
+    const messages = lintText(
+      'scripts/__eslint_policy_contract__.js',
+      `
+/**
+ * 回傳指定值。
+ *
+ * @param {boolean} first - 第一個條件
+ * @param {boolean} second - 第二個條件
+ * @returns {number} 結果
+ */
+function choose(first, second) {
+  if (first) return 1;
+  if (second) return 1;
+  return 0;
+}
+choose(true, false);
+`
+    );
+    expect(messages).not.toContainEqual(
+      expect.objectContaining({ ruleId: 'unicorn/no-asterisk-prefix-in-documentation-comments' })
+    );
+    expect(messages).not.toContainEqual(
+      expect.objectContaining({ ruleId: 'unicorn/prefer-combined-guards' })
+    );
+  });
+
+  test('browser isolated callbacks 可使用真實 browser globals，但仍檢查遺漏閉包變數', () => {
+    const messages = lintText(
+      'tests/e2e/specs/__eslint_policy_contract__.js',
+      `
+const captured = 'outside';
+page.evaluate(() => { new Image(); performance.now(); new CustomEvent('ready'); return devicePixelRatio; });
+page.evaluate(() => captured);
+`
+    );
+    const isolated = messages.filter(message => message.ruleId === 'unicorn/isolated-functions');
+    expect(isolated).toHaveLength(1);
+    expect(isolated[0].message).toContain('captured');
+  });
+
   test.each([
     'scripts/background/__eslint_policy_contract__.js',
     'pages/options/__eslint_policy_contract__.js',

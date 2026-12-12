@@ -840,7 +840,8 @@ class StorageService {
       UPGRADE_RETRY_MAX_DELAY_MS,
       UPGRADE_RETRY_BASE_DELAY_MS * Math.pow(2, attempts - 1)
     );
-    const jitterDelay = Math.floor(delay * (0.5 + Math.random() * 0.5)); // eslint-disable-line sonarjs/pseudo-random
+    // 非安全用途：retry backoff jitter 只分散重試時間，不產生憑證、識別碼或加密材料。
+    const jitterDelay = Math.floor(delay * (0.5 + Math.random() * 0.5));
     return now + jitterDelay;
   }
 

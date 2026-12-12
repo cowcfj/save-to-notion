@@ -106,7 +106,7 @@ async function measureControlContrast(page, host, info) {
   const screenshot = await page.screenshot({ animations: 'disabled', scale: 'css' });
   const button = await host.locator('[data-action="highlight"]').boundingBox();
   const dot = await host.locator('.color-indicator').boundingBox();
-  // eslint-disable-next-line unicorn/prefer-uint8array-base64 -- CI Node 24 尚未提供 Uint8Array.toBase64。
+
   const pixels = screenshot.toString('base64');
   const ratios = await page.evaluate(
     async ({ pixels, button, dot }) => {

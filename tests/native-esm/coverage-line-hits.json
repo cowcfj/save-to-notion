@@ -456,11 +456,11 @@
   {
     "fileSuffix": "pages/popup/popupUI.js",
     "lines": [
-      109, 111, 114, 127, 128, 130, 142, 143, 147, 148, 159, 164, 169, 173, 341, 343, 350, 352, 398,
-      403, 430, 433, 441, 457, 460, 466, 469, 472, 487, 490, 496, 505, 506, 524, 527, 539, 557, 572,
-      579, 588, 589
+      109, 111, 114, 127, 128, 130, 142, 143, 147, 148, 159, 164, 169, 173, 295, 365, 367, 374, 376,
+      422, 427, 454, 457, 465, 481, 484, 490, 493, 496, 511, 514, 520, 529, 530, 548, 551, 563, 581,
+      596, 603, 612, 613
     ],
-    "rationale": "Page native ESM cohort must retain source-line hits for popup destination selector rendering, static text initialization, account state UI, saved/unsaved page UI, and save success message formatting."
+    "rationale": "Page native ESM cohort must retain source-line hits for popup destination selector rendering, semantic pending status tone, static text initialization, account state UI, saved/unsaved page UI, and save success message formatting."
   },
   {
     "fileSuffix": "pages/popup/popupActions.js",
@@ -562,9 +562,9 @@
     "lines": [
       140, 141, 142, 144, 153, 154, 157, 161, 217, 218, 220, 221, 222, 224, 251, 252, 254, 258, 259,
       273, 274, 279, 283, 292, 342, 343, 349, 352, 355, 364, 365, 379, 438, 439, 442, 447, 456, 457,
-      470, 471, 474, 494, 496, 499, 503, 516, 517, 532, 533, 540, 571, 572, 575, 581, 582, 583, 600,
-      601, 604, 619, 629, 630, 633, 638, 659, 660, 668, 669, 689, 690, 692, 710, 711, 714, 723, 732,
-      733, 734, 742, 759, 760, 766, 767, 777
+      470, 471, 474, 494, 496, 499, 503, 516, 517, 533, 534, 541, 572, 573, 576, 582, 583, 584, 601,
+      602, 605, 620, 630, 631, 634, 639, 660, 661, 669, 670, 690, 691, 693, 711, 712, 715, 724, 733,
+      734, 735, 743, 760, 761, 767, 768, 778
     ],
     "rationale": "Auth native ESM cohort must retain source-line hits for Drive OAuth start, metadata reads/writes, identity generation, sync run metadata, connection and snapshot status fetches, upload conflict handling, download/disconnect calls, frequency scheduling, dirty revision tracking, and auto-sync telemetry."
   },
