@@ -1,5 +1,18 @@
 # 變更日誌 (CHANGELOG)
 
+## [2.83.0](https://github.com/cowcfj/save-to-notion/compare/v2.82.3...v2.83.0) (2026-12-12)
+
+
+### ✨ 新功能
+
+* **popup:** 完成第二階段版面與狀態呈現 ([#904](https://github.com/cowcfj/save-to-notion/issues/904)) ([23df557](https://github.com/cowcfj/save-to-notion/commit/23df557230030b252fc08521d3f19d2a55237468))
+
+
+### 🐛 Bug 修復
+
+* **ui:** improve floating rail contrast and popover visibility ([#902](https://github.com/cowcfj/save-to-notion/issues/902)) ([c5f9767](https://github.com/cowcfj/save-to-notion/commit/c5f97679916f994fd65e57fd2d2fea53b6bd6a88))
+* **ui:** improve options layout and control feedback ([#905](https://github.com/cowcfj/save-to-notion/issues/905)) ([9e89f4b](https://github.com/cowcfj/save-to-notion/commit/9e89f4b0ea244dde8e31d56d9fab80576c25abff))
+
 ## [2.82.3](https://github.com/cowcfj/save-to-notion/compare/v2.82.2...v2.82.3) (2026-12-11)
 
 
