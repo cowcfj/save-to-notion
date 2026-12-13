@@ -214,3 +214,14 @@ describe('Jest execution', () => {
     expect(modified(dotSuite).direct).toEqual([dotSuite]);
   });
 });
+
+test.each([
+  'tests/unit/background/handlers/saveHandlers.shared.js',
+  'tests/unit/highlighter/helpers/highlighterIndexMocks.cjs',
+  'tests/unit/options/optionsTestHarness.js',
+  'tests/integration/shared.mjs',
+  'tests/contract/incumbent/ci/fixture.js',
+])('tracks colocated test dependencies and falls back on removal of %s', file => {
+  expect(modified(file).related).toEqual([file]);
+  expect(createTestPlan([{ file, deleted: true }]).mode).toBe('full');
+});

@@ -71,6 +71,16 @@ export function parseDiff(output) {
   return changes;
 }
 
+function isDependency(file) {
+  if (!/\.[cm]?js$/u.test(file)) return false;
+  if (/^(?:scripts|pages|tests\/(?:helpers|mocks))\//u.test(file)) return true;
+  // Some suites keep harnesses beside the tests instead of in tests/helpers.
+  return (
+    /^tests\/(?:unit|integration|contract)\//u.test(file) &&
+    !/\.(?:test|spec)\.[cm]?js$/u.test(file)
+  );
+}
+
 function classify({ file, deleted }, { direct, related, reasons }) {
   if (globals.has(file)) {
     reasons.add('global setup');
@@ -78,10 +88,7 @@ function classify({ file, deleted }, { direct, related, reasons }) {
     for (const contract of contracts) direct.add(contract);
   } else if (isSuite(file)) {
     if (!deleted) direct.add(file);
-  } else if (
-    /^(?:scripts|pages|tests\/(?:helpers|mocks))\//u.test(file) &&
-    /\.[cm]?js$/u.test(file)
-  ) {
+  } else if (isDependency(file)) {
     if (deleted) reasons.add('removed dependency');
     else related.add(file);
   }
