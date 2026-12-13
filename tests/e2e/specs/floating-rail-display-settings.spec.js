@@ -6,7 +6,7 @@ import { test, expect } from '../fixtures.js';
  * 驗證當 chrome.storage.sync 中的 floatingRailPosition / floatingRailSize
  * 變更時，rail host 上的 CSS 自訂屬性會即時 hot-swap，無需重新整理頁面。
  *
- * 注意：dist/content.bundle.js 是 web_accessible_resource，
+ * 注意：dist/content.bundle.js 是套件內的私有資源，
  * 一般網頁載入時不會自動注入，必須由 service worker 透過
  * chrome.scripting.executeScript 顯式注入後 entryAutoInit 才會建立 rail。
  * 這對齊 highlight.spec.js 的注入流程。
