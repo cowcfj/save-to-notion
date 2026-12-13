@@ -49,7 +49,11 @@ const GLOBAL_ERROR_PREFIXES = {
 const isExtensionContext = Boolean(chrome?.runtime?.id);
 const isContentScriptBuild = globalThis.__CONTENT_SCRIPT_BUILD__ === true;
 
-const isBackground = !isContentScriptBuild && isExtensionContext && globalThis.window === undefined; // Service Worker 環境通常沒有 window (或 self !== window)
+// Background 建置會把此旗標替換為 true，裁掉頁面環境探測與事件監聽。
+const isBackgroundBuild = globalThis.__BACKGROUND_BUILD__ === true;
+const isBackground =
+  isBackgroundBuild ||
+  (!isContentScriptBuild && isExtensionContext && globalThis.window === undefined);
 
 // ---- 批量轉發狀態（僅 Content Script 環境生效）----
 const FLUSH_INTERVAL_MS = 500; // 最多 500ms 發送一次
@@ -863,6 +867,9 @@ if (!isContentScriptBuild && !isBackground && typeof document !== 'undefined') {
 // 確保覆蓋 Service Worker (self) 與 Window 環境。
 // 注意：此條件在大多數瀏覽器環境為真，但在純 Node.js 環境中可能兩者皆為 undefined，這符合預期 (避免污染測試環境全域)。
 const isTestEnv = typeof process !== 'undefined' && process.env?.NODE_ENV === 'test';
-if (!isTestEnv && (globalThis.self !== undefined || globalThis.window !== undefined)) {
+if (
+  !isTestEnv &&
+  (isBackgroundBuild || globalThis.self !== undefined || globalThis.window !== undefined)
+) {
   globalThis.Logger = Logger;
 }

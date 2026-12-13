@@ -9,12 +9,14 @@ import { createVisualizerPlugin } from './visualizer.config.mjs';
 import { isDev } from './shared/env.mjs';
 import { createTerserPlugin } from './shared/terser.mjs';
 import { createOnWarn } from './shared/onwarn.mjs';
+import { assertSingleIifeBundle } from './plugins/assertSingleIifeBundle.mjs';
 
 export default {
   input: 'scripts/legacy/MigrationExecutor.js',
   output: {
     file: 'dist/migration-executor.js',
     format: 'iife',
+    inlineDynamicImports: true,
     name: 'MigrationExecutor',
     exports: 'named',
     sourcemap: isDev ? 'inline' : false,
@@ -28,6 +30,7 @@ export default {
         mangleReserved: ['MigrationExecutor', 'MigrationPhase', 'Logger'],
       }),
     createVisualizerPlugin('migration-bundle', 'Migration Bundle Analysis'),
+    assertSingleIifeBundle('migration-executor.js'),
   ].filter(Boolean),
   onwarn: createOnWarn({ circular: 'silent' }),
 };

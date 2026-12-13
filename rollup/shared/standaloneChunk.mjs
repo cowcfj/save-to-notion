@@ -1,0 +1,34 @@
+// Rollup metadata 不一定包含 import(variable)，因此也檢查最終 AST。
+export function standaloneChunk(bundle, fileName) {
+  const chunks = Object.values(bundle).filter(item => item.type === 'chunk');
+  const [entry] = chunks;
+  if (
+    chunks.length !== 1 ||
+    !entry.isEntry ||
+    bundle[fileName] !== entry ||
+    entry.imports.length ||
+    entry.dynamicImports.length
+  ) {
+    throw new Error(`${fileName} must be a single self-contained entry`);
+  }
+  return entry;
+}
+
+export function walkOutput(node, visit, eager = true, parent, key) {
+  if (!node?.type) return;
+  visit(node, eager, parent, key);
+  // 直接呼叫的函數在目前作用域執行，注入回呼則延後到頁面中執行。
+  const deferred =
+    ['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(node.type) &&
+    !(key === 'callee' && ['CallExpression', 'NewExpression'].includes(parent.type));
+  for (const [field, value] of Object.entries(node)) {
+    if (!value || typeof value !== 'object') continue;
+    const instanceField = node.type === 'PropertyDefinition' && !node.static && field === 'value';
+    const immediate = eager && !deferred && !instanceField;
+    if (Array.isArray(value)) {
+      for (const child of value) walkOutput(child, visit, immediate, node, field);
+    } else {
+      walkOutput(value, visit, immediate, node, field);
+    }
+  }
+}
