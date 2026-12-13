@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=https://docs.sourcery.ai/resources/sourcery_yaml_schema.json
+version: '1'
+
+# Preserve Sourcery's default exclusions when supplying a project list.
+ignore:
+  - .git
+  - env
+  - .env
+  - .tox
+  - node_modules
+  - vendor
+  - venv
+  - .venv
+  - ~/.pyenv
+  - ~/.rye
+  - ~/.vscode
+  - .vscode
+  - ~/.cache
+  - ~/.config
+  - ~/.local
+
+  # Project outputs and lockfiles. Hosted PR filters use Review Settings.
+  - dist
+  - coverage
+  - generated
+  - playwright-report
+  - package-lock.json
+  - '*.lock'
+  - '**/*.lock'
+
+github:
+  ignore_labels:
+    - sourcery-ignore
