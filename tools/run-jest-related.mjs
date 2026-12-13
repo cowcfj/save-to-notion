@@ -10,6 +10,16 @@ import config from '../jest.config.js';
 const suiteGlobs = config.projects.flatMap(project =>
   project.testMatch.map(pattern => pattern.replace('<rootDir>/', ''))
 );
+
+function isSuite(file) {
+  // Jest matches dotfiles with wildcards. Node's matchesGlob skips leading dots.
+  // Keep the original path for exact matches and for every argument passed to Jest.
+  const visible = file.replaceAll('/.', '/_.');
+  return suiteGlobs.some(
+    pattern => matchesGlob(file, pattern) || (visible !== file && matchesGlob(visible, pattern))
+  );
+}
+
 const policyFiles = new Set([
   'package.json',
   'package-lock.json',
@@ -66,7 +76,7 @@ function classify({ file, deleted }, { direct, related, reasons }) {
     reasons.add('global setup');
   } else if (policyFiles.has(file) || matchesGlob(file, 'jest.config.*.js')) {
     for (const contract of contracts) direct.add(contract);
-  } else if (suiteGlobs.some(pattern => matchesGlob(file, pattern))) {
+  } else if (isSuite(file)) {
     if (!deleted) direct.add(file);
   } else if (
     /^(?:scripts|pages|tests\/(?:helpers|mocks))\//u.test(file) &&

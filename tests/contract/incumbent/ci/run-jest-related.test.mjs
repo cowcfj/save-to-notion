@@ -1,5 +1,9 @@
 /** @jest-environment node */
-import { createTestPlan, parseDiff } from '../../../../tools/run-jest-related.mjs';
+import { execFileSync } from 'node:child_process';
+import { readdirSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { relative, resolve } from 'node:path';
+import { createTestPlan, parseDiff, runPlan } from '../../../../tools/run-jest-related.mjs';
 
 const suite = 'tests/unit/options/MigrationTool.test.js';
 const source = 'pages/options/MigrationTool.js';
@@ -125,5 +129,88 @@ describe('SWC PR test selection', () => {
       '--runTestsByPath',
       ...expected,
     ]);
+  });
+});
+
+describe('Jest execution', () => {
+  const plan = modified(source, suite);
+  const stubReport = (...files) =>
+    jest.fn((_bin, args) => {
+      const testResults = files.map(file => ({ name: resolve(file) }));
+      writeFileSync(args.at(-1), JSON.stringify({ testResults }));
+      return { status: 0 };
+    });
+
+  test('a mixed plan invokes one local Jest process without a shell or coverage', () => {
+    const spawn = stubReport(suite);
+    expect(runPlan(modified('README.md'), spawn)).toBe(0);
+    expect(runPlan(plan, spawn)).toBe(0);
+    expect(spawn).toHaveBeenCalledTimes(1);
+    expect(spawn).toHaveBeenCalledWith(
+      process.execPath,
+      [
+        expect.stringMatching(/jest\/bin\/jest\.js$/u),
+        ...flags,
+        '--findRelatedTests',
+        source,
+        suite,
+        '--json',
+        '--outputFile',
+        expect.any(String),
+      ],
+      { stdio: 'inherit', shell: false }
+    );
+  });
+  test('rejects partial and duplicate suites even on successful exit', () => {
+    const another = 'tests/unit/background.test.cjs';
+    expect(() => runPlan(modified(source, suite, another), stubReport(suite))).toThrow(
+      'Missing direct'
+    );
+    expect(() => runPlan(plan, stubReport(suite, suite))).toThrow('Duplicate Jest');
+    expect(() => runPlan(plan, () => ({ status: 0 }))).toThrow();
+  });
+  test('reports process failures', () => {
+    expect(runPlan(plan, () => ({ status: 7 }))).toBe(7);
+    expect(() => runPlan(plan, () => ({ status: null, signal: 'SIGTERM' }))).toThrow('SIGTERM');
+    expect(() => runPlan(plan, () => ({ error: new Error('spawn failed') }))).toThrow(
+      'spawn failed'
+    );
+  });
+  test('rejects unsafe or missing base before calling git', () => {
+    for (const args of [[], ['--base=--help'], ['--base=HEAD']]) {
+      expect(() =>
+        execFileSync(process.execPath, ['tools/run-jest-related.mjs', ...args], { stdio: 'pipe' })
+      ).toThrow('Expected --base');
+    }
+  });
+  test('routing matches unit and integration discovery without overlap', () => {
+    const bin = createRequire(import.meta.url).resolve('jest/bin/jest');
+    const discovered = ['unit', 'integration'].flatMap(project => {
+      const list = execFileSync(
+        process.execPath,
+        [
+          bin,
+          '--config',
+          'jest.config.js',
+          '--selectProjects',
+          project,
+          '--listTests',
+          '--json',
+          '--runInBand',
+        ],
+        { encoding: 'utf8', stdio: 'pipe' }
+      );
+      const files = JSON.parse(list);
+      expect(files.length).toBeGreaterThan(0);
+      return files.map(file => relative(process.cwd(), file));
+    });
+    const candidates = readdirSync('tests', { recursive: true }).map(file => ({
+      file: 'tests/' + file,
+    }));
+    expect(createTestPlan(candidates).direct).toEqual(discovered.sort());
+  });
+  test('hidden test names follow Jest glob semantics', () => {
+    const dotSuite = 'tests/unit/.edge.test.js';
+    expect(modified(dotSuite).direct).toEqual([dotSuite]);
   });
 });
