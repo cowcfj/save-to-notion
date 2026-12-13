@@ -30,7 +30,7 @@ reviews:
       - '!docs/guides/CONTEXT7_MCP_GUIDE.md'
   auto_review:
     enabled: true
-    incremental_review: true
+    incremental_review: false
     pause_after_reviewed_commits: 0
     drafts: false
   output:
