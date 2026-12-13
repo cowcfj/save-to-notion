@@ -11,7 +11,17 @@ const TEST_TOKENS = [
 ];
 const DOM_NAMES = new Set(['document', 'window']);
 
+function readsGlobalPattern(pattern, source) {
+  if (pattern?.type !== 'ObjectPattern' || !['globalThis', 'self'].includes(source?.name))
+    return false;
+  return pattern.properties.some(({ key, computed }) =>
+    DOM_NAMES.has(key?.value ?? (computed ? undefined : key?.name))
+  );
+}
+
 function referencesDom(node, parent, key) {
+  if (node.type === 'VariableDeclarator') return readsGlobalPattern(node.id, node.init);
+  if (node.type === 'AssignmentExpression') return readsGlobalPattern(node.left, node.right);
   if (node.type === 'MemberExpression' && ['globalThis', 'self'].includes(node.object.name)) {
     return DOM_NAMES.has(node.computed ? node.property.value : node.property.name);
   }

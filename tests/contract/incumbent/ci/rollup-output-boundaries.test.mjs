@@ -80,6 +80,10 @@ test.each([
   'window.location',
   'typeof document',
   'globalThis.window',
+  'const { document: doc } = globalThis',
+  '({ window: w } = self)',
+  'new class { title = document.title }',
+  'new class { constructor(){ window.init() } }',
   'self["document"]',
   '(() => document.title)()',
   'class Example { static x = document; }',
@@ -104,7 +108,9 @@ test('拒絕外部依賴與重新命名後仍保留的測試模組', () => {
 
 test('允許注入函數中的 DOM 與一般屬性名稱', () => {
   expect(() =>
-    checkWorker('const payload = {window: tab.document, func: () => document.title};')
+    checkWorker(
+      'const {document: doc} = tab; const payload = {window: tab.document, func: () => document.title};'
+    )
   ).not.toThrow();
 });
 
@@ -120,6 +126,11 @@ test('IIFE 拒絕拆檔、錯誤格式、外部依賴及殘留的非字面 impor
     );
   }
   expect(() => check(valid)).not.toThrow();
+  const modules = {
+    [process.cwd() + '/scripts/content/index.js']: {},
+    '/vendor/node_modules/example/pages/parser.js': {},
+  };
+  expect(() => check({ [file]: chunk('', { modules }) })).not.toThrow();
   expect(() => check(valid, { format: 'es' })).toThrow(/content.bundle/);
   expect(() => check(valid, { inlineDynamicImports: false })).toThrow(/content.bundle/);
   expect(() => check({ 'other.js': chunk('') })).toThrow(/content.bundle/);
@@ -127,3 +138,20 @@ test('IIFE 拒絕拆檔、錯誤格式、外部依賴及殘留的非字面 impor
   expect(() => check({ [file]: chunk('', { imports: ['external'] }) })).toThrow(/content.bundle/);
   expect(() => check({ [file]: chunk('function later(){import(url)}') })).toThrow(/content.bundle/);
 });
+
+test.each(['scripts/background/service.js', 'scripts/background.js', 'pages/options/options.js'])(
+  'IIFE 禁止已內嵌的 %s',
+  id => {
+    const guard = assertSingleIifeBundle('content.bundle.js');
+    const entry = chunk('(() => {})()', {
+      modules: { [process.cwd() + '/' + id]: { renderedLength: 10 } },
+    });
+    expect(() =>
+      guard.generateBundle.call(
+        context,
+        { format: 'iife', inlineDynamicImports: true },
+        { 'content.bundle.js': entry }
+      )
+    ).toThrow(id);
+  }
+);
