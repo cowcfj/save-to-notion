@@ -249,115 +249,54 @@ describe('CI policy contract', () => {
     expect(classifierStep).toContain("- 'jest.native-esm.config.js'");
   });
 
-  test('CI related-test changed-file detection tracks secondary Jest config files', () => {
-    const workflowSource = readWorkflow('ci.yml');
-    const detectSourceChangesStep = getWorkflowStepBlock(workflowSource, 'Detect source changes');
-    const changedFilesStep = getWorkflowStepBlock(
-      workflowSource,
-      'Detect changed source files for related tests'
-    );
-    const relatedTestsStep = getWorkflowStepBlock(workflowSource, 'Jest related tests');
+  describe('SWC correctness routing', () => {
+    const { safeLoad } = require('js-yaml');
+    const { steps } = safeLoad(readWorkflow('ci.yml')).jobs.test;
+    const triggers =
+      "steps.changes.outputs.test-changed == 'true' || steps.changes.outputs.ci-changed == 'true'";
 
-    expect(workflowSource).toContain("- 'jest.config.*.js'");
-    expect(detectSourceChangesStep).toContain("- 'jest.native-default.config.js'");
-    expect(detectSourceChangesStep).toContain("- 'jest.native-esm.config.js'");
-    [changedFilesStep, relatedTestsStep].forEach(step => {
-      expect(step).toContain(
-        "jest.config.js 'jest.config.*.js' jest.native-default.config.js jest.native-esm.config.js"
+    test('source, tests, runner and policy inputs all activate the test job', () => {
+      const filters = safeLoad(steps.find(step => step.id === 'changes').with.filters);
+      expect(filters['test-changed']).toEqual(
+        expect.arrayContaining([
+          'scripts/**',
+          'pages/**',
+          'tests/**',
+          'tools/run-jest-related.mjs',
+          'jest.config.js',
+          'jest.config.*.js',
+          'jest.native-default.config.js',
+          'jest.native-esm.config.js',
+          'package.json',
+          'package-lock.json',
+          'sonar-project.properties',
+          'codecov.yml',
+          '.github/workflows/ci.yml',
+          '.github/workflows/coverage-gate.yml',
+        ])
       );
     });
-    expect(relatedTestsStep).toContain(
-      String.raw`jest\.config(\..*)?\.js|jest\.(native-default|native-esm)\.config\.js`
-    );
-  });
 
-  test('CI related-test changed-file detection excludes deleted paths before run-by-path', () => {
-    const workflowSource = readWorkflow('ci.yml');
-    const changedFilesStep = getWorkflowStepBlock(
-      workflowSource,
-      'Detect changed source files for related tests'
-    );
-    const relatedTestsStep = getWorkflowStepBlock(workflowSource, 'Jest related tests');
-
-    [changedFilesStep, relatedTestsStep].forEach(step => {
-      expect(step).toContain('git diff --name-only --diff-filter=d "$BASE_SHA" HEAD --');
+    test('PRs invoke one blocking SWC selector and only non-PRs list suites', () => {
+      const runners = steps.filter(step =>
+        /run-jest-related|npm (?:run )?test|(?:^|\s)(?:npx |[\w./-]*\/)?jest(?:\s+--|$)|--findRelatedTests|--runTestsByPath|--listTests/u.test(
+          step.run ?? ''
+        )
+      );
+      expect(runners.map(step => step.name)).toEqual([
+        'Jest related tests',
+        'Jest config-change smoke suite',
+      ]);
+      const [pr, smoke] = runners;
+      expect(pr.if).toBe("github.event_name == 'pull_request' && (" + triggers + ')');
+      expect(pr.env.BASE_SHA).toBe('${{ github.event.pull_request.base.sha }}');
+      expect(pr.run.trim().split('\n')).toEqual([
+        'git fetch --no-tags --depth=1 origin "$BASE_SHA"',
+        'node tools/run-jest-related.mjs --base="$BASE_SHA"',
+      ]);
+      expect(pr['continue-on-error']).toBeUndefined();
+      expect(smoke.if).toBe("github.event_name != 'pull_request' && (" + triggers + ')');
+      expect(smoke.run).toBe('npm test -- --listTests');
     });
-    expect(relatedTestsStep).not.toContain('git diff --name-only "$BASE_SHA" HEAD --');
-  });
-
-  test('CI related-test 執行器只跑 SWC correctness lane，不阻塞 native-default diagnostic lane', () => {
-    const workflowSource = readWorkflow('ci.yml');
-    const relatedTestsStep = getWorkflowStepBlock(workflowSource, 'Jest related tests');
-
-    expect(relatedTestsStep).toContain('SOURCE_FILES=');
-    expect(relatedTestsStep).toContain('INCUMBENT_TEST_FILES=');
-    expect(relatedTestsStep).not.toContain('NATIVE_TEST_FILES=');
-    expect(relatedTestsStep).not.toContain('NATIVE_DEFAULT_TEST_FILES=');
-    expect(relatedTestsStep).toContain('CANDIDATE_FILES="$CANDIDATE_FILES" node - <<\'NODE\'');
-    expect(relatedTestsStep).toContain("await import('./jest.config.js')");
-    expect(relatedTestsStep).not.toContain("await import('./jest.native-default.config.js')");
-    expect(relatedTestsStep).toContain('project.testMatch');
-    expect(relatedTestsStep).toContain("process.env.CANDIDATE_FILES || ''");
-    expect(relatedTestsStep).toContain('filter(Boolean);');
-    expect(relatedTestsStep).toContain('function globToRegex(glob)');
-    expect(countTrimmedLines(relatedTestsStep, 'function globToRegex(glob) {')).toBe(1);
-    expect(relatedTestsStep).not.toContain('const nativeDefaultRegexes =');
-    expect(relatedTestsStep).not.toContain('nativeDefaultRegexes.some');
-    expect(relatedTestsStep).not.toContain('const allowlisted = new Set();');
-    expect(relatedTestsStep).not.toContain('allowlisted.has(candidate)');
-    expect(relatedTestsStep).toContain(
-      'xargs npx jest --config jest.config.js --ci --runTestsByPath --maxWorkers=2'
-    );
-    expect(relatedTestsStep).not.toContain('jest.native-default.config.js --ci --runTestsByPath');
-    expect(relatedTestsStep).toContain(
-      'xargs npx jest --config jest.config.js --ci --findRelatedTests --passWithNoTests --maxWorkers=2'
-    );
-    expect(relatedTestsStep).toContain('--passWithNoTests');
-    expect(relatedTestsStep).not.toContain(
-      'echo "$TEST_FILES" | xargs npx jest --config jest.config.js --ci --findRelatedTests --maxWorkers=2'
-    );
-    expect(relatedTestsStep).not.toContain('NATIVE_TEST_FILES=$(echo "$CANDIDATE_FILES" | grep -E');
-    expect(relatedTestsStep).not.toContain(
-      'INCUMBENT_TEST_FILES=$(echo "$CANDIDATE_FILES" | grep -E'
-    );
-    expect(relatedTestsStep).toContain(
-      '::notice::只變更設定檔，改執行 smoke test 而不是 related tests'
-    );
-    expect(relatedTestsStep).toContain('正在執行變更的 incumbent Jest 測試檔:');
-    expect(relatedTestsStep).not.toContain('正在執行變更的 native-default Jest 測試檔:');
-    expect(relatedTestsStep).toContain('正在為變更的來源檔案執行 related tests:');
-    expect(relatedTestsStep).not.toContain(
-      'Only config files changed, running smoke test instead of related tests'
-    );
-    expect(relatedTestsStep).not.toContain('Running changed incumbent Jest test files:');
-    expect(relatedTestsStep).not.toContain('Running related tests for changed source files:');
-  });
-
-  test('CI related-test 執行器不會把 e2e helper 丟進 Jest related tests', () => {
-    const workflowSource = readWorkflow('ci.yml');
-    const relatedTestsStep = getWorkflowStepBlock(workflowSource, 'Jest related tests');
-
-    expect(relatedTestsStep).toContain(
-      String.raw`SOURCE_FILES=$(echo "$CANDIDATE_FILES" | grep -E '^(scripts|pages)/.*\.(cjs|js|mjs)$' || true)`
-    );
-    expect(relatedTestsStep).toContain(
-      String.raw`const candidates = (process.env.CANDIDATE_FILES || '').split('\n').filter(Boolean);`
-    );
-    expect(relatedTestsStep).not.toContain(
-      String.raw`grep -E '^tests/(unit|contract|integration)/.*\.(test|spec)\.js$'`
-    );
-    expect(relatedTestsStep).not.toContain(String.raw`grep -E '^tests/.*\.(test|spec)\.mjs$'`);
-  });
-
-  test('CI related-test 執行器不會把 nested package markers 丟進 Jest related tests', () => {
-    const workflowSource = readWorkflow('ci.yml');
-    const relatedTestsStep = getWorkflowStepBlock(workflowSource, 'Jest related tests');
-
-    expect(relatedTestsStep).toContain(
-      String.raw`SOURCE_FILES=$(echo "$CANDIDATE_FILES" | grep -E '^(scripts|pages)/.*\.(cjs|js|mjs)$' || true)`
-    );
-    expect(relatedTestsStep).not.toContain(
-      'SOURCE_FILES=$(echo "$CANDIDATE_FILES" | grep -E \'^(scripts|pages)/\' || true)'
-    );
   });
 });
