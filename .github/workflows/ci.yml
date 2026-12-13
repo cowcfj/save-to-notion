@@ -25,7 +25,7 @@ jobs:
 
     strategy:
       matrix:
-        node-version: [24.x]
+        node-version: [26.x]
 
     steps:
       - name: Checkout repository
@@ -156,11 +156,17 @@ jobs:
           console.log('✅ minimatch 版本均符合安全下限。');
           NODE
 
-      - name: Node.js 24.x compatibility check
+      - name: Node.js runtime check
+        id: runtime
         if: steps.changes.outputs.test-changed == 'true' || steps.changes.outputs.bundle-changed == 'true' || steps.changes.outputs.ci-changed == 'true'
         run: |
-          echo "Node.js version: $(node --version)"
-          echo "npm version: $(npm --version)"
+          NODE_VERSION="$(node -p 'process.versions.node')"
+          NPM_VERSION="$(npm --version)"
+          node -e "if (process.versions.node.split('.')[0] !== '26') process.exit(1)"
+          test "$NPM_VERSION" = '11.8.0'
+          echo "node-version=$NODE_VERSION" >> "$GITHUB_OUTPUT"
+          echo "Node.js version: $NODE_VERSION"
+          echo "npm version: $NPM_VERSION"
           echo "Jest version: $(npm list jest | grep jest)"
 
       - name: Lint (non-blocking)
@@ -181,8 +187,8 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .jest-cache
-          key: ${{ runner.os }}-jest-${{ hashFiles('jest.config.js', 'jest.config.*.js', 'jest.native-default.config.js', 'jest.native-esm.config.js', 'package-lock.json') }}
-          restore-keys: ${{ runner.os }}-jest-
+          key: ${{ runner.os }}-jest-swc-${{ steps.runtime.outputs.node-version }}-npm11.8.0-${{ hashFiles('jest.config.js', 'jest.config.*.js', 'jest.native-default.config.js', 'jest.native-esm.config.js', 'package-lock.json') }}
+          restore-keys: ${{ runner.os }}-jest-swc-${{ steps.runtime.outputs.node-version }}-npm11.8.0-
 
       - name: Detect changed source files for related tests
         id: changed-files

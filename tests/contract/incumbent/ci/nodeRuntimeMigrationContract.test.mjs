@@ -12,101 +12,86 @@ const { safeLoad } = require('js-yaml');
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const workflow = name => safeLoad(read(`.github/workflows/${name}.yml`));
+const ci = workflow('ci');
 const coverage = workflow('coverage-gate');
 const release = workflow('release-please');
-const candidate = coverage.jobs['node26-compatibility'];
 const runs = job => job.steps.map(step => step.run || '').join('\n');
 const setup = job => job.steps.find(step => step.uses?.startsWith('actions/setup-node@'));
+const runtime = job => job.steps.find(step => step.id === 'runtime');
+const actionRefs = job => job.steps.filter(step => step.uses).map(step => step.uses);
 
-describe('Node 26 migration Phase A', () => {
-  test('正式 jobs 保留 Node 24，candidate 使用 Node 26 且不能繞過 approval', () => {
-    expect(workflow('ci').jobs.test.strategy.matrix['node-version']).toEqual(['24.x']);
-    expect(setup(coverage.jobs['jest-coverage']).with['node-version']).toBe('24.x');
-    expect(setup(release.jobs['release-assets']).with['node-version']).toBe('24.x');
-    expect(candidate).toBeDefined();
-    expect(candidate.name).toBe('Node 26 Compatibility');
-    expect(candidate.needs).toBe('coverage-classifier');
-    expect(candidate.if).toBe(coverage.jobs['jest-coverage'].if);
-    expect(candidate.environment).toEqual(coverage.jobs['jest-coverage'].environment);
-    expect(candidate.permissions).toEqual({ contents: 'read' });
-    expect(candidate['runs-on']).toBe('ubuntu-latest');
-    expect(candidate['timeout-minutes']).toBe(30);
-    expect(candidate['continue-on-error']).toBeUndefined();
+const pinnedActions = {
+  checkout: 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1',
+  pathsFilter: 'dorny/paths-filter@d1c1ffe0248fe513906c8e24db8ea791d46f8590',
+  setupNode: 'actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238',
+  cache: 'actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9',
+  uploadArtifact: 'actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a',
+  codecov: 'codecov/codecov-action@57e3a136b779b570ffcdbf80b3bdc90e7fab3de2',
+  releasePlease: 'googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7',
+};
+
+describe('Node 26 migration Phase B', () => {
+  test('final profile promotes every formal runner job and removes the candidate', () => {
+    expect(ci.jobs.test.strategy.matrix['node-version']).toEqual(['26.x']);
+    expect(setup(coverage.jobs['jest-coverage']).with['node-version']).toBe('26.x');
+    expect(setup(release.jobs['release-assets']).with['node-version']).toBe('26.x');
+    expect(coverage.jobs['node26-compatibility']).toBeUndefined();
   });
 
-  test('candidate 冷安裝固定 npm，沒有 runtime cache 或 Codecov 權限', () => {
-    expect(candidate).toBeDefined();
-    expect(setup(candidate).with).toEqual({
-      'node-version': '26.x',
-      'package-manager-cache': false,
-    });
-    expect(candidate.steps.some(step => /actions\/cache|codecov/i.test(step.uses || ''))).toBe(
-      false
-    );
-    const checkout = candidate.steps.find(step => step.uses?.startsWith('actions/checkout@'));
-    expect(checkout.with['persist-credentials']).toBe(false);
-    const source = runs(candidate);
-    for (const command of [
-      'test ! -d node_modules',
-      'npm install -g npm@11.8.0 --ignore-scripts',
-      'npm ci --ignore-scripts',
-      'git diff --exit-code -- package.json package-lock.json',
+  test('formal jobs pin npm and expose only safe runtime metadata', () => {
+    for (const job of [
+      ci.jobs.test,
+      coverage.jobs['jest-coverage'],
+      release.jobs['release-assets'],
     ]) {
-      expect(source).toContain(command);
-    }
-    expect(candidate.env).toBeUndefined();
-    expect(source).toContain('npm_config_cache=$RUNNER_TEMP/node26-npm-cache');
-    expect(source).toContain('>> "$GITHUB_ENV"');
-    expect(source).toContain('test ! -e "$npm_config_cache"');
-    expect(source).toContain('process.versions.node.split');
-    expect(source).toContain('11.8.0');
-    expect(source).toContain('sha256sum package-lock.json');
-    expect(candidate.steps.find(step => step.run === 'npm ci --ignore-scripts').env).toEqual({
-      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1',
-      PUPPETEER_SKIP_CHROMIUM_DOWNLOAD: 'true',
-    });
-    for (const step of candidate.steps) {
-      expect(step['continue-on-error']).toBeUndefined();
-      if (step.uses) {
-        const [action] = step.uses.split('@');
-        const existing = Object.values(workflow('ci').jobs)
-          .flatMap(job => job.steps || [])
-          .concat(coverage.jobs['jest-coverage'].steps);
-        expect(
-          existing.some(other => other.uses === step.uses && other.uses.startsWith(action))
-        ).toBe(true);
-      }
-    }
-  });
-
-  test('candidate 實跑全量 correctness、coverage、build 與 package gates，保留失敗證據', () => {
-    expect(candidate).toBeDefined();
-    const source = runs(candidate);
-    for (const command of [
-      'npm test -- --ci --runInBand --json --outputFile=.tmp/node26-validation/swc.json',
-      'npm run test:coverage',
-      'npm run lint',
-      'npm run build:prod',
-      'node tools/check-message-boundaries.mjs --require-all',
-      'bash tools/package-extension.sh ci-node26 --unpacked-dir=.tmp/ci-node26-extension',
-      'node tools/check-extension-package-surface.mjs --unpacked-dir=.tmp/ci-node26-extension',
-      'node tools/check-size-gates.mjs --mode=hard --scope=all --unpacked-dir=.tmp/ci-node26-extension --report-file=.tmp/node26-validation/size.json',
-    ]) {
-      expect(source).toContain(command);
-      const step = candidate.steps.find(item => item.run === command);
+      const step = runtime(job);
       expect(step).toBeDefined();
-      expect(step.if).toBeUndefined();
+      expect(step.run).toContain('process.versions.node');
+      expect(step.run).toContain('process.versions.node.split');
+      expect(step.run).toContain('NPM_VERSION="$(npm --version)"');
+      expect(step.run).toContain('test "$NPM_VERSION" = \'11.8.0\'');
+      expect(step.run).toContain('node-version=');
+      expect(step.run).toContain('>> \"$GITHUB_OUTPUT\"');
+      expect(step.run).not.toContain('printenv');
     }
-    expect(source).not.toMatch(/\|\| true|--listTests|--passWithNoTests/);
-    const collect = candidate.steps.find(step => step.name === '收集候選覆蓋率證據');
-    expect(collect.if).toBe('always()');
-    expect(collect.run).toContain('coverage/native-esm');
-    const upload = candidate.steps.find(step => step.uses?.startsWith('actions/upload-artifact@'));
-    expect(upload.if).toBe('always()');
-    expect(upload.with.path).toBe('.tmp/node26-validation/');
-    expect(upload.with.name).toContain('github.run_id');
-    expect(upload.with.name).toContain('github.run_attempt');
-    expect(upload.with['retention-days']).toBe(7);
+    expect(runs(ci.jobs.test)).not.toContain('Node.js 24.x');
+    expect(ci.jobs.test.steps.find(step => step.name === 'Node.js runtime check').id).toBe(
+      'runtime'
+    );
+  });
+
+  test('SWC and V8 Jest caches are isolated by lane, resolved Node version, and npm pin', () => {
+    const swcCache = ci.jobs.test.steps.find(step => step.name === 'Cache jest transform output');
+    expect(swcCache.with.path).toBe('.jest-cache');
+    expect(swcCache.with.key).toContain(
+      '${{ runner.os }}-jest-swc-${{ steps.runtime.outputs.node-version }}-npm11.8.0-'
+    );
+    expect(swcCache.with.key).toContain(
+      "hashFiles('jest.config.js', 'jest.config.*.js', 'jest.native-default.config.js', 'jest.native-esm.config.js', 'package-lock.json')"
+    );
+    expect(swcCache.with['restore-keys']).toBe(
+      '${{ runner.os }}-jest-swc-${{ steps.runtime.outputs.node-version }}-npm11.8.0-'
+    );
+
+    const v8Cache = coverage.jobs['jest-coverage'].steps.find(step =>
+      step.uses?.startsWith('actions/cache@')
+    );
+    expect(v8Cache.with.path).toBe('.tmp/jest-cache-native-esm');
+    expect(v8Cache.with.key).toContain(
+      '${{ runner.os }}-jest-v8-${{ steps.runtime.outputs.node-version }}-npm11.8.0-'
+    );
+    expect(v8Cache.with.key).toContain(
+      "hashFiles('jest.config.js', 'jest.config.*.js', 'jest.native-esm.config.js', 'package-lock.json')"
+    );
+    expect(v8Cache.with['restore-keys']).toBe(
+      '${{ runner.os }}-jest-v8-${{ steps.runtime.outputs.node-version }}-npm11.8.0-'
+    );
+  });
+
+  test('official coverage keeps its single producer and upload ownership', () => {
+    expect(coverage.jobs['jest-coverage'].environment).toEqual({
+      name: "${{ github.event_name == 'pull_request' && 'manual-heavy-gate' || 'coverage-auto' }}",
+    });
     expect(
       Object.values(coverage.jobs)
         .flatMap(job => job.steps)
@@ -117,6 +102,69 @@ describe('Node 26 migration Phase A', () => {
         .flatMap(job => job.steps)
         .filter(step => step.uses?.startsWith('codecov/'))
     ).toHaveLength(1);
+    expect(runs(coverage.jobs['jest-coverage'])).toContain('npm run test:ci');
+    expect(runs(coverage.jobs['jest-coverage'])).not.toContain(
+      'npm run test:coverage:native-esm:assert'
+    );
+  });
+
+  test('formal jobs retain the pinned npm install and complete package gates', () => {
+    for (const job of [
+      ci.jobs.test,
+      coverage.jobs['jest-coverage'],
+      release.jobs['release-assets'],
+    ]) {
+      const source = runs(job);
+      expect(source).toContain('npm install -g npm@11.8.0 --ignore-scripts');
+      expect(source).toContain('npm ci --ignore-scripts');
+    }
+    const ciSource = runs(ci.jobs.test);
+    for (const command of [
+      'npm run build:prod',
+      'node tools/check-message-boundaries.mjs --require-all',
+      'bash tools/package-extension.sh "ci-current" --unpacked-dir="$CURRENT_UNPACKED_DIR"',
+      'node tools/check-extension-package-surface.mjs --unpacked-dir="$CURRENT_UNPACKED_DIR"',
+      'node tools/check-size-gates.mjs',
+    ]) {
+      expect(ciSource).toContain(command);
+    }
+    expect(
+      ci.jobs.test.steps.find(step => step.name === 'Lint (non-blocking)')['continue-on-error']
+    ).toBe(true);
+  });
+
+  test('formal jobs retain exact pinned actions and the approval boundary', () => {
+    expect(ci.jobs.test.permissions).toEqual({ 'id-token': 'write', contents: 'read' });
+    expect(coverage.jobs['jest-coverage'].permissions).toEqual({
+      'id-token': 'write',
+      contents: 'read',
+    });
+    expect(coverage.jobs['jest-coverage'].if).toBe(
+      "needs.coverage-classifier.outputs.should-run == 'true'"
+    );
+    expect(actionRefs(ci.jobs.test)).toEqual([
+      pinnedActions.checkout,
+      pinnedActions.pathsFilter,
+      pinnedActions.setupNode,
+      pinnedActions.cache,
+      pinnedActions.uploadArtifact,
+      pinnedActions.uploadArtifact,
+    ]);
+    expect(actionRefs(coverage.jobs['coverage-classifier'])).toEqual([
+      pinnedActions.checkout,
+      pinnedActions.pathsFilter,
+    ]);
+    expect(actionRefs(coverage.jobs['jest-coverage'])).toEqual([
+      pinnedActions.checkout,
+      pinnedActions.setupNode,
+      pinnedActions.cache,
+      pinnedActions.codecov,
+    ]);
+    expect(actionRefs(release.jobs['release-please'])).toEqual([pinnedActions.releasePlease]);
+    expect(actionRefs(release.jobs['release-assets'])).toEqual([
+      pinnedActions.checkout,
+      pinnedActions.setupNode,
+    ]);
   });
 });
 
@@ -129,6 +177,7 @@ describe('release safety boundary', () => {
       "${{ always() && (needs.release-please.outputs.release_created == 'true' || github.event_name == 'workflow_dispatch') }}"
     );
     expect(release.env).toBeUndefined();
+    expect(setup(assets).with['node-version']).toBe('26.x');
     expect(assets.steps.find(step => step.name === 'Upgrade npm').run).toBe(
       'npm install -g npm@11.8.0 --ignore-scripts'
     );
