@@ -24,6 +24,8 @@ describe('Native ESM 專用測試檔凍結', () => {
   );
 
   test.each([
+    'tests/native-esm/utils/new.mjs',
+    'tests/native-esm/utils/new.test.ts',
     'tests/native-esm/utils/new.test.mjs',
     'tests/native-esm/utils/new.spec.js',
     'tests/native-esm/utils/new.test.cjs',
@@ -32,8 +34,14 @@ describe('Native ESM 專用測試檔凍結', () => {
     expect(() => parseDiff(['R100', original, file, ''].join('\0'))).toThrow(file);
   });
 
+  test('專用測試移至一般 SWC suite 時直接選取新路徑', () => {
+    const changes = parseDiff(['R100', original, suite, ''].join('\0'));
+    expect(createTestPlan(changes).jestArguments).toEqual([...flags, '--runTestsByPath', suite]);
+  });
+
   test.each([
     ['R100', original, next],
+    ['C100', original, harness],
     ['A', next, 'D', original],
     ['M', original, 'A', harness, 'M', 'tests/native-esm/coverage-line-hits.json'],
     ['D', original],

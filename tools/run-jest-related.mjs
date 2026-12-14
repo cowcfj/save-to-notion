@@ -51,17 +51,24 @@ const globals = new Set([
 ]);
 const flags = ['--config', 'jest.config.js', '--ci', '--maxWorkers=2'];
 
-function isNativeSuite(file) {
-  return file.startsWith('tests/native-esm/') && /\.(?:test|spec)\.[cm]?js$/u.test(file);
+function isNativeSuite(file, renamedFromSuite = false) {
+  return (
+    file.startsWith('tests/native-esm/') &&
+    (renamedFromSuite || /\.(?:test|spec)\.[cm]?js$/u.test(file))
+  );
 }
 
 function checkSuiteFreeze(added, changes) {
-  const native = added.filter(isNativeSuite);
-  const invalid = added.filter(
-    file =>
-      (file.startsWith('tests/') && file.endsWith('.esm.test.js')) ||
-      (isNativeSuite(file) && !file.endsWith('.native-esm.test.mjs'))
-  );
+  const native = [];
+  const invalid = [];
+  for (const { file, renamedFromSuite } of added) {
+    if (isNativeSuite(file, renamedFromSuite)) {
+      native.push(file);
+      if (!file.endsWith('.native-esm.test.mjs')) invalid.push(file);
+    } else if (file.startsWith('tests/') && file.endsWith('.esm.test.js')) {
+      invalid.push(file);
+    }
+  }
   if (invalid.length) {
     throw new Error(
       `請沿用 .native-esm.test.mjs 或一般 SWC 測試命名，禁止 *.esm.test.js：${JSON.stringify(invalid)}`
@@ -88,15 +95,19 @@ export function parseDiff(output) {
   }
   while (index < fields.length) {
     const status = fields[index++];
+    let renamedFromSuite = false;
     if (/^[RC]\d{1,3}$/u.test(status)) {
       const old = nextPath();
       // Copies leave the original intact. A rename removes its old dependency edge.
-      if (status.startsWith('R')) changes.push({ file: old, deleted: true });
+      if (status.startsWith('R')) {
+        changes.push({ file: old, deleted: true });
+        renamedFromSuite = isNativeSuite(old);
+      }
     } else if (!/^[ADMT]$/u.test(status)) {
       throw new Error('Unexpected git diff status: ' + status);
     }
     const file = nextPath();
-    if (/^[ACR]/u.test(status)) added.push(file);
+    if (/^[ACR]/u.test(status)) added.push({ file, renamedFromSuite });
     changes.push({ file, deleted: status === 'D' });
   }
   checkSuiteFreeze(added, changes);

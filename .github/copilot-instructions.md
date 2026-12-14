@@ -31,6 +31,8 @@ General language, commit-message, and PR-title conventions are defined in user-l
 
 依[任務路由](../.agents/.shared/knowledge/task_routing.json)選用相關規則。審查時對照[共用紅線](../.agents/.shared/knowledge/review_red_lines.json)與[審查指引](copilot-review-rules.md)。Notion API 版本依[專案契約](../.agents/.shared/knowledge/notion_constraints.json)鎖定。
 
+產生或審查程式碼前，先檢查任務所需的指南、共用規則與適用的專案或使用者層級 `AGENTS.md`。若有檔案無法讀取，請在回覆開頭說明缺少的上下文。若倉庫內的共用規則仍不足以判斷，先請使用者補充再繼續相關工作。
+
 ## Final Output Checklist
 
 1.  代碼是否符合專案技術棧（**Vanilla JS + Rollup**）？若使用 TypeScript，是否為用戶明確要求？
