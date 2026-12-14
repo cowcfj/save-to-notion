@@ -73,7 +73,14 @@ let consoleSpies;
 let restoreGlobals;
 
 beforeEach(() => {
-  restoreGlobals = snapshotGlobals(['chrome', 'self', 'window', 'Logger', '__CONTENT_SCRIPT_BUILD__']);
+  restoreGlobals = snapshotGlobals([
+    'chrome',
+    'self',
+    'window',
+    'Logger',
+    '__BACKGROUND_BUILD__',
+    '__CONTENT_SCRIPT_BUILD__',
+  ]);
   consoleSpies = {
     debug: jest.spyOn(console, 'debug').mockImplementation(() => {}),
     log: jest.spyOn(console, 'log').mockImplementation(() => {}),
@@ -90,6 +97,21 @@ afterEach(() => {
 });
 
 describe('Logger native ESM depth coverage', () => {
+  test('production background builds expose Logger on the worker global', async () => {
+    const previousNodeEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    globalThis.__BACKGROUND_BUILD__ = true;
+
+    try {
+      installBackgroundRuntime({ versionName: '1.0.0' });
+      const { default: Logger } = await importFreshLogger();
+
+      expect(globalThis.Logger).toBe(Logger);
+    } finally {
+      process.env.NODE_ENV = previousNodeEnv;
+    }
+  });
+
   test('debug-level methods dispatch only when debug mode is enabled', async () => {
     installBackgroundRuntime({ versionName: '1.0.0' });
     const { default: Logger } = await importFreshLogger();
