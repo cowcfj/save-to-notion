@@ -6,7 +6,7 @@
 
 ## 📁 測試文件特例 (Test Files)
 
-**適用於** `tests/**/*.js`、`*.test.js`、`*.spec.js`
+**適用於** `tests/` 下的 JS、MJS、CJS 測試
 
 ### 1. Jest 測試模式
 
@@ -135,17 +135,15 @@ const result = await chrome.storage.sync.get(['key']);
 
 ## 🏗️ 架構模式
 
-### 1. 測試暴露模式 (Test Exposure)
+### 1. 打包與測試契約
 
-以下代碼塊是**必要的測試支援**，不應建議移除：
+依[共用紅線](../.agents/.shared/knowledge/review_red_lines.json)核對以下情境，提出具體觸發條件與可觀察影響。
 
-```javascript
-// TEST_EXPOSURE_START
-if (typeof module !== 'undefined' && module.exports) {
-  module.exports = {/* exports */};
-}
-// TEST_EXPOSURE_END
-```
+- Background 與 Pages 不共用輸出 chunk。檢查正式產物是否剔除 `scripts/background.js` 的 `TEST_EXPOSURE` 區段與 lifecycle test surface。保留測試所需的 ESM 介面，避免為測試在產品程式碼加入 `module.exports`。
+- `content.bundle.js` 由 Background 按需注入。常駐腳本僅載入 `preloader.js`，公開資源僅保留限定來源的 `pages/auth/auth.html`。
+- PR 的 SWC correctness 由 `tools/run-jest-related.mjs` 合併選檔。區分同一 job 內的重跑與 Native V8 共用測試。`native-default` 僅供診斷。
+- 核對兩份 Jest 設定的 production 來源集合一致。正式門檻、指定行及唯一 Codecov `unit` 上傳由 Native ESM V8 負責。
+- 核對專用測試檔凍結與命名。優先擴充既有測試或共用已驗證的 SWC suite，保留 `jest.mock()` 語意。
 
 ### 2. 文件結構
 
@@ -160,7 +158,7 @@ if (typeof module !== 'undefined' && module.exports) {
 
 ### SVG 驗證
 
-本專案使用 [`validateSafeSvg()`](file:///Volumes/WD1TMac/code/notion-chrome/scripts/utils/securityUtils.js) 函數處理 SVG 安全驗證，已覆蓋已知 XSS 攻擊向量。
+本專案使用 [`validateSafeSvg()`](../scripts/utils/securityUtils.js) 函數處理 SVG 安全驗證，已覆蓋已知 XSS 攻擊向量。
 
 **審核時應檢查**：
 

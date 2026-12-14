@@ -23,7 +23,6 @@ Before planning a task, read the synchronized knowledge files when present:
 
 - `.agents/.shared/knowledge/task_routing.json`
 - `.agents/.shared/knowledge/plan_policy.json`
-- `.agents/.shared/knowledge/tool_boundaries.json`
 
 For task-specific work, load only the relevant synchronized knowledge files instead of scanning the whole repository documentation set:
 
@@ -32,7 +31,7 @@ For task-specific work, load only the relevant synchronized knowledge files inst
 - Storage keys and lifecycle: `.agents/.shared/knowledge/storage_schema.json`
 - Notion API behavior: `.agents/.shared/knowledge/notion_constraints.json`
 - Security-sensitive changes: `.agents/.shared/knowledge/security_rules.json`
-- Code review work: `.agents/.shared/knowledge/review_red_lines.json`
+- Code review, bundling and test changes: `.agents/.shared/knowledge/review_red_lines.json`
 
 ## Plan Levels
 
@@ -43,6 +42,7 @@ For task-specific work, load only the relevant synchronized knowledge files inst
 ## Testing And Verification
 
 - Core logic changes MUST include tests.
+- Check dedicated suite growth and naming with `node tools/run-jest-related.mjs --base=<BASE_SHA> --dry-run`. Preserve single-run SWC correctness, diagnostic-only native-default and official native ESM V8 coverage via `npm run test:coverage`.
 - Bug fixes MUST start from a failing test when practical.
 - Before claiming a change is complete or fixed, run verification that matches the risk level and report the exact command results.
 
