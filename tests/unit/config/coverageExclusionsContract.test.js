@@ -4,6 +4,10 @@ import { fileURLToPath } from 'node:url';
 
 import { jest } from '@jest/globals';
 
+import {
+  evaluateCoveragePatterns,
+  listJavaScriptSourceFiles,
+} from '../../../tools/report-native-esm-scope-parity-core.mjs';
 import { loadConfig } from '../../helpers/nodeConfigLoader.cjs';
 
 const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
@@ -149,6 +153,17 @@ describe('coverage exclusion contract', () => {
         jest: jestExclusions.has(pattern),
       }).toEqual({ pattern, jest: true });
     }
+  });
+
+  test('native ESM coverage includes exactly the production sources selected by Jest', async () => {
+    const sources = listJavaScriptSourceFiles(rootDirectory, ['scripts', 'pages']);
+    const [jestConfig, nativeConfig] = await Promise.all([readJestConfig(), readNativeEsmConfig()]);
+    const expected = evaluateCoveragePatterns(sources, jestConfig.collectCoverageFrom);
+    const native = evaluateCoveragePatterns(sources, nativeConfig.collectCoverageFrom);
+
+    expect(expected.unsupportedPatterns).toEqual([]);
+    expect(native.unsupportedPatterns).toEqual([]);
+    expect(native.included).toEqual(expected.included);
   });
 
   test('native ESM coverage keeps the zero canary but excludes config examples', async () => {
