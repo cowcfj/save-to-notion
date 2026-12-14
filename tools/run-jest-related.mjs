@@ -51,10 +51,35 @@ const globals = new Set([
 ]);
 const flags = ['--config', 'jest.config.js', '--ci', '--maxWorkers=2'];
 
+function isNativeSuite(file) {
+  return file.startsWith('tests/native-esm/') && /\.(?:test|spec)\.[cm]?js$/u.test(file);
+}
+
+function checkSuiteFreeze(added, changes) {
+  const native = added.filter(isNativeSuite);
+  const invalid = added.filter(
+    file =>
+      (file.startsWith('tests/') && file.endsWith('.esm.test.js')) ||
+      (isNativeSuite(file) && !file.endsWith('.native-esm.test.mjs'))
+  );
+  if (invalid.length) {
+    throw new Error(
+      `請沿用 .native-esm.test.mjs 或一般 SWC 測試命名，禁止 *.esm.test.js：${JSON.stringify(invalid)}`
+    );
+  }
+  const removed = changes.filter(change => change.deleted && isNativeSuite(change.file));
+  if (native.length > removed.length) {
+    throw new Error(
+      `Native ESM 專用測試檔數量已凍結，請擴充現有測試或共用 SWC suite：${JSON.stringify(native)}`
+    );
+  }
+}
+
 export function parseDiff(output) {
   const fields = output.split('\0');
   if (fields.pop() !== '') throw new Error('Truncated git diff');
   const changes = [];
+  const added = [];
   let index = 0;
   function nextPath() {
     const file = fields[index++];
@@ -70,8 +95,11 @@ export function parseDiff(output) {
     } else if (!/^[ADMT]$/u.test(status)) {
       throw new Error('Unexpected git diff status: ' + status);
     }
-    changes.push({ file: nextPath(), deleted: status === 'D' });
+    const file = nextPath();
+    if (/^[ACR]/u.test(status)) added.push(file);
+    changes.push({ file, deleted: status === 'D' });
   }
+  checkSuiteFreeze(added, changes);
   return changes;
 }
 

@@ -11,6 +11,38 @@ const helper = 'tests/helpers/nodeConfigLoader.cjs';
 const flags = ['--config', 'jest.config.js', '--ci', '--maxWorkers=2'];
 const modified = (...files) => createTestPlan(files.map(file => ({ file, deleted: false })));
 
+describe('Native ESM 專用測試檔凍結', () => {
+  const original = 'tests/native-esm/utils/old.native-esm.test.mjs';
+  const next = 'tests/native-esm/utils/新 名稱.native-esm.test.mjs';
+  const harness = 'tests/native-esm/utils/testHarness.mjs';
+
+  test.each([['A'], ['C100', original], ['R095', harness], ['M', original, 'A']])(
+    '拒絕使專用測試檔淨增加的 %s',
+    (...fields) => {
+      expect(() => parseDiff([...fields, next, ''].join('\0'))).toThrow(next);
+    }
+  );
+
+  test.each([
+    'tests/native-esm/utils/new.test.mjs',
+    'tests/native-esm/utils/new.spec.js',
+    'tests/native-esm/utils/new.test.cjs',
+    'tests/unit/utils/new.esm.test.js',
+  ])('即使總數未增加也拒絕改名為 %s', file => {
+    expect(() => parseDiff(['R100', original, file, ''].join('\0'))).toThrow(file);
+  });
+
+  test.each([
+    ['R100', original, next],
+    ['A', next, 'D', original],
+    ['M', original, 'A', harness, 'M', 'tests/native-esm/coverage-line-hits.json'],
+    ['D', original],
+  ])('保留合法變更的 SWC 選檔結果 %s', (...fields) => {
+    const changes = parseDiff([...fields, 'M', suite, ''].join('\0'));
+    expect(createTestPlan(changes).jestArguments).toEqual([...flags, '--runTestsByPath', suite]);
+  });
+});
+
 describe('SWC PR test selection', () => {
   test('reads NUL-delimited paths without changing whitespace or splitting filenames', () => {
     const path = "pages/中文 a\nb\t'$.js";
