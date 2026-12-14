@@ -1,8 +1,8 @@
 /** @jest-environment node */
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, relative, resolve } from 'node:path';
+import { relative, resolve } from 'node:path';
 import { createTestPlan, parseDiff, runPlan } from '../../../../tools/run-jest-related.mjs';
 
 const suite = 'tests/unit/options/MigrationTool.test.js';
@@ -153,12 +153,13 @@ describe('SWC PR test selection', () => {
 
 describe('Jest execution', () => {
   const plan = modified(source, suite);
+  const git =
+    process.platform === 'win32' ? String.raw`C:\Program Files\Git\cmd\git.exe` : '/usr/bin/git';
   const stubReport = (...files) =>
-    jest.fn((_bin, args) => {
-      const testResults = files.map(file => ({ name: resolve(file) }));
-      writeFileSync(args.at(-1), JSON.stringify({ testResults }));
-      return { status: 0 };
-    });
+    jest.fn(() => ({
+      status: 0,
+      stdout: JSON.stringify({ testResults: files.map(file => ({ name: resolve(file) })) }),
+    }));
 
   test('a mixed plan invokes one local Jest process without a shell or coverage', () => {
     const spawn = stubReport(suite);
@@ -174,10 +175,8 @@ describe('Jest execution', () => {
         source,
         suite,
         '--json',
-        '--outputFile',
-        expect.any(String),
       ],
-      { stdio: 'inherit', shell: false }
+      expect.objectContaining({ stdio: ['inherit', 'pipe', 'inherit'], shell: false })
     );
   });
   test('rejects partial and duplicate suites even on successful exit', () => {
@@ -188,10 +187,10 @@ describe('Jest execution', () => {
     expect(() => runPlan(plan, stubReport(suite, suite))).toThrow('Duplicate Jest');
     expect(() => runPlan(plan, () => ({ status: 0 }))).toThrow();
   });
-  test('removes the temporary report directory after a failed run', () => {
-    const spawn = jest.fn(() => ({ status: 7 }));
-    expect(runPlan(plan, spawn)).toBe(7);
-    expect(existsSync(dirname(spawn.mock.calls[0][1].at(-1)))).toBe(false);
+  test('rejects a truncated report on success but preserves a failing Jest exit code', () => {
+    const stdout = '{"testResults":[';
+    expect(() => runPlan(plan, () => ({ status: 0, stdout }))).toThrow(SyntaxError);
+    expect(runPlan(plan, () => ({ status: 7, stdout }))).toBe(7);
   });
   test('reports process failures', () => {
     expect(runPlan(plan, () => ({ status: 7 }))).toBe(7);
@@ -207,16 +206,22 @@ describe('Jest execution', () => {
       ).toThrow('Expected --base');
     }
   });
-  test('compares a valid base to HEAD without looking up Git on PATH', () => {
-    const git =
-      process.platform === 'win32' ? 'C:\\Program Files\\Git\\cmd\\git.exe' : '/usr/bin/git';
-    const head = execFileSync(git, ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
-    const output = execFileSync(
+  function dryRun(base) {
+    return execFileSync(
       process.execPath,
-      ['tools/run-jest-related.mjs', `--base=${head}`, '--dry-run'],
+      ['tools/run-jest-related.mjs', `--base=${base}`, '--dry-run'],
       { encoding: 'utf8', env: { ...process.env, PATH: '' }, stdio: 'pipe' }
     );
-    expect(JSON.parse(output)).toMatchObject({ mode: 'skip', files: [] });
+  }
+  test('compares full and abbreviated commit IDs to HEAD without Git on PATH', () => {
+    const head = execFileSync(git, ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+    for (const base of [head, head.slice(0, 12).toUpperCase()]) {
+      expect(JSON.parse(dryRun(base))).toMatchObject({ mode: 'skip', files: [] });
+    }
+  });
+  test('rejects a tree ID even when it has the same files as HEAD', () => {
+    const tree = execFileSync(git, ['rev-parse', 'HEAD^{tree}'], { encoding: 'utf8' }).trim();
+    expect(() => dryRun(tree)).toThrow('Expected --base');
   });
   test('routing matches unit and integration discovery without overlap', () => {
     const bin = createRequire(import.meta.url).resolve('jest/bin/jest');

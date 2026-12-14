@@ -1,15 +1,14 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
-import { join, relative } from 'node:path';
+import { relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import config from '../jest.config.js';
 
 // Match the exact paths and recursive suffixes used by both Jest projects, including dotfiles.
 function suiteMatcher(pattern) {
-  const path = pattern.replace('<rootDir>/', '');
+  const root = '<rootDir>/';
+  const path = pattern.startsWith(root) ? pattern.slice(root.length) : pattern;
   if (!path.includes('*')) return file => file === path;
   const [prefix, suffix, extra] = path.split('**/*');
   if (!suffix || extra !== undefined || prefix.includes('*') || suffix.includes('*')) {
@@ -110,7 +109,7 @@ export function createTestPlan(changes) {
   const files = [...related, ...direct];
   const args = related.length ? ['--findRelatedTests'] : ['--runTestsByPath'];
   if (!direct.length) args.push('--passWithNoTests');
-  // Leave room for the binary, environment and report path. Never split into multiple runs.
+  // Leave room for the binary and environment. Never split into multiple runs.
   const filtered = [...flags, ...args, ...files];
   if (filtered.reduce((sum, arg) => sum + Buffer.byteLength(arg) + 1, 0) > 96 * 1024) {
     sets.reasons.add('argv limit');
@@ -136,35 +135,47 @@ function verifyResults(direct, report) {
 export function runPlan(plan, spawn = spawnSync) {
   if (plan.mode === 'skip') return 0;
   const jestBin = createRequire(import.meta.url).resolve('jest/bin/jest');
-  const temp = mkdtempSync(join(tmpdir(), 'jest-related-'));
-  try {
-    const report = join(temp, 'results.json');
-    const result = spawn(
-      process.execPath,
-      [jestBin, ...plan.jestArguments, '--json', '--outputFile', report],
-      { stdio: 'inherit', shell: false }
-    );
-    if (result.error) throw result.error;
-    if (result.signal) throw new Error('Jest terminated by ' + result.signal);
-    if (result.status !== 0) return result.status ?? 1;
-    verifyResults(plan.direct, JSON.parse(readFileSync(report, 'utf8')));
-    return 0;
-  } finally {
-    rmSync(temp, { recursive: true, force: true });
+  // Jest --json reserves stdout for the report and sends diagnostics to stderr.
+  const result = spawn(process.execPath, [jestBin, ...plan.jestArguments, '--json'], {
+    stdio: ['inherit', 'pipe', 'inherit'],
+    encoding: 'utf8',
+    maxBuffer: 32 * 1024 * 1024,
+    shell: false,
+  });
+  if (result.error) throw result.error;
+  if (result.signal) throw new Error('Jest terminated by ' + result.signal);
+  if (result.status !== 0) return result.status ?? 1;
+  verifyResults(plan.direct, JSON.parse(result.stdout));
+  return 0;
+}
+
+const git =
+  process.platform === 'win32' ? String.raw`C:\Program Files\Git\cmd\git.exe` : '/usr/bin/git';
+
+function resolveBase(base) {
+  if (!base || !/^[a-fA-F0-9]{7,64}$/u.test(base)) {
+    throw new Error('Expected --base=<commit SHA>');
   }
+  // Read the CLI value via stdin. Only Git's full commit ID goes into diff's argv.
+  const object = execFileSync(git, ['cat-file', '--batch-check=%(objectname) %(objecttype)'], {
+    input: base.toLowerCase() + '\n',
+    encoding: 'utf8',
+    shell: false,
+  });
+  const match = /^([a-f0-9]{40}|[a-f0-9]{64}) commit$/u.exec(object.trim());
+  if (!match || !match[1].startsWith(base.toLowerCase())) {
+    throw new Error('Expected --base to identify a local commit');
+  }
+  return match[1];
 }
 
 function main() {
   const { values } = parseArgs({
     options: { base: { type: 'string' }, 'dry-run': { type: 'boolean' } },
   });
-  const base = values.base;
-  if (!base || !/^[a-fA-F0-9]{7,64}$/u.test(base)) {
-    throw new Error('Expected --base=<commit SHA>');
-  }
-  // Keep the revision out of Git's option parser and avoid PATH lookup in CI.
+  const base = resolveBase(values.base);
   const diff = execFileSync(
-    process.platform === 'win32' ? 'C:\\Program Files\\Git\\cmd\\git.exe' : '/usr/bin/git',
+    git,
     ['diff', '--name-status', '-z', '--find-renames', '--end-of-options', base, 'HEAD', '--'],
     { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, shell: false }
   );
