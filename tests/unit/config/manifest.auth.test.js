@@ -50,16 +50,12 @@ describe('manifest.json — auth callback web_accessible_resources', () => {
     expect(authEntry?.matches).not.toContain('https://*.workers.dev/*');
   });
 
-  test('auth callback resources 條目應與 content.bundle.js 條目完全分開', () => {
-    const war = manifest.web_accessible_resources;
-    const contentEntry = war.find(entry =>
-      entry.resources?.some(r => r.includes('content.bundle.js'))
-    );
-    const authEntry = findAuthEntry(manifest);
-
-    // 必須是獨立的兩個不同物件
-    expect(contentEntry).toBeDefined();
-    expect(authEntry).toBeDefined();
-    expect(contentEntry).not.toBe(authEntry);
+  test('只有 auth callback 可公開，content bundle 由 Background 按需注入', () => {
+    expect(manifest.web_accessible_resources).toHaveLength(1);
+    expect(manifest.content_scripts.flatMap(entry => entry.js)).toEqual(['dist/preloader.js']);
+    expect(manifest.background).toEqual({
+      service_worker: 'dist/scripts/background.js',
+      type: 'module',
+    });
   });
 });
