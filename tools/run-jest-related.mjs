@@ -51,10 +51,42 @@ const globals = new Set([
 ]);
 const flags = ['--config', 'jest.config.js', '--ci', '--maxWorkers=2'];
 
+function isNativeSuite(file, renamedFromSuite = false) {
+  return (
+    file.startsWith('tests/native-esm/') &&
+    (renamedFromSuite || /\.(?:test|spec)\.[cm]?js$/u.test(file))
+  );
+}
+
+function checkSuiteFreeze(added, changes) {
+  const native = [];
+  const invalid = [];
+  for (const { file, renamedFromSuite } of added) {
+    if (isNativeSuite(file, renamedFromSuite)) {
+      native.push(file);
+      if (!file.endsWith('.native-esm.test.mjs')) invalid.push(file);
+    } else if (file.startsWith('tests/') && file.endsWith('.esm.test.js')) {
+      invalid.push(file);
+    }
+  }
+  if (invalid.length) {
+    throw new Error(
+      `請沿用 .native-esm.test.mjs 或一般 SWC 測試命名，禁止 *.esm.test.js：${JSON.stringify(invalid)}`
+    );
+  }
+  const removed = changes.filter(change => change.deleted && isNativeSuite(change.file));
+  if (native.length > removed.length) {
+    throw new Error(
+      `Native ESM 專用測試檔數量已凍結，請擴充現有測試或共用 SWC suite：${JSON.stringify(native)}`
+    );
+  }
+}
+
 export function parseDiff(output) {
   const fields = output.split('\0');
   if (fields.pop() !== '') throw new Error('Truncated git diff');
   const changes = [];
+  const added = [];
   let index = 0;
   function nextPath() {
     const file = fields[index++];
@@ -63,15 +95,22 @@ export function parseDiff(output) {
   }
   while (index < fields.length) {
     const status = fields[index++];
+    let renamedFromSuite = false;
     if (/^[RC]\d{1,3}$/u.test(status)) {
       const old = nextPath();
       // Copies leave the original intact. A rename removes its old dependency edge.
-      if (status.startsWith('R')) changes.push({ file: old, deleted: true });
+      if (status.startsWith('R')) {
+        changes.push({ file: old, deleted: true });
+        renamedFromSuite = isNativeSuite(old);
+      }
     } else if (!/^[ADMT]$/u.test(status)) {
       throw new Error('Unexpected git diff status: ' + status);
     }
-    changes.push({ file: nextPath(), deleted: status === 'D' });
+    const file = nextPath();
+    if (/^[ACR]/u.test(status)) added.push({ file, renamedFromSuite });
+    changes.push({ file, deleted: status === 'D' });
   }
+  checkSuiteFreeze(added, changes);
   return changes;
 }
 
