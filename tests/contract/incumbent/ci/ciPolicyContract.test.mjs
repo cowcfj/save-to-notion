@@ -262,6 +262,7 @@ describe('CI policy contract', () => {
           'scripts/**',
           'pages/**',
           'tests/**',
+          'rollup/**',
           'tools/run-jest-related.mjs',
           'jest.config.js',
           'jest.config.*.js',

@@ -1,8 +1,8 @@
 /** @jest-environment node */
 import { execFileSync } from 'node:child_process';
-import { readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { relative, resolve } from 'node:path';
+import { dirname, relative, resolve } from 'node:path';
 import { createTestPlan, parseDiff, runPlan } from '../../../../tools/run-jest-related.mjs';
 
 const suite = 'tests/unit/options/MigrationTool.test.js';
@@ -41,6 +41,25 @@ describe('SWC PR test selection', () => {
       related: [source, helper],
       jestArguments: [...flags, '--findRelatedTests', source, helper, suite],
     });
+  });
+  const boundarySuites = [
+    'tests/contract/incumbent/ci/audit-page-shared-chunks.test.mjs',
+    'tests/contract/incumbent/ci/rollup-output-boundaries.test.mjs',
+    'tests/contract/module-surfaces/bundle-entry-import-boundary.test.js',
+  ];
+  test.each([
+    'rollup/plugins/assertBackgroundBundleSafety.mjs',
+    'rollup/pages.config.mjs',
+    'rollup/shared/standaloneChunk.mjs',
+  ])('runs boundary contracts for a Rollup-only change to %s', file => {
+    expect(modified(file).jestArguments).toEqual([...flags, '--runTestsByPath', ...boundarySuites]);
+    expect(createTestPlan([{ file, deleted: true }]).direct).toEqual(boundarySuites);
+  });
+  test('combines Rollup contracts, direct suites and sources once', () => {
+    expect(
+      modified('rollup/all.config.mjs', 'rollup/content.config.mjs', boundarySuites[1], source)
+        .jestArguments
+    ).toEqual([...flags, '--findRelatedTests', source, ...boundarySuites]);
   });
   test('only purely related selection permits no matches', () => {
     expect(modified(helper, source).jestArguments).toEqual([
@@ -169,6 +188,11 @@ describe('Jest execution', () => {
     expect(() => runPlan(plan, stubReport(suite, suite))).toThrow('Duplicate Jest');
     expect(() => runPlan(plan, () => ({ status: 0 }))).toThrow();
   });
+  test('removes the temporary report directory after a failed run', () => {
+    const spawn = jest.fn(() => ({ status: 7 }));
+    expect(runPlan(plan, spawn)).toBe(7);
+    expect(existsSync(dirname(spawn.mock.calls[0][1].at(-1)))).toBe(false);
+  });
   test('reports process failures', () => {
     expect(runPlan(plan, () => ({ status: 7 }))).toBe(7);
     expect(() => runPlan(plan, () => ({ status: null, signal: 'SIGTERM' }))).toThrow('SIGTERM');
@@ -212,6 +236,11 @@ describe('Jest execution', () => {
   test('hidden test names follow Jest glob semantics', () => {
     const dotSuite = 'tests/unit/.edge.test.js';
     expect(modified(dotSuite).direct).toEqual([dotSuite]);
+  });
+  test('uses Node 20-compatible filesystem and path APIs', () => {
+    const source = readFileSync('tools/run-jest-related.mjs', 'utf8');
+    expect(source).not.toContain('mkdtempDisposableSync');
+    expect(source).not.toContain('matchesGlob');
   });
 });
 

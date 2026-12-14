@@ -42,6 +42,7 @@ jobs:
               - 'scripts/**'
               - 'pages/**'
               - 'tests/**'
+              - 'rollup/**'
               - 'tools/run-jest-related.mjs'
               - '.github/workflows/coverage-gate.yml'
               - 'jest.config.js'

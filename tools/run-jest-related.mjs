@@ -1,24 +1,25 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempDisposableSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join, matchesGlob, relative } from 'node:path';
+import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import config from '../jest.config.js';
 
-const suiteGlobs = config.projects.flatMap(project =>
-  project.testMatch.map(pattern => pattern.replace('<rootDir>/', ''))
-);
-
-function isSuite(file) {
-  // Jest matches dotfiles with wildcards. Node's matchesGlob skips leading dots.
-  // Keep the original path for exact matches and for every argument passed to Jest.
-  const visible = file.replaceAll('/.', '/_.');
-  return suiteGlobs.some(
-    pattern => matchesGlob(file, pattern) || (visible !== file && matchesGlob(visible, pattern))
-  );
+// Match the exact paths and recursive suffixes used by both Jest projects, including dotfiles.
+function suiteMatcher(pattern) {
+  const path = pattern.replace('<rootDir>/', '');
+  if (!path.includes('*')) return file => file === path;
+  const [prefix, suffix, extra] = path.split('**/*');
+  if (!suffix || extra !== undefined || prefix.includes('*') || suffix.includes('*')) {
+    throw new Error('Unsupported Jest testMatch: ' + pattern);
+  }
+  return file => file.startsWith(prefix) && file.endsWith(suffix);
 }
+
+const suiteMatchers = config.projects.flatMap(project => project.testMatch.map(suiteMatcher));
+const isSuite = file => suiteMatchers.some(matches => matches(file));
 
 const policyFiles = new Set([
   'package.json',
@@ -38,6 +39,11 @@ const contracts = [
   'tests/contract/incumbent/ci/run-jest-related.test.mjs',
   'tests/contract/ci/jestTransformerContract.test.js',
   'tests/unit/config/coverageExclusionsContract.test.js',
+];
+const rollupBoundaryContracts = [
+  'tests/contract/incumbent/ci/audit-page-shared-chunks.test.mjs',
+  'tests/contract/incumbent/ci/rollup-output-boundaries.test.mjs',
+  'tests/contract/module-surfaces/bundle-entry-import-boundary.test.js',
 ];
 const globals = new Set([
   'tests/setup.cjs',
@@ -84,8 +90,10 @@ function isDependency(file) {
 function classify({ file, deleted }, { direct, related, reasons }) {
   if (globals.has(file)) {
     reasons.add('global setup');
-  } else if (policyFiles.has(file) || matchesGlob(file, 'jest.config.*.js')) {
+  } else if (policyFiles.has(file) || /^jest\.config\.[^/]*\.js$/u.test(file)) {
     for (const contract of contracts) direct.add(contract);
+  } else if (file.startsWith('rollup/')) {
+    for (const contract of rollupBoundaryContracts) direct.add(contract);
   } else if (isSuite(file)) {
     if (!deleted) direct.add(file);
   } else if (isDependency(file)) {
@@ -128,9 +136,9 @@ function verifyResults(direct, report) {
 export function runPlan(plan, spawn = spawnSync) {
   if (plan.mode === 'skip') return 0;
   const jestBin = createRequire(import.meta.url).resolve('jest/bin/jest');
-  const temp = mkdtempDisposableSync(join(tmpdir(), 'jest-related-'));
+  const temp = mkdtempSync(join(tmpdir(), 'jest-related-'));
   try {
-    const report = join(temp.path, 'results.json');
+    const report = join(temp, 'results.json');
     const result = spawn(
       process.execPath,
       [jestBin, ...plan.jestArguments, '--json', '--outputFile', report],
@@ -142,7 +150,7 @@ export function runPlan(plan, spawn = spawnSync) {
     verifyResults(plan.direct, JSON.parse(readFileSync(report, 'utf8')));
     return 0;
   } finally {
-    temp.remove();
+    rmSync(temp, { recursive: true, force: true });
   }
 }
 
