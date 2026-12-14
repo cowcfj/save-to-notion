@@ -57,6 +57,34 @@
       "title": "Missing Usage Side for New Action",
       "trigger": "Adding a runtime action without any matching sendMessage or handler registration in the same PR.",
       "enforcement": "Require action definition and usage to land together."
+    },
+    {
+      "id": "mv3_bundle_boundary_regression",
+      "severity": "critical",
+      "title": "MV3 Bundle Boundary Regression",
+      "trigger": "Background shares output chunks with Pages, loads dynamic imports, accesses the DOM at startup or ships test hooks. An injected IIFE needs another file, content.bundle.js becomes a persistent script, or web_accessible_resources expands beyond the restricted auth callback.",
+      "enforcement": "Verify production output and manifest against rollup-output-boundaries, audit-page-shared-chunks and manifest.auth. Reject confirmed violations. Pages may share chunks with other pages."
+    },
+    {
+      "id": "duplicate_swc_correctness_execution",
+      "severity": "warning",
+      "title": "Duplicate SWC Correctness Execution",
+      "trigger": "A PR correctness job runs SWC Jest more than once, repeats suites or adds a PR smoke run.",
+      "enforcement": "Check ciPolicyContract and run-jest-related. Require a single selection combining direct and related tests with full-suite fallbacks. Shared suites may also run for native V8 coverage."
+    },
+    {
+      "id": "coverage_authority_drift",
+      "severity": "critical",
+      "title": "Coverage Authority Drift",
+      "trigger": "Jest production source sets diverge, native-default becomes PR-blocking, official thresholds or required line hits weaken, or a second coverage producer or upload is introduced.",
+      "enforcement": "Check coverageExclusionsContract, nativeDefaultRunnerContract and ciPolicyContract. Preserve SWC correctness, diagnostic-only native-default and native ESM V8 as the sole official coverage owner. Require npm run test:coverage and one Codecov unit upload of coverage/native-esm/lcov.info."
+    },
+    {
+      "id": "native_esm_suite_expansion",
+      "severity": "warning",
+      "title": "Native ESM Suite Expansion",
+      "trigger": "A PR increases the number of dedicated test files in tests/native-esm/, introduces a nonstandard test name there or adds *.esm.test.js under tests/.",
+      "enforcement": "Check the base-to-HEAD diff with tools/run-jest-related.mjs. Keep .native-esm.test.mjs names. Extend existing suites or share verified SWC tests without rewriting jest.mock(). Require explicit approval for a freeze policy change."
     }
   ]
 }
