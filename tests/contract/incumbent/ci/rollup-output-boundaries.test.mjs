@@ -86,6 +86,23 @@ test.each([
   'new class { constructor(){ window.init() } }',
   'self["document"]',
   '(() => document.title)()',
+  'function init(){window.location} init()',
+  'const init = () => window.location; init()',
+  'boot(); function boot(){init()} function init(){document.title}',
+  'function boot(){const init = () => document.title; init()} boot()',
+  'const init = function(){window.location}; const boot = init; boot()',
+  'const boot = init; function init(){document.title} boot()',
+  'function Init(){document.title} new Init()',
+  'let flag = true; flag = false; flag || globalThis.window',
+  'const flag = true; function init(flag){flag || document.title} init(false)',
+  'const flag = true; function init({flag}){flag || document.title} init({flag:false})',
+  'const flag = true; function init(flag=false){flag || document.title} init()',
+  'const flag = true; {const {flag} = input; flag || document.title}',
+  'const flag = true; try {throw false} catch (flag) {flag || document.title}',
+  'const flag = true; for (const flag of flags) flag || document.title',
+  'const flag = false; flag || globalThis.window',
+  'const flag = unknown; flag || globalThis.window',
+  'const flag = true; flag || import(path)',
   'class Example { static x = document; }',
   'function later(){return import(path)}',
   'globalThis.__UNIT_TESTING__',
@@ -93,6 +110,17 @@ test.each([
   '/* TEST_EXPOSURE_START */',
 ])('Background 拒絕 %s', code => {
   expect(() => checkWorker(code)).toThrow(/background.js/);
+});
+
+test.each([
+  'const isBackgroundBuild = true === true; const isBackground = isBackgroundBuild || (enabled && globalThis.window === undefined)',
+  'const flag = true; if (enabled && (flag || globalThis.self || globalThis.window)) log()',
+  'const flag = false; flag && document.title',
+  'function inject(){document.title} register(inject)',
+  'function init(){window.location} function boot(init){init()} boot(() => {})',
+  'function init(){if (again) init()} init()',
+])('Background 允許短路或延後執行的程式碼 %s', code => {
+  expect(() => checkWorker(code)).not.toThrow();
 });
 
 test('拒絕外部依賴與重新命名後仍保留的測試模組', () => {
