@@ -33,7 +33,14 @@ function booleanValue(node, scope) {
   }
 }
 
-// 函數使用宣告處的 scope。參數與區塊內同名宣告遮蔽外層 binding。
+function variableBinding(init, kind, scope) {
+  if (functions.has(init?.type)) return { fn: init, scope };
+  if (kind !== 'const') return undefined;
+  if (init?.type === 'Identifier') return scope.get(init.name);
+  return { constant: booleanValue(init, scope) };
+}
+
+// 先登記提升的函數，讓前面的 const 別名也能解析到宣告處的 scope。
 function blockScope(body, outer) {
   const scope = new Map(outer);
   for (const statement of body) {
@@ -44,19 +51,11 @@ function blockScope(body, outer) {
   for (const statement of body) {
     if (statement.type !== 'VariableDeclaration') continue;
     for (const { id, init } of statement.declarations) {
-      if (id.type !== 'Identifier') {
+      if (id.type === 'Identifier') {
+        scope.set(id.name, variableBinding(init, statement.kind, scope));
+      } else {
         shadow(scope, id);
-        continue;
       }
-      let binding;
-      if (functions.has(init?.type)) binding = { fn: init, scope };
-      else if (statement.kind === 'const') {
-        binding =
-          init?.type === 'Identifier'
-            ? scope.get(init.name)
-            : { constant: booleanValue(init, scope) };
-      }
-      scope.set(id.name, binding);
     }
   }
   return scope;
@@ -101,43 +100,46 @@ export function walkOutput(root, visit) {
   const constructed = new WeakSet();
   const invoked = new WeakSet();
 
+  function followCall(node, scope) {
+    if (node.callee.type !== 'Identifier') return;
+    const binding = scope.get(node.callee.name);
+    if (!binding?.fn || invoked.has(binding.fn)) return;
+    invoked.add(binding.fn);
+    walk(binding.fn, true, node, 'callee', binding.scope);
+  }
+
+  // new class { ... } 的欄位初始化與 constructor 會同步執行。
+  function markConstructedMembers(node) {
+    for (const member of node.body.body) {
+      if (member.type === 'PropertyDefinition') constructed.add(member);
+      if (member.kind === 'constructor') constructed.add(member.value);
+    }
+  }
+
   function walk(node, eager, parent, key, outer) {
     if (!node?.type) return;
     visit(node, eager, parent, key);
     const scope = eager ? localScope(node, outer) : outer;
-    if (eager && calls.has(node.type) && node.callee.type === 'Identifier') {
-      const binding = scope.get(node.callee.name);
-      if (binding?.fn && !invoked.has(binding.fn)) {
-        invoked.add(binding.fn);
-        walk(binding.fn, true, node, 'callee', binding.scope);
-      }
-    }
-    // new class { ... } 的欄位初始化與 constructor 會同步執行。
-    if (node.type === 'ClassExpression' && parent.type === 'NewExpression' && key === 'callee') {
-      for (const member of node.body.body) {
-        if (member.type === 'PropertyDefinition') constructed.add(member);
-        if (member.kind === 'constructor') constructed.add(member.value);
-      }
+    if (eager && calls.has(node.type)) followCall(node, scope);
+    const callee = key === 'callee' && calls.has(parent.type);
+    if (callee && node.type === 'ClassExpression' && parent.type === 'NewExpression') {
+      markConstructedMembers(node);
     }
     // 直接呼叫的函數在目前作用域執行，注入回呼則延後到頁面中執行。
-    const deferred =
-      !constructed.has(node) &&
-      functions.has(node.type) &&
-      !(key === 'callee' && calls.has(parent.type));
+    const deferred = functions.has(node.type) && !callee && !constructed.has(node);
+    walkChildren(node, eager && !deferred, scope);
+  }
+
+  function walkChildren(node, eager, scope) {
+    const instanceField =
+      node.type === 'PropertyDefinition' && !node.static && !constructed.has(node);
+    const shortCircuit =
+      eager && node.type === 'LogicalExpression' && booleanValue(node, scope) !== undefined;
     for (const [field, value] of Object.entries(node)) {
       if (!value || typeof value !== 'object') continue;
-      const instanceField =
-        !constructed.has(node) &&
-        node.type === 'PropertyDefinition' &&
-        !node.static &&
-        field === 'value';
       // 不可達分支仍需掃描 import()。
-      const skipped =
-        eager &&
-        field === 'right' &&
-        node.type === 'LogicalExpression' &&
-        booleanValue(node, scope) !== undefined;
-      const immediate = eager && !deferred && !instanceField && !skipped;
+      const immediate =
+        eager && !(instanceField && field === 'value') && !(shortCircuit && field === 'right');
       if (Array.isArray(value)) {
         for (const child of value) walk(child, immediate, node, field, scope);
       } else {

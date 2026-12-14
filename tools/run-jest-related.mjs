@@ -158,12 +158,15 @@ function main() {
   const { values } = parseArgs({
     options: { base: { type: 'string' }, 'dry-run': { type: 'boolean' } },
   });
-  if (!/^[a-f0-9]{7,64}$/iu.test(values.base ?? ''))
+  const base = values.base;
+  if (!base || !/^[a-fA-F0-9]{7,64}$/u.test(base)) {
     throw new Error('Expected --base=<commit SHA>');
+  }
+  // Keep the revision out of Git's option parser and avoid PATH lookup in CI.
   const diff = execFileSync(
-    'git',
-    ['diff', '--name-status', '-z', '--find-renames', values.base, 'HEAD', '--'],
-    { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 }
+    process.platform === 'win32' ? 'C:\\Program Files\\Git\\cmd\\git.exe' : '/usr/bin/git',
+    ['diff', '--name-status', '-z', '--find-renames', '--end-of-options', base, 'HEAD', '--'],
+    { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, shell: false }
   );
   const plan = createTestPlan(parseDiff(diff));
   if (values['dry-run']) {

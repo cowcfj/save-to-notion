@@ -201,11 +201,22 @@ describe('Jest execution', () => {
     );
   });
   test('rejects unsafe or missing base before calling git', () => {
-    for (const args of [[], ['--base=--help'], ['--base=HEAD']]) {
+    for (const args of [[], ['--base=--help'], ['--base=HEAD'], ['--base=abcdef0 --stat']]) {
       expect(() =>
         execFileSync(process.execPath, ['tools/run-jest-related.mjs', ...args], { stdio: 'pipe' })
       ).toThrow('Expected --base');
     }
+  });
+  test('compares a valid base to HEAD without looking up Git on PATH', () => {
+    const git =
+      process.platform === 'win32' ? 'C:\\Program Files\\Git\\cmd\\git.exe' : '/usr/bin/git';
+    const head = execFileSync(git, ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+    const output = execFileSync(
+      process.execPath,
+      ['tools/run-jest-related.mjs', `--base=${head}`, '--dry-run'],
+      { encoding: 'utf8', env: { ...process.env, PATH: '' }, stdio: 'pipe' }
+    );
+    expect(JSON.parse(output)).toMatchObject({ mode: 'skip', files: [] });
   });
   test('routing matches unit and integration discovery without overlap', () => {
     const bin = createRequire(import.meta.url).resolve('jest/bin/jest');
