@@ -7,8 +7,7 @@ import config from '../jest.config.js';
 
 // Match the exact paths and recursive suffixes used by both Jest projects, including dotfiles.
 function suiteMatcher(pattern) {
-  const root = '<rootDir>/';
-  const path = pattern.startsWith(root) ? pattern.slice(root.length) : pattern;
+  const path = pattern.replace(/^<rootDir>\//u, '');
   if (!path.includes('*')) return file => file === path;
   const [prefix, suffix, extra] = path.split('**/*');
   if (!suffix || extra !== undefined || prefix.includes('*') || suffix.includes('*')) {
