@@ -175,13 +175,13 @@
 
 ---
 
-## 🛠️ 技術架構
+## 🛠 技術架構
 
 ### 核心技術
 
 擴充功能採用 [Manifest V3](manifest.json)。專案根目錄的 [package.json](package.json) 設定了 `"type": "module"`，原始碼以 ES Modules（ESM）組織。Rollup 依 Chrome 載入各模組的方式，分別產生 ES 模組或可獨立執行的腳本（IIFE）。
 
-標註功能使用 Range API 記錄及還原文字位置。儲存網頁時，URL 正規化會移除 `utm_*`、`gclid`、`fbclid` 等追蹤參數。
+標註功能使用 Range API 記錄及還原文字位置。儲存網頁時，URL 正規化會移除 `utm_source`、`utm_medium`、`utm_campaign`、`gclid`、`fbclid` 等已知追蹤參數。
 
 ### 系統架構圖
 
