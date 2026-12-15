@@ -159,6 +159,22 @@ describe('CI policy contract', () => {
     expect(scripts).not.toHaveProperty(retiredThresholdSimulationScript);
   });
 
+  test('native ESM coverage allowlist points to existing test files', async () => {
+    const { testMatch } = await importRootConfig('jest.native-esm.config.js');
+    expect(testMatch.length).toBeGreaterThan(0);
+
+    // Compare exact paths so allowlist entries never drive filesystem access.
+    expect(process.cwd()).toBe(rootDir);
+    const testFiles = new Set();
+    for (const file of fs.readdirSync('tests', { recursive: true, withFileTypes: true })) {
+      if (!file.isFile()) continue;
+      const relative = path.join(file.parentPath, file.name).split(path.sep).join('/');
+      testFiles.add(`<rootDir>/${relative}`);
+    }
+    const invalidPaths = testMatch.filter(entry => !testFiles.has(entry));
+    expect(invalidPaths).toEqual([]);
+  });
+
   test('native ESM coverage owns official local thresholds and emits LCOV in the official V8 directory', async () => {
     const scripts = readRootJson('package.json').scripts;
     const nativeConfig = await importRootConfig('jest.native-esm.config.js');
