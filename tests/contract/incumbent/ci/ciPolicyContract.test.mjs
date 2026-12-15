@@ -164,14 +164,12 @@ describe('CI policy contract', () => {
     expect(testMatch.length).toBeGreaterThan(0);
 
     // Compare exact paths so allowlist entries never drive filesystem access.
+    expect(process.cwd()).toBe(rootDir);
     const testFiles = new Set();
-    for (const file of fs.readdirSync(path.join(rootDir, 'tests'), {
-      recursive: true,
-      withFileTypes: true,
-    })) {
+    for (const file of fs.readdirSync('tests', { recursive: true, withFileTypes: true })) {
       if (!file.isFile()) continue;
-      const relative = path.relative(rootDir, path.join(file.parentPath, file.name));
-      testFiles.add(`<rootDir>/${relative.split(path.sep).join('/')}`);
+      const relative = path.join(file.parentPath, file.name).split(path.sep).join('/');
+      testFiles.add(`<rootDir>/${relative}`);
     }
     const invalidPaths = testMatch.filter(entry => !testFiles.has(entry));
     expect(invalidPaths).toEqual([]);
