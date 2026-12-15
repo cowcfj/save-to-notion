@@ -163,12 +163,17 @@ describe('CI policy contract', () => {
     const { testMatch } = await importRootConfig('jest.native-esm.config.js');
     expect(testMatch.length).toBeGreaterThan(0);
 
-    const prefix = '<rootDir>/';
-    const invalidPaths = testMatch.filter(entry => {
-      if (!entry.startsWith(prefix)) return true;
-      const file = path.join(rootDir, entry.slice(prefix.length));
-      return !fs.statSync(file, { throwIfNoEntry: false })?.isFile();
-    });
+    // Compare exact paths so allowlist entries never drive filesystem access.
+    const testFiles = new Set();
+    for (const file of fs.readdirSync(path.join(rootDir, 'tests'), {
+      recursive: true,
+      withFileTypes: true,
+    })) {
+      if (!file.isFile()) continue;
+      const relative = path.relative(rootDir, path.join(file.parentPath, file.name));
+      testFiles.add(`<rootDir>/${relative.split(path.sep).join('/')}`);
+    }
+    const invalidPaths = testMatch.filter(entry => !testFiles.has(entry));
     expect(invalidPaths).toEqual([]);
   });
 
