@@ -10,7 +10,7 @@
 
 ## 目錄
 
-[🚀 快速開始](#-快速開始) | [🎬 功能展示](#-功能展示) | [✨ 核心功能](#-核心功能) | [📖 使用指南](#-使用指南) | [🛠️ 技術特性](#-技術特性) | [🔧 開發說明](#-開發說明) | [🤝 貢獻](#-貢獻)
+[🚀 快速開始](#-快速開始) | [🎬 功能展示](#-功能展示) | [✨ 核心功能](#-核心功能) | [📖 使用指南](#-使用指南) | [🛠️ 技術架構](#-技術架構) | [🔧 開發說明](#-開發說明) | [🤝 貢獻](#-貢獻)
 
 ### 📦 最新更新
 
@@ -175,45 +175,63 @@
 
 ---
 
-## 🛠️ 技術架構
-
-### 擴展標準與協作模式
-
-- **Manifest V3**：使用最新的 Chrome 擴展標準
-- **ES6 模組化**：核心系統已重構為獨立模組，提升可維護性
-
-### 智能注入策略
-
-- **Preloader**：`< 5KB` 全域注入，負責快捷鍵監聯與性能預熱
-- **按需載入**：主程式僅在需要時載入，大幅降低記憶體佔用
+## 🛠 技術架構
 
 ### 核心技術
 
-- **Range API**：精確的文本位置記錄和恢復
-- **URL 正規化**：移除追蹤參數（`utm_*`、`gclid`、`fbclid` 等）
+擴充功能採用 [Manifest V3](manifest.json)。專案根目錄的 [package.json](package.json) 設定了 `"type": "module"`，原始碼以 ES Modules（ESM）組織。Rollup 依 Chrome 載入各模組的方式，分別產生 ES 模組或可獨立執行的腳本（IIFE）。
 
----
+標註功能使用 Range API 記錄及還原文字位置。儲存網頁時，URL 正規化會移除 `utm_source`、`utm_medium`、`utm_campaign`、`gclid`、`fbclid` 等已知追蹤參數。
+
+### 系統架構圖
+
+```mermaid
+flowchart LR
+    src["JavaScript 原始碼 · ESM"] --> build["Rollup"]
+    build --> bg["Background Service Worker"]
+    build --> pages["擴充功能頁面"]
+    build --> content["Content Script + Highlighter"]
+    build --> pre["Preloader"]
+    build --> migration["Migration Executor"]
+    bg -. 按需注入 .-> content
+```
+
+### 模組與打包邊界
+
+| 模組               | 輸出格式                       | 職責                                              |
+| ------------------ | ------------------------------ | ------------------------------------------------- |
+| Background         | 獨立 ES 模組                   | 處理訊息、Notion API 請求、儲存與腳本注入         |
+| 擴充功能頁面       | ES 模組，頁面之間可共用 chunks | 提供 Popup、Options、Sidepanel 等介面             |
+| Content Script     | 單檔 IIFE                      | 提取及轉換網頁內容，載入 Highlighter 提供標註功能 |
+| Preloader          | 單檔 IIFE                      | 監聽快捷鍵並預先快取文章節點                      |
+| Migration Executor | 單檔 IIFE                      | 執行舊版資料遷移                                  |
+
+### 智能注入策略
+
+Chrome 依 `manifest.json` 在符合條件的 HTTP 和 HTTPS 網頁載入 `dist/preloader.js`。需要擷取內容或啟用標註時，Background 才按需注入 `dist/content.bundle.js`。Highlighter 已包含在這個檔案內。
 
 ### 項目結構
 
 ```
-notion-chrome/
+save-to-notion/
 ├── .github/               # CI 與 workflow（ci.yml、release-please.yml）
 ├── manifest.json          # 擴展配置與權限（Manifest V3）
-├── rollup/                # Rollup 構建配置（all/content/background/migration + shared factories）
+├── rollup/                # all.config.mjs 整合 background、pages、content、preloader、migration
 ├── dist/                  # 打包產物
-│   ├── preloader.js              # 全域輕量預載腳本
-│   ├── content.bundle.js         # Content Script 統一打包版
+│   ├── preloader.js              # 輕量預載腳本
+│   ├── content.bundle.js         # 內容擷取與 Highlighter
 │   ├── migration-executor.js     # Migration 執行入口
 │   ├── scripts/background.js     # Background service worker bundle
-│   └── pages/                    # Extension pages final entry points
+│   └── pages/                    # 擴充功能頁面入口及共用模組
+│       ├── shared/               # 頁面共用的 chunks
 │       ├── popup.js
 │       ├── options.js
 │       ├── sidepanel.js
 │       ├── onboarding.js
 │       ├── update-notification.js
 │       └── auth.js
-├── pages/                 # 擴展頁面集合（popup / sidepanel / options / onboarding / update-notification）
+├── pages/                 # 擴充功能頁面
+│   ├── auth/              # 帳號登入回呼頁面
 │   ├── popup/             # 彈出窗口 UI（處理 API 調用與 DOM 更新）
 │   ├── sidepanel/         # 側邊欄 UI（常駐顯示保存狀態、支援快速操作與頁面同步）
 │   ├── options/           # 設置頁面 UI（模塊化設置邏輯：Auth, DataSource, Storage 等）
@@ -229,22 +247,20 @@ notion-chrome/
 │   │   ├── index.js       # 入口文件
 │   │   ├── extractors/    # 提取層 (ContentExtractor, ReadabilityAdapter, ImageCollector 等)
 │   │   ├── converters/    # 轉換層 (ConverterFactory, DomConverter)
-│   │   └── adapters/      # 適配層 (整合 Readability.js 等)
+│   │   └── sanitizers/    # 清理擷取的 HTML
 │   ├── config/            # 跨模組共享配置 (shared constants, DOM selectors, runtime actions, storage keys)
-│   ├── highlighter/       # 基於 CSS Highlight API 的新一代標註引擎 (產出: dist/highlighter-v2.bundle.js)
-│   │   ├── core/          # 核心模組 (Range, HighlightManager, Storage 等)
+│   ├── highlighter/       # 基於 CSS Highlight API 的標註引擎，與內容擷取一起打包
+│   │   ├── core/          # 核心模組 (Range, HighlightManager, HighlightStorage 等)
 │   │   ├── ui/            # Content UI (Floating Rail, legacy Toolbar fallback, components, styles)
 │   │   └── utils/         # 工具模組 (color, dom, textSearch 等)
 │   ├── performance/       # 性能優化模組
-│   └── utils/             # 工具模組 (Logger, Security, ErrorHandler, ImageUtils)
+│   └── utils/             # 工具模組 (Logger, securityUtils, ErrorHandler, imageUtils)
 ├── icons/                 # 圖標
 ├── promo-images/          # 宣傳圖片（Chrome Web Store）
-├── tests/                 # 測試文件（2500+ tests）
+├── tests/                 # 單元、整合、契約及端到端測試
 ├── README.md              # 用戶說明
 └── CHANGELOG.md           # 版本變更記錄
 ```
-
----
 
 ---
 
@@ -253,110 +269,70 @@ notion-chrome/
 ### 項目設置
 
 ```bash
-# 克隆倉庫
 git clone https://github.com/cowcfj/save-to-notion.git
 cd save-to-notion
-
-# 安裝依賴（會自動執行構建）
 npm install
-# → postinstall hook 會自動執行 npm run build
-# → dist/highlighter-v2.bundle.js 與 dist/content.bundle.js 自動生成
-
-# 產生本地測試用的最小 unpacked extension
 npm run package:local-unpacked
-
-# 或直接更新可載入的本地測試 extension
-npm run ext
-
-# 載入 Chrome Extension
-# Chrome → 擴展程式 → 開啟開發者模式 → 載入未封裝項目 → 選擇 .tmp/extension-unpacked
 ```
+
+`npm install` 會透過 `postinstall` 準備 `scripts/config/env/build.js` 並執行 `npm run build`。打包指令會把 `dist/` 和擴充功能所需的其他檔案複製到 `.tmp/extension-unpacked/`。
+
+開啟 `chrome://extensions/`，啟用「開發人員模式」，點選「載入未封裝項目」，選取 **`.tmp/extension-unpacked/`**。請勿直接載入專案根目錄，以免將開發依賴和測試產物一併載入。
+
+若要固定本地擴充功能 ID，可在打包前將開發用公鑰放到 `$HOME/.config/notion-chrome/dev-extension-public-key.txt`。
 
 ### 開發模式
 
-```bash
-# 🔥 推薦：實時編譯（同時監控 Highlighter 與 Content Script）
-npm run dev
-# 或 npm run build:watch
+**持續開發**
 
-# 修改源碼 (scripts/highlighter/ 或 scripts/content/)
-# → 自動重新打包到 dist/
-# → 重新載入 Extension 即可看到變更
+1. 在第一個終端執行 `npm run dev`，讓 Rollup 監看原始碼並更新 `dist/`。
+2. 每次修改後，等建置完成，在另一個終端執行 `npm run package:local-unpacked`，更新 Chrome 載入的副本。
+3. 在 `chrome://extensions/` 重新載入擴充功能。若變更涉及網頁注入腳本，也請重新整理測試網頁。
 
-# 一次性構建（開發版本，未壓縮）
-npm run build
+**一次性建置與打包**
 
-# 生產構建（Terser 壓縮）
-npm run build:prod
-
-# 生產構建 + bundle 分析報告
-npm run build:prod:analyze
-
-# 產生本地測試用的最小 unpacked extension
-npm run package:local-unpacked
-
-# 運行測試
-npm test
-# 若要直接執行 npx jest，請先跑 npm install，確保 scripts/config/env/build.js 已由 postinstall 生成
-
-# 代碼檢查
-npm run lint
-```
-
-### 構建說明
-
-**自動構建機制**：
-
-- ✅ `npm install` 後自動執行 `npm run build`
-- ✅ `npm run package:local-unpacked` 可生成本地測試用的最小載入目錄（完全排除 `scripts/` 原始碼，大幅減少 package 體積，消除雙軌）
-- ✅ `dist/` 目錄不被追蹤（在 `.gitignore` 中）
-
-**開發時的最佳實踐**：
-
-```bash
-# 1. 開啟實時編譯（推薦，會自動涵蓋所有 pages 打包）
-npm run dev
-
-# 2. 修改代碼（可修改 content script、highlighter、或頁面 JS）
-vim scripts/highlighter/core/Range.js
-# 或修改頁面 JS
-vim pages/popup/popup.js
-
-# 3. 查看 Terminal 確認重新打包
-# ✅ created dist/content.bundle.js in 40ms
-# ✅ created dist/pages in 530ms
-
-# 4. 重新載入 Extension（Chrome Extension 頁面點擊刷新圖標）
-```
-
-**本地載入建議**：
-
-- `MUST` 載入 `.tmp/extension-unpacked`
-- `MUST NOT` 直接載入 repo root
-- 建議日常使用 `npm run ext` 更新本地測試 extension
-- 原因：repo root 會把 `node_modules`、`docs`、`coverage`、`.git` 等大型目錄一併算進 Chrome 顯示的擴展大小，誤導本地體積與效能判讀
-- 若要固定本地測試 extension ID，可將 dev public key 放在 `$HOME/.config/notion-chrome/dev-extension-public-key.txt`
+執行 `npm run ext` 即可依序完成生產建置和本地打包。完成後，依上方步驟重新載入擴充功能。
 
 ### 構建流程
 
-本項目使用 **Rollup** 進行模組打包：
+[Rollup 建置入口](rollup/all.config.mjs) 整合五組設定。以下指令只更新建置產物，若要在 Chrome 測試，請再執行 `npm run package:local-unpacked`。
 
-- **開發環境**：`npm run build:watch`
-  - 實時監控文件變更
-  - 不壓縮代碼
-  - inline source map
+| 指令                         | 用途                                                          |
+| ---------------------------- | ------------------------------------------------------------- |
+| `npm run build`              | 執行一次開發建置                                              |
+| `npm run build:watch`        | 持續監看檔案變更，與 `npm run dev` 相同                       |
+| `npm run build:prod`         | 使用 Terser 壓縮生產版本                                      |
+| `npm run build:prod:analyze` | 執行生產建置，並在 `.tmp/bundle-analysis/` 產生 HTML 分析報告 |
 
-- **生產環境**：`npm run build:prod`
-  - Terser 壓縮（-91% 體積）
-  - Migration bundle 不產出 production sourcemap
-  - 保留 console.log（除錯用）
-  - 保留關鍵全局變數
+### 測試架構
 
-- **分析模式**：`npm run build:prod:analyze`
-  - 產出 `.tmp/bundle-analysis/*.html`
-  - 用於檢查 bundle 組成與體積來源
+日常開發使用 SWC Jest。正式覆蓋率由 Native ESM V8 收集。Native Default 只用於診斷，Playwright 則在 Chromium 中驗證擴充功能。
 
-**構建配置**：`rollup.config.mjs`
+```mermaid
+flowchart LR
+    tests["測試"] --> swc["SWC Jest"]
+    tests --> v8["Native ESM V8"]
+    tests --> diag["Native Default"]
+    tests --> pw["Playwright"]
+    swc --> correctness["單元、整合與 PR 相關測試"]
+    v8 --> hits["正式覆蓋率與指定行驗證"]
+    hits -->|CI 上傳| codecov["Codecov"]
+    diag --> modules["無轉譯模組載入診斷"]
+    pw --> browser["Chromium 端到端測試"]
+```
+
+### 測試與品質檢查指令
+
+| 指令                    | 用途                                                                                  |
+| ----------------------- | ------------------------------------------------------------------------------------- |
+| `npm test`              | 執行預設的 [SWC Jest 測試](jest.config.js)                                            |
+| `npm run test:quick`    | 只執行與本地變更相關的 SWC 測試                                                       |
+| `npm run test:coverage` | 以 [Native ESM V8](jest.native-esm.config.js) 產生正式覆蓋率報告，驗證指定行是否命中  |
+| `npm run test:native`   | 以 [Native Default](jest.native-default.config.js) 檢查指定測試能否在無轉譯環境下執行 |
+| `npm run test:e2e`      | 先執行生產建置，再用 [Playwright](playwright.config.js) 執行 Chromium 測試            |
+| `npm run lint`          | 執行 ESLint 檢查                                                                      |
+
+PR 需要跑測試時，[CI 工作流程](.github/workflows/ci.yml) 會合併直接修改的測試和其他相關測試，一次執行 SWC Jest。[Coverage Gate](.github/workflows/coverage-gate.yml) 使用 `npm run test:ci`，與本地 `npm run test:coverage` 執行相同的覆蓋率及指定行檢查。驗證通過後，CI 會將 `coverage/native-esm/lcov.info` 上傳至 Codecov。
 
 ### 🔌 自訂 Notion OAuth (適用於二次開發)
 
@@ -387,7 +363,7 @@ vim pages/popup/popup.js
        EXTENSION_API_KEY: 'your-custom-header-key', // 👈 步驟 1 自訂的防濫用過濾值，會以 `X-Extension-Key` Header 送出。注意它隨擴充功能公開打包、非真正 secret，僅用於擋廉價濫用。
      });
      ```
-4. **重新打包並載入**：若您處於 `npm run dev` 開發模式，存檔後即會自動重新打包。刷新擴充功能後，即可在設定頁中看到生效的 OAuth 登入選項。
+4. **重新打包並載入**：存檔後，依照[開發模式](#開發模式)的步驟更新本地套件並重新載入擴充功能，即可在設定頁中看到生效的 OAuth 登入選項。
 
 ---
 
