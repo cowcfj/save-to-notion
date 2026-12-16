@@ -1,7 +1,8 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
+import { vi } from 'vitest';
 import {
   buildBbcFallbackBlock,
   buildBbcHeadingBlock,
@@ -19,7 +20,7 @@ import {
 
 function makeDeps() {
   return {
-    richTextChunkBuilder: jest.fn(text => [{ type: 'text', text: { content: text } }]),
+    richTextChunkBuilder: vi.fn(text => [{ type: 'text', text: { content: text } }]),
   };
 }
 

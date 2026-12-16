@@ -6,6 +6,7 @@
  * - diffBackupData（新增/衝突/跳過分類、key 順序無關性）
  */
 
+import { vi } from 'vitest';
 import {
   buildImportExecutionPlan,
   diffBackupData,
@@ -20,12 +21,12 @@ describe('storageDataUtils — getAllLocalStorage', () => {
   let mockGet = null;
 
   beforeEach(() => {
-    mockGet = jest.fn();
+    mockGet = vi.fn();
     globalThis.chrome = buildChromeMock(mockGet);
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     delete globalThis.chrome;
   });
 
@@ -318,12 +319,12 @@ describe('getStorageHealthReport', () => {
   let mockGet = null;
 
   beforeEach(() => {
-    mockGet = jest.fn();
+    mockGet = vi.fn();
     globalThis.chrome = buildChromeMock(mockGet);
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     delete globalThis.chrome;
   });
 
@@ -516,12 +517,12 @@ describe('storageDataUtils — Legacy / 輔助函數', () => {
   let mockGet = null;
 
   beforeEach(() => {
-    mockGet = jest.fn();
+    mockGet = vi.fn();
     globalThis.chrome = buildChromeMock(mockGet);
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     delete globalThis.chrome;
   });
 

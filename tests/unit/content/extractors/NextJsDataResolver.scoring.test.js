@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
 import * as NextJsDataResolver from '../../../../scripts/content/extractors/NextJsDataResolver.js';

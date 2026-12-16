@@ -2,9 +2,10 @@
  * Highlighter 整合測試
  * 測試 index.js 純 API 入口與各模組的整合。
  *
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
+import { vi } from 'vitest';
 import {
   setupHighlighter,
   initHighlighter,
@@ -40,14 +41,14 @@ describe('Highlighter Integration Tests', () => {
 
     // Mock window globals
     globalThis.Logger = {
-      debug: jest.fn(),
-      success: jest.fn(),
-      start: jest.fn(),
-      ready: jest.fn(),
-      info: jest.fn(),
-      log: jest.fn(),
-      error: jest.fn(),
-      warn: jest.fn(),
+      debug: vi.fn(),
+      success: vi.fn(),
+      start: vi.fn(),
+      ready: vi.fn(),
+      info: vi.fn(),
+      log: vi.fn(),
+      error: vi.fn(),
+      warn: vi.fn(),
     };
 
     // 注意：不需要 mock window.HighlightStorageGateway
@@ -57,7 +58,7 @@ describe('Highlighter Integration Tests', () => {
     globalThis.chrome = {
       runtime: {
         id: 'test-extension-id',
-        sendMessage: jest.fn((msg, sendResponse) => {
+        sendMessage: vi.fn((msg, sendResponse) => {
           if (sendResponse) {
             sendResponse({ success: true });
           }
@@ -67,17 +68,17 @@ describe('Highlighter Integration Tests', () => {
       storage: {
         local: {
           // Chrome Storage API 使用 callback 風格（非 error-first 模式）
-          get: jest.fn((keys, callback) => {
+          get: vi.fn((keys, callback) => {
             if (callback) {
               callback({});
             }
           }),
-          set: jest.fn((data, callback) => {
+          set: vi.fn((data, callback) => {
             if (callback) {
               callback();
             }
           }),
-          remove: jest.fn((keys, callback) => {
+          remove: vi.fn((keys, callback) => {
             if (callback) {
               callback();
             }
@@ -96,7 +97,7 @@ describe('Highlighter Integration Tests', () => {
     // Mock requestIdleCallback (not available in jsdom)
     globalThis.requestIdleCallback =
       globalThis.requestIdleCallback ||
-      jest.fn((callback, _options) => {
+      vi.fn((callback, _options) => {
         const timeoutId = setTimeout(() => {
           callback({
             didTimeout: false,
@@ -108,20 +109,20 @@ describe('Highlighter Integration Tests', () => {
 
     globalThis.cancelIdleCallback =
       globalThis.cancelIdleCallback ||
-      jest.fn(id => {
+      vi.fn(id => {
         clearTimeout(id);
       });
 
     // Mock normalizeUrl (required by HighlightMigration)
     // Note: window.location is already provided by jsdom
-    globalThis.normalizeUrl = jest.fn(url => url);
+    globalThis.normalizeUrl = vi.fn(url => url);
 
     // Clear window.HighlighterV2 if exists
     delete globalThis.HighlighterV2;
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   describe('Module Exports', () => {
@@ -211,7 +212,7 @@ describe('Highlighter Integration Tests', () => {
     });
 
     test('should handle chrome.runtime.sendMessage errors gracefully', () => {
-      globalThis.chrome.runtime.sendMessage = jest.fn((msg, callback) => {
+      globalThis.chrome.runtime.sendMessage = vi.fn((msg, callback) => {
         globalThis.chrome.runtime.lastError = { message: 'Test error' };
         if (callback) {
           callback();
@@ -236,7 +237,7 @@ describe('Highlighter Integration Tests', () => {
       range.setEnd(textNode, 4);
 
       // Add highlight
-      const applyHighlightSpy = jest.spyOn(manager, 'applyHighlightAPI').mockReturnValue(true);
+      const applyHighlightSpy = vi.spyOn(manager, 'applyHighlightAPI').mockReturnValue(true);
       try {
         const id = manager.addHighlight(range, 'yellow');
         expect(typeof id).toBe('string');
@@ -264,10 +265,10 @@ describe('Highlighter Integration Tests', () => {
       document.body.innerHTML = '<p>First paragraph</p><p>Second paragraph</p>';
       const manager = initHighlighter();
       await manager.initializationComplete;
-      const applyHighlightSpy = jest.spyOn(manager, 'applyHighlightAPI').mockReturnValue(true);
+      const applyHighlightSpy = vi.spyOn(manager, 'applyHighlightAPI').mockReturnValue(true);
       const getHighlightObjectSpy =
         manager.styleManager &&
-        jest.spyOn(manager.styleManager, 'getHighlightObject').mockReturnValue({ add: jest.fn() });
+        vi.spyOn(manager.styleManager, 'getHighlightObject').mockReturnValue({ add: vi.fn() });
 
       try {
         // Add first highlight
@@ -376,10 +377,10 @@ describe('Highlighter Integration Tests', () => {
       await manager.initializationComplete;
 
       // Mock window.find
-      globalThis.find = jest.fn(() => true);
-      globalThis.getSelection = jest.fn(() => ({
-        removeAllRanges: jest.fn(),
-        getRangeAt: jest.fn(() => {
+      globalThis.find = vi.fn(() => true);
+      globalThis.getSelection = vi.fn(() => ({
+        removeAllRanges: vi.fn(),
+        getRangeAt: vi.fn(() => {
           const range = document.createRange();
           const textNode = document.querySelector('p').firstChild;
           range.setStart(textNode, 5);
@@ -393,7 +394,7 @@ describe('Highlighter Integration Tests', () => {
       const range = findTextInPage('this');
       // findTextInPage 可能返回 null，需要適當處理
       expect(range).not.toBeNull();
-      const applyHighlightSpy = jest.spyOn(manager, 'applyHighlightAPI').mockReturnValue(true);
+      const applyHighlightSpy = vi.spyOn(manager, 'applyHighlightAPI').mockReturnValue(true);
       try {
         const id = manager.addHighlight(range, 'red');
         expect(id).not.toBeNull();
@@ -417,10 +418,8 @@ describe('Highlighter Integration Tests', () => {
       expect(manager.currentColor).toBe('blue'); // Should not change
     });
 
-    // SKIP: 此測試在 fake timers 環境下會掛起，需要進一步調查
-    // 可能的問題：MutationObserver 與 fake timers 的兼容性
     test('應整合 DOM 穩定性等待', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       try {
         const stabilityPromise = waitForDOMStability({
           stabilityThresholdMs: 100,
@@ -428,12 +427,12 @@ describe('Highlighter Integration Tests', () => {
         });
 
         // 使用 runAllTimersAsync 來處理所有 pending 的 timers 和 promises
-        await jest.runAllTimersAsync();
+        await vi.runAllTimersAsync();
 
         const isStable = await stabilityPromise;
         expect(isStable).toBe(true);
       } finally {
-        jest.useRealTimers();
+        vi.useRealTimers();
       }
     });
   });
@@ -441,14 +440,17 @@ describe('Highlighter Integration Tests', () => {
   describe('Error Handling', () => {
     test('should handle initialization errors gracefully', async () => {
       // Mock initialize to throw error
-      const originalPrototype = HighlightManager.prototype.initialize;
-      HighlightManager.prototype.initialize = jest.fn().mockRejectedValue(new Error('Init error'));
+      const initializeSpy = vi
+        .spyOn(HighlightManager.prototype, 'initialize')
+        .mockRejectedValue(new Error('Init error'));
 
-      const manager = initHighlighter();
+      try {
+        const manager = initHighlighter();
 
-      await expect(manager.initializationComplete).rejects.toThrow('Init error');
-
-      HighlightManager.prototype.initialize = originalPrototype;
+        await expect(manager.initializationComplete).rejects.toThrow('Init error');
+      } finally {
+        initializeSpy.mockRestore();
+      }
     });
 
     test('should handle invalid ranges', () => {

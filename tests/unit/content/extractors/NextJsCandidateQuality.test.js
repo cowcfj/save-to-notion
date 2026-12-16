@@ -1,5 +1,5 @@
 /**
- * @jest-environment node
+ * @vitest-environment node
  */
 /* eslint-disable security/detect-non-literal-fs-filename -- fixture 讀取先通過 root 驗證；寫入路徑只來自每次測試專用的 mkdtemp 目錄。 */
 

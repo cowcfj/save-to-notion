@@ -1,8 +1,7 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { jest } from '@jest/globals';
 import { RUNTIME_ACTIONS } from '../../../scripts/config/shared/runtimeActions.js';
 import { UI_MESSAGES } from '../../../scripts/config/shared/messages.js';
 import Logger from '../../../scripts/utils/Logger.js';
@@ -12,10 +11,8 @@ import {
   flushAsyncWork,
   LOCAL_INSTALLATION_ID,
   CROSS_INSTALL_SNAPSHOT,
-  setupCloudSyncDom,
-  installChromeMock,
-  setupConfirmDialogMock,
-  spyOnDriveClientDefaults,
+  setupCloudSyncTestEnvironment,
+  teardownCloudSyncTestEnvironment,
   getConfirmDialogMock,
 } from './DriveCloudSyncController.shared.js';
 
@@ -34,22 +31,10 @@ describe('DriveCloudSyncController', () => {
   });
 
   beforeEach(() => {
-    jest.useFakeTimers();
-    setupCloudSyncDom();
-    mockSendMessage = jest.fn().mockResolvedValue({ success: true });
-    installChromeMock(mockSendMessage, {});
-    loggerErrorSpy = jest.spyOn(Logger, 'error').mockImplementation(() => {});
-    loggerWarnSpy = jest.spyOn(Logger, 'warn').mockImplementation(() => {});
-    setupConfirmDialogMock();
-    spyOnDriveClientDefaults();
+    ({ mockSendMessage, loggerErrorSpy, loggerWarnSpy } = setupCloudSyncTestEnvironment(Logger));
   });
 
-  afterEach(() => {
-    jest.runOnlyPendingTimers();
-    jest.useRealTimers();
-    jest.restoreAllMocks();
-    delete globalThis.chrome;
-  });
+  afterEach(teardownCloudSyncTestEnvironment);
 
   describe('Upload preflight cross-install confirm', () => {
     beforeEach(async () => {

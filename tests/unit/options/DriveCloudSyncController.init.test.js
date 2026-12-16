@@ -1,8 +1,8 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 import { RUNTIME_ACTIONS } from '../../../scripts/config/shared/runtimeActions.js';
 import { UI_MESSAGES } from '../../../scripts/config/shared/messages.js';
 import Logger from '../../../scripts/utils/Logger.js';
@@ -15,10 +15,8 @@ import {
   DEFAULT_EMPTY_SNAPSHOT,
   REMOTE_CONNECTED_AT,
   REMOTE_SNAPSHOT_UPDATED_AT,
-  setupCloudSyncDom,
-  installChromeMock,
-  setupConfirmDialogMock,
-  spyOnDriveClientDefaults,
+  setupCloudSyncTestEnvironment,
+  teardownCloudSyncTestEnvironment,
   restoreDriveClientStorageDefaults,
   getConfirmDialogMock,
 } from './DriveCloudSyncController.shared.js';
@@ -43,22 +41,10 @@ describe('DriveCloudSyncController', () => {
   });
 
   beforeEach(() => {
-    jest.useFakeTimers();
-    setupCloudSyncDom();
-    mockSendMessage = jest.fn().mockResolvedValue({ success: true });
-    installChromeMock(mockSendMessage, {});
-    loggerErrorSpy = jest.spyOn(Logger, 'error').mockImplementation(() => {});
-    loggerWarnSpy = jest.spyOn(Logger, 'warn').mockImplementation(() => {});
-    setupConfirmDialogMock();
-    spyOnDriveClientDefaults();
+    ({ mockSendMessage, loggerErrorSpy, loggerWarnSpy } = setupCloudSyncTestEnvironment(Logger));
   });
 
-  afterEach(() => {
-    jest.runOnlyPendingTimers();
-    jest.useRealTimers();
-    jest.restoreAllMocks();
-    delete globalThis.chrome;
-  });
+  afterEach(teardownCloudSyncTestEnvironment);
 
   describe('initCloudSyncController', () => {
     it('sets up all button listeners correctly', async () => {
@@ -645,7 +631,7 @@ describe('DriveCloudSyncController', () => {
     ])('$name', async ({ now, remoteStatus, localMetadata, expectedConnection, renderedEmail }) => {
       expect.hasAssertions();
       if (now) {
-        jest.setSystemTime(new Date(now));
+        vi.setSystemTime(new Date(now));
       }
       driveClient.fetchDriveConnectionStatus.mockResolvedValue(remoteStatus);
       driveClient.getDriveSyncMetadata.mockResolvedValue(localMetadata);
@@ -711,7 +697,7 @@ describe('DriveCloudSyncController', () => {
           connectedAt: '2026-04-21T00:00:00Z',
         });
         driveClient.fetchDriveSnapshotStatus.mockResolvedValueOnce(snapshotStatus);
-        const setSnapshotSpy = jest
+        const setSnapshotSpy = vi
           .spyOn(driveClient, 'setLastKnownRemoteUpdatedAt')
           .mockResolvedValue();
         driveClient.getDriveSyncMetadata.mockResolvedValue(localMetadata);
@@ -736,7 +722,7 @@ describe('DriveCloudSyncController', () => {
         connectedAt: '2026-04-21T00:00:00Z',
       });
       driveClient.fetchDriveSnapshotStatus.mockRejectedValueOnce(new Error('TOKEN_EXPIRED'));
-      const setSnapshotSpy = jest
+      const setSnapshotSpy = vi
         .spyOn(driveClient, 'setLastKnownRemoteUpdatedAt')
         .mockResolvedValue();
       driveClient.getDriveSyncMetadata.mockResolvedValue({
@@ -905,7 +891,7 @@ describe('DriveCloudSyncController', () => {
     });
 
     it('focus 首次連線且本地缺少 connectedAt 時才 fallback 為目前時間', async () => {
-      jest.setSystemTime(new Date('2026-04-22T10:00:00.000Z'));
+      vi.setSystemTime(new Date('2026-04-22T10:00:00.000Z'));
       restoreDriveClientStorageDefaults();
 
       driveClient.fetchDriveConnectionStatus

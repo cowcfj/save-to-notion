@@ -1,26 +1,22 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 
 const loggerMock = {
-  debug: jest.fn(),
-  info: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
-  log: jest.fn(),
+  debug: vi.fn(),
+  info: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+  log: vi.fn(),
 };
 const mockLoggerModule = {
   __esModule: true,
   default: loggerMock,
 };
 
-if (process.env.NODE_OPTIONS?.includes('--experimental-vm-modules')) {
-  jest.unstable_mockModule('../../../../../scripts/utils/Logger.js', () => mockLoggerModule);
-} else {
-  jest.mock('../../../../../scripts/utils/Logger.js', () => mockLoggerModule);
-}
+vi.doMock('../../../../../scripts/utils/Logger.js', () => mockLoggerModule);
 
 let Logger;
 let convertStoryAtoms;
@@ -35,13 +31,13 @@ beforeAll(async () => {
 
 function makeDeps() {
   return {
-    richTextChunkBuilder: jest.fn(text => [{ type: 'text', text: { content: text } }]),
-    stripHtml: jest.fn(html => html.replaceAll(/<[^<>]*>/g, '')),
+    richTextChunkBuilder: vi.fn(text => [{ type: 'text', text: { content: text } }]),
+    stripHtml: vi.fn(html => html.replaceAll(/<[^<>]*>/g, '')),
   };
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
+  vi.clearAllMocks();
 });
 
 describe('StoryAtomsConverter', () => {
@@ -232,7 +228,7 @@ describe('StoryAtomsConverter', () => {
 
     test('rejects an object type without coercing it to a builder key', () => {
       const deps = makeDeps();
-      const toString = jest.fn(() => 'text');
+      const toString = vi.fn(() => 'text');
 
       expect(convertStoryAtoms([{ type: { toString }, content: '應跳過的內容' }], deps)).toEqual(
         []

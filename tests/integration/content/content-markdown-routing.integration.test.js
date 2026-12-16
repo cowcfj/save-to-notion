@@ -1,13 +1,16 @@
+import { vi } from 'vitest';
 import { TECHNICAL_CONTENT_SELECTORS } from '../../../scripts/config/shared/content.js';
 import { ContentExtractor } from '../../../scripts/content/extractors/ContentExtractor.js';
 import { MarkdownExtractor } from '../../../scripts/content/extractors/MarkdownExtractor.js';
 import { parseArticleWithReadability } from '../../../scripts/content/extractors/ReadabilityAdapter.js';
 
-jest.mock('../../../scripts/content/extractors/ReadabilityAdapter.js', () => {
-  const adapter = jest.requireActual('../../../scripts/content/extractors/ReadabilityAdapter.js');
+vi.mock('../../../scripts/content/extractors/ReadabilityAdapter.js', async () => {
+  const adapter = await vi.importActual(
+    '../../../scripts/content/extractors/ReadabilityAdapter.js'
+  );
   return {
     ...adapter,
-    parseArticleWithReadability: jest.fn(adapter.parseArticleWithReadability),
+    parseArticleWithReadability: vi.fn(adapter.parseArticleWithReadability),
   };
 });
 
@@ -21,15 +24,15 @@ beforeEach(() => {
   document.title = '海岸步道';
 });
 
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => vi.restoreAllMocks());
 
 describe.each(['extract', 'extractAsync'])('ContentExtractor.%s', method => {
   let querySelectorAll;
   let querySelector;
 
   beforeEach(() => {
-    querySelectorAll = jest.spyOn(document, 'querySelectorAll');
-    querySelector = jest.spyOn(document, 'querySelector');
+    querySelectorAll = vi.spyOn(document, 'querySelectorAll');
+    querySelector = vi.spyOn(document, 'querySelector');
   });
 
   function expectMarkdownQueries(groupCount, individualSelectors) {

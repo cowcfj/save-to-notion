@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -108,7 +108,7 @@ describe('Sidepanel current view', () => {
   });
 
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   describe('Initialization', () => {
@@ -592,7 +592,7 @@ describe('Sidepanel current view', () => {
       chrome.storage.local.get.mockRejectedValue(error);
 
       onStorageChanged({ 'highlights_https://sync.me': { newValue: {} } }, 'local');
-      await jest.runOnlyPendingTimersAsync();
+      await vi.runOnlyPendingTimersAsync();
 
       const refreshBadgeCall = Logger.error.mock.calls.find(
         ([message]) => message === '[SidePanel] refreshUnsyncedBadge failed after storage change'

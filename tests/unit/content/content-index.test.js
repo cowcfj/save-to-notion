@@ -1,6 +1,8 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
+
+import { vi } from 'vitest';
 
 const CONTENT_INDEX_MODULE = '../../../scripts/content/index.js';
 const CONTENT_EXTRACTOR_MODULE = '../../../scripts/content/extractors/ContentExtractor.js';
@@ -21,27 +23,27 @@ let DATA_SOURCE_MESSAGES;
 let UI_MESSAGES;
 
 const createLoggerMock = () => ({
-  log: jest.fn(),
-  info: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
-  debug: jest.fn(),
-  success: jest.fn(),
-  start: jest.fn(),
-  ready: jest.fn(),
+  log: vi.fn(),
+  info: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+  debug: vi.fn(),
+  success: vi.fn(),
+  start: vi.fn(),
+  ready: vi.fn(),
 });
 
 const createContentMocks = () => {
   ContentExtractor = {
-    extractAsync: jest.fn(),
+    extractAsync: vi.fn(),
   };
   ConverterFactory = {
-    getConverter: jest.fn(),
+    getConverter: vi.fn(),
   };
   ImageCollector = {
-    collectAdditionalImages: jest.fn(),
+    collectAdditionalImages: vi.fn(),
   };
-  mergeUniqueImages = jest.fn();
+  mergeUniqueImages = vi.fn();
   Logger = createLoggerMock();
 };
 
@@ -65,22 +67,16 @@ const registerContentMocks = async () => {
   });
   const highlighterEntryAutoInitFactory = () => ({});
 
-  jest.doMock(CONTENT_EXTRACTOR_MODULE, contentExtractorFactory);
-  jest.doMock(CONVERTER_FACTORY_MODULE, converterFactory);
-  jest.doMock(IMAGE_COLLECTOR_MODULE, imageCollectorFactory);
-  jest.doMock(IMAGE_UTILS_MODULE, imageUtilsFactory);
-  jest.doMock(LOGGER_MODULE, loggerFactory);
-  jest.doMock(HIGHLIGHTER_ENTRY_AUTO_INIT_MODULE, highlighterEntryAutoInitFactory);
-  jest.unstable_mockModule(CONTENT_EXTRACTOR_MODULE, contentExtractorFactory);
-  jest.unstable_mockModule(CONVERTER_FACTORY_MODULE, converterFactory);
-  jest.unstable_mockModule(IMAGE_COLLECTOR_MODULE, imageCollectorFactory);
-  jest.unstable_mockModule(IMAGE_UTILS_MODULE, imageUtilsFactory);
-  jest.unstable_mockModule(LOGGER_MODULE, loggerFactory);
-  jest.unstable_mockModule(HIGHLIGHTER_ENTRY_AUTO_INIT_MODULE, highlighterEntryAutoInitFactory);
+  vi.doMock(CONTENT_EXTRACTOR_MODULE, contentExtractorFactory);
+  vi.doMock(CONVERTER_FACTORY_MODULE, converterFactory);
+  vi.doMock(IMAGE_COLLECTOR_MODULE, imageCollectorFactory);
+  vi.doMock(IMAGE_UTILS_MODULE, imageUtilsFactory);
+  vi.doMock(LOGGER_MODULE, loggerFactory);
+  vi.doMock(HIGHLIGHTER_ENTRY_AUTO_INIT_MODULE, highlighterEntryAutoInitFactory);
 };
 
 const prepareContentModuleMocks = async () => {
-  jest.resetModules();
+  vi.resetModules();
   createContentMocks();
   await registerContentMocks();
 };
@@ -99,7 +95,7 @@ const loadContentEntrypoint = async ({ resetMocks = true } = {}) => {
 
   const allHandlers = globalThis.chrome.runtime.onMessage.addListener.mock.calls.map(c => c[0]);
   const messageHandler = allHandlers.find(h => {
-    const mockSend = jest.fn();
+    const mockSend = vi.fn();
     const result = h({ action: 'PING' }, {}, mockSend);
     return result === true && mockSend.mock.calls.length > 0;
   });
@@ -152,7 +148,7 @@ function mockReadabilityExtraction({
   });
 
   const mockConverter = {
-    convert: jest.fn().mockReturnValue([{ object: 'block', type: 'paragraph' }]),
+    convert: vi.fn().mockReturnValue([{ object: 'block', type: 'paragraph' }]),
     imageCount: 0,
   };
   ConverterFactory.getConverter.mockReturnValue(mockConverter);
@@ -177,27 +173,29 @@ describe('Content Script Entry (index.js)', () => {
     globalThis.chrome = {
       runtime: {
         onMessage: {
-          addListener: jest.fn(),
+          addListener: vi.fn(),
         },
-        sendMessage: jest.fn(),
+        sendMessage: vi.fn(),
         lastError: null,
         getManifest: () => ({ version_name: 'dev' }),
       },
     };
 
     // Mock document.querySelector
-    jest.spyOn(document, 'querySelector').mockImplementation(() => null);
+    vi.spyOn(document, 'querySelector').mockImplementation(() => null);
 
     // Mock DOMParser
-    globalThis.DOMParser = jest.fn().mockImplementation(() => ({
-      parseFromString: jest.fn().mockImplementation(() => ({
-        body: 'mock-body',
-      })),
-    }));
+    globalThis.DOMParser = vi.fn(
+      class {
+        parseFromString = vi.fn(() => ({
+          body: 'mock-body',
+        }));
+      }
+    );
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   test('content default page title uses centralized zh-TW fallback copy', () => {
@@ -206,7 +204,7 @@ describe('Content Script Entry (index.js)', () => {
   });
 
   test('createHandledRejectedPromise 在回傳前應先標記 rejection 已處理', async () => {
-    const catchSpy = jest.spyOn(Promise.prototype, 'catch');
+    const catchSpy = vi.spyOn(Promise.prototype, 'catch');
     const error = new Error('boom');
 
     const promise = createHandledRejectedPromise(error);
@@ -240,9 +238,9 @@ describe('Content Script Entry (index.js)', () => {
     };
 
     beforeEach(async () => {
-      sendMessageMock = jest.fn();
-      globalThis.chrome.runtime.onMessage.addListener = jest.fn();
-      globalThis.chrome.runtime.onMessage.removeListener = jest.fn();
+      sendMessageMock = vi.fn();
+      globalThis.chrome.runtime.onMessage.addListener = vi.fn();
+      globalThis.chrome.runtime.onMessage.removeListener = vi.fn();
       globalThis.chrome.runtime.sendMessage = sendMessageMock;
 
       // Setup event responder to simulate preloader cache
@@ -266,7 +264,7 @@ describe('Content Script Entry (index.js)', () => {
     });
 
     function dispatchMessage(message) {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const result = messageHandler(message, {}, sendResponse);
 
       return { result, sendResponse };
@@ -286,7 +284,7 @@ describe('Content Script Entry (index.js)', () => {
     }
 
     test('PING 應該返回正確的元數據', () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       messageHandler({ action: 'PING' }, {}, sendResponse);
 
       expect(sendResponse).toHaveBeenCalledWith(
@@ -299,7 +297,7 @@ describe('Content Script Entry (index.js)', () => {
     });
 
     test('[REGRESSION] malformed runtime messages should be ignored without throwing', () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       expect(() => {
         messageHandler(null, {}, sendResponse);
@@ -317,7 +315,7 @@ describe('Content Script Entry (index.js)', () => {
     ])('$title', async ({ action }) => {
       delete globalThis.HighlighterV2;
       const railReady = createDeferred();
-      const showMock = jest.fn();
+      const showMock = vi.fn();
       globalThis.__NOTION_RAIL_READY__ = railReady.promise;
 
       const { result, sendResponse } = dispatchAction(action);
@@ -339,8 +337,8 @@ describe('Content Script Entry (index.js)', () => {
     });
 
     test('SHOW_FLOATING_RAIL 應優先使用 undismiss 喚回 dismissed rail', () => {
-      const undismissMock = jest.fn();
-      const showMock = jest.fn();
+      const undismissMock = vi.fn();
+      const showMock = vi.fn();
       globalThis.HighlighterV2 = {
         rail: {
           stateManager: { isDismissed: true },
@@ -358,7 +356,7 @@ describe('Content Script Entry (index.js)', () => {
     });
 
     test('[REGRESSION] SHOW_FLOATING_RAIL 在 ready rail 缺少 show 時應返回初始化失敗', async () => {
-      const undismissMock = jest.fn();
+      const undismissMock = vi.fn();
       globalThis.__NOTION_RAIL_READY__ = Promise.resolve({
         success: true,
         rail: { undismiss: undismissMock },
@@ -376,19 +374,19 @@ describe('Content Script Entry (index.js)', () => {
     test.each([
       {
         title: '[REGRESSION] SHOW_FLOATING_RAIL 在現有 rail 顯示失敗時應返回安全 fallback 訊息',
-        show: jest.fn(() => {
+        show: vi.fn(() => {
           throw new Error('rail show failed');
         }),
       },
       {
         title:
           '[REGRESSION] SHOW_FLOATING_RAIL 在現有 rail 的 async show reject 時應返回安全 fallback 訊息',
-        show: jest.fn().mockRejectedValue(new Error('async rail show failed')),
+        show: vi.fn().mockRejectedValue(new Error('async rail show failed')),
       },
       {
         title:
           '[REGRESSION] SHOW_FLOATING_RAIL 在現有 rail 拋出無 message 的 Error 時應回傳安全 fallback 訊息',
-        show: jest.fn(() => {
+        show: vi.fn(() => {
           const railError = new Error('unused');
           delete railError.message;
           railError.reason = 'rail show failed';
@@ -438,9 +436,9 @@ describe('Content Script Entry (index.js)', () => {
 
     test('[REGRESSION] ACTIVATE_FLOATING_RAIL_HIGHLIGHT 應先喚回 dismissed 的 ready rail 再啟動標註', async () => {
       const railReady = createDeferred();
-      const showMock = jest.fn();
-      const undismissMock = jest.fn();
-      const activateHighlightingMock = jest.fn();
+      const showMock = vi.fn();
+      const undismissMock = vi.fn();
+      const activateHighlightingMock = vi.fn();
       globalThis.__NOTION_RAIL_READY__ = railReady.promise;
 
       const { result, sendResponse } = dispatchAction(activateFloatingRailAction);
@@ -470,9 +468,9 @@ describe('Content Script Entry (index.js)', () => {
     });
 
     test('ACTIVATE_FLOATING_RAIL_HIGHLIGHT 在現有 dismissed rail 可用時應先喚回再啟動標註', () => {
-      const showMock = jest.fn();
-      const undismissMock = jest.fn();
-      const activateHighlightingMock = jest.fn();
+      const showMock = vi.fn();
+      const undismissMock = vi.fn();
+      const activateHighlightingMock = vi.fn();
       globalThis.HighlighterV2 = {
         rail: {
           stateManager: { isDismissed: true },
@@ -491,12 +489,12 @@ describe('Content Script Entry (index.js)', () => {
     });
 
     test('[REGRESSION] ACTIVATE_FLOATING_RAIL_HIGHLIGHT 在現有 rail 啟動失敗時應返回安全 fallback 訊息', () => {
-      const activateHighlightingMock = jest.fn(() => {
+      const activateHighlightingMock = vi.fn(() => {
         throw new Error('activate failed');
       });
       globalThis.HighlighterV2 = {
         rail: {
-          show: jest.fn(),
+          show: vi.fn(),
           activateHighlighting: activateHighlightingMock,
         },
       };
@@ -511,7 +509,7 @@ describe('Content Script Entry (index.js)', () => {
       expect.hasAssertions();
       globalThis.HighlighterV2 = {
         rail: {
-          show: jest.fn(),
+          show: vi.fn(),
         },
       };
 
@@ -538,7 +536,7 @@ describe('Content Script Entry (index.js)', () => {
           Promise.resolve({
             success: true,
             rail: {
-              show: jest.fn(),
+              show: vi.fn(),
             },
           }),
         response: {
@@ -553,8 +551,8 @@ describe('Content Script Entry (index.js)', () => {
           Promise.resolve({
             success: true,
             rail: {
-              show: jest.fn(),
-              activateHighlighting: jest.fn().mockRejectedValue(new Error('async activate failed')),
+              show: vi.fn(),
+              activateHighlighting: vi.fn().mockRejectedValue(new Error('async activate failed')),
             },
           }),
         response: railOperationFailure,
@@ -585,14 +583,14 @@ describe('Content Script Entry (index.js)', () => {
     });
 
     test('REMOVE_HIGHLIGHT_DOM 應呼叫 manager.removeHighlight', () => {
-      const removeHighlight = jest.fn().mockReturnValue(true);
+      const removeHighlight = vi.fn().mockReturnValue(true);
       globalThis.HighlighterV2 = {
         manager: {
           removeHighlight,
         },
       };
 
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const result = messageHandler(
         { action: 'REMOVE_HIGHLIGHT_DOM', highlightId: 'hl-123' },
         {},
@@ -608,7 +606,7 @@ describe('Content Script Entry (index.js)', () => {
 
     test('REMOVE_HIGHLIGHT_DOM 在 Highlighter 尚未初始化時應回傳錯誤', () => {
       delete globalThis.HighlighterV2;
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       messageHandler(
         { action: 'REMOVE_HIGHLIGHT_DOM', highlightId: 'hl-undefined' },
@@ -633,12 +631,12 @@ describe('Content Script Entry (index.js)', () => {
     test('REMOVE_HIGHLIGHT_DOM 在 removeHighlight 拋錯時應回傳錯誤', () => {
       globalThis.HighlighterV2 = {
         manager: {
-          removeHighlight: jest.fn(() => {
+          removeHighlight: vi.fn(() => {
             throw new Error('remove failed');
           }),
         },
       };
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       messageHandler({ action: 'REMOVE_HIGHLIGHT_DOM', highlightId: 'hl-error' }, {}, sendResponse);
 
@@ -678,8 +676,8 @@ describe('Content Script Entry (index.js)', () => {
 
     test('應該處理重放事件', async () => {
       const rail = {
-        show: jest.fn(),
-        activateHighlighting: jest.fn(),
+        show: vi.fn(),
+        activateHighlighting: vi.fn(),
       };
       globalThis.HighlighterV2 = { rail };
 
@@ -709,9 +707,9 @@ describe('Content Script Entry (index.js)', () => {
     test('重放 shortcut 事件應使用標準 rail reveal flow 喚回 dismissed rail', async () => {
       const rail = {
         stateManager: { isDismissed: true },
-        undismiss: jest.fn(),
-        show: jest.fn(),
-        activateHighlighting: jest.fn(),
+        undismiss: vi.fn(),
+        show: vi.fn(),
+        activateHighlighting: vi.fn(),
       };
       globalThis.HighlighterV2 = { rail };
 
@@ -731,8 +729,8 @@ describe('Content Script Entry (index.js)', () => {
       const undismissDeferred = createDeferred();
       const rail = {
         stateManager: { isDismissed: true },
-        undismiss: jest.fn(() => undismissDeferred.promise),
-        activateHighlighting: jest.fn(),
+        undismiss: vi.fn(() => undismissDeferred.promise),
+        activateHighlighting: vi.fn(),
       };
       globalThis.HighlighterV2 = { rail };
 
@@ -755,10 +753,10 @@ describe('Content Script Entry (index.js)', () => {
     test('重放 shortcut 事件失敗時應記錄警告並繼續', async () => {
       globalThis.HighlighterV2 = {
         rail: {
-          show: jest.fn(() => {
+          show: vi.fn(() => {
             throw new Error('shortcut failed');
           }),
-          activateHighlighting: jest.fn(),
+          activateHighlighting: vi.fn(),
         },
       };
 
@@ -844,7 +842,7 @@ describe('Content Script Entry (index.js)', () => {
     });
 
     test('未知 action 應返回 false', () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       const result = messageHandler({ action: 'UNKNOWN_ACTION' }, {}, sendResponse);
 
@@ -1046,7 +1044,7 @@ describe('Content Script Entry (index.js)', () => {
         blocks: [],
       });
       ConverterFactory.getConverter.mockReturnValue({
-        convert: jest.fn().mockReturnValue([{ object: 'block', type: 'paragraph' }]),
+        convert: vi.fn().mockReturnValue([{ object: 'block', type: 'paragraph' }]),
         imageCount: 0,
       });
       ImageCollector.collectAdditionalImages.mockResolvedValue({
@@ -1074,16 +1072,16 @@ describe('Content Script Entry (index.js)', () => {
     let messageHandler;
 
     beforeEach(async () => {
-      globalThis.chrome.runtime.onMessage.addListener = jest.fn();
-      globalThis.chrome.runtime.sendMessage = jest.fn();
+      globalThis.chrome.runtime.onMessage.addListener = vi.fn();
+      globalThis.chrome.runtime.sendMessage = vi.fn();
 
       ({ messageHandler } = await loadContentEntrypoint());
     });
 
     test('SHOW_TOAST 應呼叫 HighlighterV2.toast.show 並傳入 messageKey 與 level', () => {
-      const showMock = jest.fn();
+      const showMock = vi.fn();
       globalThis.HighlighterV2 = { toast: { show: showMock } };
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       messageHandler(
         { action: 'SHOW_TOAST', messageKey: 'SYNC_FAILED_AUTH', level: 'error' },
@@ -1097,7 +1095,7 @@ describe('Content Script Entry (index.js)', () => {
 
     test('SHOW_TOAST 在 toast 實例為 null 時 silent（不拋錯）', () => {
       globalThis.HighlighterV2 = { toast: null };
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       expect(() => {
         messageHandler(

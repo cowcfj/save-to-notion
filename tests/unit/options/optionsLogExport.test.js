@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 /**
  * optionsLogExport.test.js
@@ -7,6 +7,7 @@
  * Tests for debug log export functionality.
  */
 
+import { vi } from 'vitest';
 import { sanitizeApiError } from '../../../scripts/utils/ApiErrorSanitizer.js';
 import { flushAsyncClick, buildOptionsShellDOM, buildChromeMock } from './optionsTestHarness.js';
 import { mockLogger as Logger, resetOptionsBootstrapMocks } from './optionsBootstrapTestSetup.js';
@@ -27,33 +28,31 @@ describe('optionsLogExport', () => {
 
     beforeEach(() => {
       resetOptionsBootstrapMocks();
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       buildOptionsShellDOM(`
         <button id="export-logs-button">導出日誌</button>
         <div id="export-status"></div>
       `);
 
-      anchorClickSpy = jest
-        .spyOn(HTMLAnchorElement.prototype, 'click')
-        .mockImplementation(() => {});
-      mockSendMessage = jest.fn();
+      anchorClickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+      mockSendMessage = vi.fn();
       originalCreateObjectURL = globalThis.URL.createObjectURL;
       originalRevokeObjectURL = globalThis.URL.revokeObjectURL;
-      globalThis.URL.createObjectURL = jest.fn(() => 'blob:url');
-      globalThis.URL.revokeObjectURL = jest.fn();
+      globalThis.URL.createObjectURL = vi.fn(() => 'blob:url');
+      globalThis.URL.revokeObjectURL = vi.fn();
       globalThis.chrome = buildChromeMock({
         runtime: {
           id: 'ext_id_123',
-          onMessage: { addListener: jest.fn() },
+          onMessage: { addListener: vi.fn() },
           sendMessage: mockSendMessage,
-          getManifest: jest.fn(() => ({ version: '1.0.0' })),
+          getManifest: vi.fn(() => ({ version: '1.0.0' })),
         },
       });
     });
 
     afterEach(() => {
-      jest.runOnlyPendingTimers();
-      jest.useRealTimers();
+      vi.runOnlyPendingTimers();
+      vi.useRealTimers();
       anchorClickSpy?.mockRestore();
       globalThis.URL.createObjectURL = originalCreateObjectURL;
       globalThis.URL.revokeObjectURL = originalRevokeObjectURL;
@@ -103,10 +102,10 @@ describe('optionsLogExport', () => {
       expect(globalThis.URL.createObjectURL).toHaveBeenCalled();
       expect(globalThis.URL.revokeObjectURL).not.toHaveBeenCalled();
 
-      jest.advanceTimersByTime(100);
+      vi.advanceTimersByTime(100);
       expect(globalThis.URL.revokeObjectURL).toHaveBeenCalledWith('blob:url');
 
-      jest.advanceTimersByTime(3000);
+      vi.advanceTimersByTime(3000);
       expect(statusEl.textContent).toBe('');
       expect(statusEl.className).toBe('status-message');
     });
@@ -132,7 +131,7 @@ describe('optionsLogExport', () => {
       const statusEl = document.querySelector('#export-status');
       expect(statusEl.textContent).toContain('網路連線異常');
 
-      jest.advanceTimersByTime(5000);
+      vi.advanceTimersByTime(5000);
       expect(statusEl.textContent).toBe('');
       expect(statusEl.className).toBe('status-message');
     });

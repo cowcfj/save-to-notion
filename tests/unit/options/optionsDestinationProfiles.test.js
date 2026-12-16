@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 /**
  * optionsDestinationProfiles.test.js
@@ -7,6 +7,7 @@
  * Tests for Destination profile options UI.
  */
 
+import { vi } from 'vitest';
 import { sanitizeApiError } from '../../../scripts/utils/ApiErrorSanitizer.js';
 import { UI_MESSAGES } from '../../../scripts/config/shared/messages.js';
 import {
@@ -52,7 +53,13 @@ async function changeProfileSwitch(profileId, checked) {
 }
 
 async function renderDestinationProfilesWithService(service) {
-  ProfileManager.mockImplementationOnce(() => service);
+  ProfileManager.mockImplementationOnce(
+    class {
+      constructor() {
+        return service;
+      }
+    }
+  );
   initOptions();
   await flushAsyncClick();
 }
@@ -72,7 +79,7 @@ async function expectDestinationProfilesReadFailure({
   warningContext,
 }) {
   const service = buildProfileManagerMock({
-    [methodName]: jest.fn().mockRejectedValue(error),
+    [methodName]: vi.fn().mockRejectedValue(error),
   });
   await renderDestinationProfilesWithService(service);
 
@@ -85,16 +92,41 @@ describe('Destination profile options UI', () => {
 
   beforeEach(() => {
     resetOptionsBootstrapMocks();
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     BUILD_ENV.ENABLE_ACCOUNT = false;
     buildDestinationProfileDOM();
     globalThis.chrome = buildChromeMock();
-    mockUiInstance = { init: jest.fn(), showStatus: jest.fn() };
-    UIManager.mockImplementation(() => mockUiInstance);
-    AuthManager.mockImplementation(() => ({ init: jest.fn(), checkAuthStatus: jest.fn() }));
-    DataSourceManager.mockImplementation(() => ({ init: jest.fn(), loadDataSources: jest.fn() }));
-    StorageManager.mockImplementation(() => ({ init: jest.fn(), updateStorageUsage: jest.fn() }));
-    MigrationTool.mockImplementation(() => ({ init: jest.fn() }));
+    mockUiInstance = { init: vi.fn(), showStatus: vi.fn() };
+    UIManager.mockImplementation(
+      class {
+        constructor() {
+          return mockUiInstance;
+        }
+      }
+    );
+    AuthManager.mockImplementation(
+      class {
+        init = vi.fn();
+        checkAuthStatus = vi.fn();
+      }
+    );
+    DataSourceManager.mockImplementation(
+      class {
+        init = vi.fn();
+        loadDataSources = vi.fn();
+      }
+    );
+    StorageManager.mockImplementation(
+      class {
+        init = vi.fn();
+        updateStorageUsage = vi.fn();
+      }
+    );
+    MigrationTool.mockImplementation(
+      class {
+        init = vi.fn();
+      }
+    );
     getAccountProfile.mockReset();
     getAccountAccessToken.mockReset();
     getAccountProfile.mockResolvedValue(null);
@@ -103,11 +135,11 @@ describe('Destination profile options UI', () => {
   });
 
   afterEach(() => {
-    jest.runOnlyPendingTimers();
-    jest.useRealTimers();
+    vi.runOnlyPendingTimers();
+    vi.useRealTimers();
     delete globalThis.chrome;
     BUILD_ENV.ENABLE_ACCOUNT = true;
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   async function expectCreateProfileValidationFailure({
@@ -115,10 +147,16 @@ describe('Destination profile options UI', () => {
     notionDataSourceId,
     expectedStatusMessage,
     service = buildProfileManagerMock({
-      createProfile: jest.fn(),
+      createProfile: vi.fn(),
     }),
   }) {
-    ProfileManager.mockImplementationOnce(() => service);
+    ProfileManager.mockImplementationOnce(
+      class {
+        constructor() {
+          return service;
+        }
+      }
+    );
     initOptions();
     await flushAsyncClick();
 
@@ -132,32 +170,38 @@ describe('Destination profile options UI', () => {
   }
 
   it('未登入且已達上限時，新增保存目標按鈕應 disabled 並顯示原因', async () => {
-    ProfileManager.mockImplementationOnce(() => ({
-      ensureMigratedDefaultProfile: jest.fn().mockResolvedValue([{ id: 'default' }]),
-      listProfiles: jest.fn().mockResolvedValue([
-        {
-          id: 'default',
-          name: 'Default',
-          color: '#2563eb',
-          notionDataSourceId: 'source-1',
-          notionDataSourceType: 'database',
-        },
-      ]),
-      getDestinationEntitlement: jest.fn().mockResolvedValue({
-        maxProfiles: 1,
-        accountSignedIn: false,
-        source: 'test',
-      }),
-      getProfile: jest.fn().mockResolvedValue({
-        id: 'default',
-        name: 'Default',
-        notionDataSourceId: 'source-1',
-        notionDataSourceType: 'database',
-      }),
-      updateProfile: jest.fn(),
-      createProfile: jest.fn(),
-      deleteProfile: jest.fn(),
-    }));
+    ProfileManager.mockImplementationOnce(
+      class {
+        constructor() {
+          return {
+            ensureMigratedDefaultProfile: vi.fn().mockResolvedValue([{ id: 'default' }]),
+            listProfiles: vi.fn().mockResolvedValue([
+              {
+                id: 'default',
+                name: 'Default',
+                color: '#2563eb',
+                notionDataSourceId: 'source-1',
+                notionDataSourceType: 'database',
+              },
+            ]),
+            getDestinationEntitlement: vi.fn().mockResolvedValue({
+              maxProfiles: 1,
+              accountSignedIn: false,
+              source: 'test',
+            }),
+            getProfile: vi.fn().mockResolvedValue({
+              id: 'default',
+              name: 'Default',
+              notionDataSourceId: 'source-1',
+              notionDataSourceType: 'database',
+            }),
+            updateProfile: vi.fn(),
+            createProfile: vi.fn(),
+            deleteProfile: vi.fn(),
+          };
+        }
+      }
+    );
 
     initOptions();
     await flushAsyncClick();
@@ -219,13 +263,19 @@ describe('Destination profile options UI', () => {
     ];
     const service = buildProfileManagerMock({
       profiles,
-      getDestinationEntitlement: jest.fn().mockResolvedValue({
+      getDestinationEntitlement: vi.fn().mockResolvedValue({
         maxProfiles: 2,
         accountSignedIn: true,
         source: 'test',
       }),
     });
-    ProfileManager.mockImplementationOnce(() => service);
+    ProfileManager.mockImplementationOnce(
+      class {
+        constructor() {
+          return service;
+        }
+      }
+    );
 
     initOptions();
     await flushAsyncClick();
@@ -239,7 +289,13 @@ describe('Destination profile options UI', () => {
 
   it('點擊保存目標列表非按鈕元素時不應呼叫 action service', async () => {
     const service = buildProfileManagerMock();
-    ProfileManager.mockImplementationOnce(() => service);
+    ProfileManager.mockImplementationOnce(
+      class {
+        constructor() {
+          return service;
+        }
+      }
+    );
 
     initOptions();
     await flushAsyncClick();
@@ -254,7 +310,13 @@ describe('Destination profile options UI', () => {
 
   it('只有一個保存目標時不應渲染刪除按鈕', async () => {
     const service = buildProfileManagerMock();
-    ProfileManager.mockImplementationOnce(() => service);
+    ProfileManager.mockImplementationOnce(
+      class {
+        constructor() {
+          return service;
+        }
+      }
+    );
 
     initOptions();
     await flushAsyncClick();
@@ -264,7 +326,7 @@ describe('Destination profile options UI', () => {
 
   it('重新命名保存目標時應 trim 名稱並呼叫 updateProfile', async () => {
     const service = buildProfileManagerMock({
-      updateProfile: jest.fn().mockResolvedValue({ id: 'default', name: 'Inbox' }),
+      updateProfile: vi.fn().mockResolvedValue({ id: 'default', name: 'Inbox' }),
     });
 
     const input = await renderDestinationProfileRenameEditor(service);
@@ -277,7 +339,13 @@ describe('Destination profile options UI', () => {
 
   it('取消重新命名保存目標時應回復顯示模式且不呼叫 updateProfile', async () => {
     const service = buildProfileManagerMock();
-    ProfileManager.mockImplementationOnce(() => service);
+    ProfileManager.mockImplementationOnce(
+      class {
+        constructor() {
+          return service;
+        }
+      }
+    );
 
     initOptions();
     await flushAsyncClick();
@@ -298,7 +366,7 @@ describe('Destination profile options UI', () => {
 
   it('重新命名保存目標為空白時應顯示錯誤且不呼叫 updateProfile', async () => {
     const service = buildProfileManagerMock({
-      updateProfile: jest.fn(),
+      updateProfile: vi.fn(),
     });
 
     const input = await renderDestinationProfileRenameEditor(service);
@@ -315,8 +383,8 @@ describe('Destination profile options UI', () => {
 
   it('新增保存目標超過上限時應顯示錯誤且保留輸入', async () => {
     const service = {
-      ensureMigratedDefaultProfile: jest.fn().mockResolvedValue([{ id: 'default' }]),
-      listProfiles: jest.fn().mockResolvedValue([
+      ensureMigratedDefaultProfile: vi.fn().mockResolvedValue([{ id: 'default' }]),
+      listProfiles: vi.fn().mockResolvedValue([
         {
           id: 'default',
           name: 'Default',
@@ -325,26 +393,32 @@ describe('Destination profile options UI', () => {
           notionDataSourceType: 'database',
         },
       ]),
-      getDestinationEntitlement: jest.fn().mockResolvedValue({
+      getDestinationEntitlement: vi.fn().mockResolvedValue({
         maxProfiles: 2,
         accountSignedIn: true,
         source: 'test',
       }),
-      getProfile: jest.fn().mockResolvedValue({
+      getProfile: vi.fn().mockResolvedValue({
         id: 'default',
         name: 'Default',
         notionDataSourceId: 'source-1',
         notionDataSourceType: 'database',
       }),
-      updateProfile: jest.fn(),
-      createProfile: jest.fn().mockRejectedValue(
+      updateProfile: vi.fn(),
+      createProfile: vi.fn().mockRejectedValue(
         Object.assign(new Error('Storage layer translated message'), {
           code: 'DESTINATION_LIMIT_REACHED',
         })
       ),
-      deleteProfile: jest.fn(),
+      deleteProfile: vi.fn(),
     };
-    ProfileManager.mockImplementationOnce(() => service);
+    ProfileManager.mockImplementationOnce(
+      class {
+        constructor() {
+          return service;
+        }
+      }
+    );
 
     initOptions();
     await flushAsyncClick();
@@ -368,9 +442,15 @@ describe('Destination profile options UI', () => {
 
   it('新增保存目標上游只回傳舊版中文 message 時應顯示通用錯誤', async () => {
     const service = buildProfileManagerMock({
-      createProfile: jest.fn().mockRejectedValue(new Error('已達目的地數量上限')),
+      createProfile: vi.fn().mockRejectedValue(new Error('已達目的地數量上限')),
     });
-    ProfileManager.mockImplementationOnce(() => service);
+    ProfileManager.mockImplementationOnce(
+      class {
+        constructor() {
+          return service;
+        }
+      }
+    );
 
     initOptions();
     await flushAsyncClick();
@@ -389,9 +469,15 @@ describe('Destination profile options UI', () => {
   it('新增保存目標遇到一般錯誤時應顯示通用錯誤且記錄警告', async () => {
     const createError = new Error('Storage unavailable');
     const service = buildProfileManagerMock({
-      createProfile: jest.fn().mockRejectedValue(createError),
+      createProfile: vi.fn().mockRejectedValue(createError),
     });
-    ProfileManager.mockImplementationOnce(() => service);
+    ProfileManager.mockImplementationOnce(
+      class {
+        constructor() {
+          return service;
+        }
+      }
+    );
 
     initOptions();
     await flushAsyncClick();
@@ -428,7 +514,13 @@ describe('Destination profile options UI', () => {
 
   it('新增保存目標成功時應清空名稱輸入並重新渲染列表', async () => {
     const service = buildProfileManagerMock();
-    ProfileManager.mockImplementationOnce(() => service);
+    ProfileManager.mockImplementationOnce(
+      class {
+        constructor() {
+          return service;
+        }
+      }
+    );
 
     initOptions();
     await flushAsyncClick();
@@ -460,10 +552,16 @@ describe('Destination profile options UI', () => {
 
   it('新增保存目標成功後不應自動啟用該保存目標', async () => {
     const service = buildProfileManagerMock({
-      createProfile: jest.fn().mockResolvedValue({ id: 'profile-2' }),
-      setActiveProfile: jest.fn(),
+      createProfile: vi.fn().mockResolvedValue({ id: 'profile-2' }),
+      setActiveProfile: vi.fn(),
     });
-    ProfileManager.mockImplementationOnce(() => service);
+    ProfileManager.mockImplementationOnce(
+      class {
+        constructor() {
+          return service;
+        }
+      }
+    );
 
     initOptions();
     await flushAsyncClick();
@@ -501,14 +599,20 @@ describe('Destination profile options UI', () => {
     ];
     const service = buildProfileManagerMock({
       profiles,
-      getProfile: jest.fn().mockResolvedValue({
+      getProfile: vi.fn().mockResolvedValue({
         id: 'profile-2',
         name: 'Second',
         notionDataSourceId: 'target-page-id',
         notionDataSourceType: 'page',
       }),
     });
-    ProfileManager.mockImplementationOnce(() => service);
+    ProfileManager.mockImplementationOnce(
+      class {
+        constructor() {
+          return service;
+        }
+      }
+    );
 
     initOptions();
     await flushAsyncClick();
@@ -551,9 +655,15 @@ describe('Destination profile options UI', () => {
     const deleteError = new Error('delete failed');
     const service = buildProfileManagerMock({
       profiles,
-      deleteProfile: jest.fn().mockRejectedValue(deleteError),
+      deleteProfile: vi.fn().mockRejectedValue(deleteError),
     });
-    ProfileManager.mockImplementationOnce(() => service);
+    ProfileManager.mockImplementationOnce(
+      class {
+        constructor() {
+          return service;
+        }
+      }
+    );
 
     initOptions();
     await flushAsyncClick();
@@ -574,9 +684,15 @@ describe('Destination profile options UI', () => {
   it('保存目標 action 失敗時應走 unified destinationProfileAction 錯誤路徑', async () => {
     const renameError = new Error('get profile failed');
     const service = buildProfileManagerMock({
-      getProfile: jest.fn().mockRejectedValue(renameError),
+      getProfile: vi.fn().mockRejectedValue(renameError),
     });
-    ProfileManager.mockImplementationOnce(() => service);
+    ProfileManager.mockImplementationOnce(
+      class {
+        constructor() {
+          return service;
+        }
+      }
+    );
 
     initOptions();
     await flushAsyncClick();

@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
 import { MetadataExtractor } from '../../../../scripts/content/extractors/MetadataExtractor.js';

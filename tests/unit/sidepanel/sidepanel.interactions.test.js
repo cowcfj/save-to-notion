@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createDeferred,
   flushMicrotasks,
@@ -184,7 +184,7 @@ describe('Sidepanel user interactions', () => {
   });
 
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   describe('User Interactions', () => {
@@ -387,7 +387,7 @@ describe('Sidepanel user interactions', () => {
       expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({ action: 'savePage' });
       expect(document.querySelector('#status-message').className).toBe('status-message success');
 
-      jest.runAllTimers();
+      vi.runAllTimers();
       expect(syncBtn.disabled).toBe(true);
     });
 
@@ -414,7 +414,7 @@ describe('Sidepanel user interactions', () => {
       dispatchStablePageStorageChange(onStorageChanged, savedStore, unsavedStore);
       await flushMicrotasks();
 
-      jest.runAllTimers();
+      vi.runAllTimers();
       await flushMicrotasks();
 
       expect(syncBtn.disabled).toBe(true);
@@ -427,7 +427,7 @@ describe('Sidepanel user interactions', () => {
         .mockResolvedValueOnce({ success: true, statusKind: 'saved' })
         .mockResolvedValueOnce({ success: true });
 
-      const timeoutSpy = jest.spyOn(globalThis, 'setTimeout');
+      const timeoutSpy = vi.spyOn(globalThis, 'setTimeout');
 
       document.querySelector('#open-notion-button').click();
       await flushMicrotasks(2);
@@ -565,7 +565,7 @@ describe('Sidepanel user interactions', () => {
     it('should re-enable start highlight button using named debounce constant', async () => {
       createRejectedSendMessageMock('Extension error message!');
 
-      const timeoutSpy = jest.spyOn(globalThis, 'setTimeout');
+      const timeoutSpy = vi.spyOn(globalThis, 'setTimeout');
       const startBtn = document.querySelector('#start-highlight-button');
 
       startBtn.click();

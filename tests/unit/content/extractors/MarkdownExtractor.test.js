@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
 import { MarkdownExtractor } from '../../../../scripts/content/extractors/MarkdownExtractor.js';
