@@ -447,8 +447,17 @@ describe('actionHandlers 覆蓋率補強', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    getActiveNotionToken.mockResolvedValue({ token: TEST_API_KEY, mode: 'manual' });
-    ensureNotionApiKey.mockResolvedValue(TEST_API_KEY);
+    chrome.tabs.query.mockReset();
+    chrome.tabs.create.mockReset();
+    chrome.tabs.sendMessage.mockReset().mockResolvedValue(undefined);
+    chrome.storage.sync.get
+      .mockReset()
+      .mockResolvedValue({ highlightContentStyle: DEFAULT_HIGHLIGHT_STYLE });
+    chrome.runtime.id = MOCK_EXTENSION_ID;
+    chrome.runtime.lastError = null;
+    chrome.runtime.getManifest.mockReset().mockReturnValue({ version: 'test' });
+    getActiveNotionToken.mockReset().mockResolvedValue({ token: TEST_API_KEY, mode: 'manual' });
+    ensureNotionApiKey.mockReset().mockResolvedValue(TEST_API_KEY);
 
     mockNotionService = createNotionServiceMock();
     mockStorageService = createStorageServiceMock();
@@ -1020,6 +1029,10 @@ describe('actionHandlers 覆蓋率補強', () => {
   });
 
   describe('openNotionPage handler', () => {
+    beforeEach(() => {
+      chrome.tabs.query.mockResolvedValue([createTabContext(HTTP_TEST_URL)]);
+    });
+
     test('應該處理未保存頁面', async () => {
       const sendResponse = jest.fn();
       mockStorageService.getSavedPageData.mockResolvedValue(null);

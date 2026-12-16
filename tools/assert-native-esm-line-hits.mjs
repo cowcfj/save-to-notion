@@ -216,12 +216,98 @@ function findFileCoverage(coverage, fileSuffix) {
   return entry[1];
 }
 
+function addLocationLineRange(lineSet, location) {
+  const startLine = location?.start?.line;
+  const endLine = location?.end?.line ?? startLine;
+  if (!Number.isInteger(startLine) || !Number.isInteger(endLine) || endLine < startLine) {
+    return;
+  }
+  for (let line = startLine; line <= endLine; line += 1) {
+    lineSet.add(line);
+  }
+}
+
+function collectUncoveredDefaultArgLines(fileCoverage) {
+  const uncoveredLines = new Set();
+  for (const [id, branch] of Object.entries(fileCoverage.branchMap || {})) {
+    if (branch?.type !== 'default-arg') {
+      continue;
+    }
+    const counts = Array.isArray(fileCoverage.b?.[id]) ? fileCoverage.b[id] : [];
+    const locations = Array.isArray(branch.locations) ? branch.locations : [];
+    if (locations.length > 0) {
+      for (const [index, location] of locations.entries()) {
+        if ((counts[index] || 0) <= 0) {
+          addLocationLineRange(uncoveredLines, location);
+        }
+      }
+      continue;
+    }
+    if (Math.max(0, ...counts) <= 0) {
+      addLocationLineRange(uncoveredLines, branch.loc || { start: { line: branch.line } });
+    }
+  }
+  return uncoveredLines;
+}
+
+function resolveFnDeclarationLineRange(fnMeta) {
+  const startLine = fnMeta?.decl?.start?.line;
+  const declEndLine = fnMeta?.decl?.end?.line;
+  if (!Number.isInteger(startLine)) {
+    return null;
+  }
+
+  const locStartLine = fnMeta?.loc?.start?.line;
+  if (
+    !Number.isInteger(locStartLine) ||
+    !Number.isInteger(declEndLine) ||
+    declEndLine < startLine
+  ) {
+    return { startLine, declEndLine: startLine, endLine: startLine };
+  }
+
+  if (locStartLine > declEndLine) {
+    return { startLine, declEndLine, endLine: locStartLine - 1 };
+  }
+
+  const locStartColumn = fnMeta.loc.start.column;
+  const declEndColumn = fnMeta.decl.end.column;
+  if (
+    locStartLine === declEndLine &&
+    Number.isInteger(locStartColumn) &&
+    Number.isInteger(declEndColumn) &&
+    locStartColumn > declEndColumn
+  ) {
+    return { startLine, declEndLine, endLine: declEndLine };
+  }
+
+  return { startLine, declEndLine: startLine, endLine: startLine };
+}
+
 function getLineHits(fileCoverage) {
   const hits = new Map();
-  for (const [id, location] of Object.entries(fileCoverage.statementMap)) {
-    const count = fileCoverage.s[id] || 0;
+  for (const [id, location] of Object.entries(fileCoverage.statementMap || {})) {
+    const count = fileCoverage.s?.[id] || 0;
     for (let line = location.start.line; line <= location.end.line; line += 1) {
       hits.set(line, Math.max(hits.get(line) || 0, count));
+    }
+  }
+
+  const uncoveredDefaultArgLines = collectUncoveredDefaultArgLines(fileCoverage);
+  for (const [id, fnMeta] of Object.entries(fileCoverage.fnMap || {})) {
+    const count = fileCoverage.f?.[id] || 0;
+    if (count <= 0) {
+      continue;
+    }
+    const range = resolveFnDeclarationLineRange(fnMeta);
+    if (!range) {
+      continue;
+    }
+    for (let line = range.startLine; line <= range.endLine; line += 1) {
+      if (hits.has(line) || (line > range.declEndLine && uncoveredDefaultArgLines.has(line))) {
+        continue;
+      }
+      hits.set(line, count);
     }
   }
   return hits;
