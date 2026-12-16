@@ -596,46 +596,48 @@ describe('refreshAccountSession（Phase 2 驗證）', () => {
 
     test('refresh timeout 被 abort 時應 reject，且 getAccountAccessToken 應 re-throw', async () => {
       vi.useFakeTimers();
-      await setExpiredAccountSession();
+      try {
+        await setExpiredAccountSession();
 
-      globalThis.fetch = vi.fn((_url, options = {}) => {
-        return new Promise((resolve, reject) => {
-          options.signal?.addEventListener(
-            'abort',
-            () => {
-              const abortError = new Error('The operation was aborted.');
-              abortError.name = 'AbortError';
-              reject(abortError);
-            },
-            { once: true }
-          );
+        globalThis.fetch = vi.fn((_url, options = {}) => {
+          return new Promise((resolve, reject) => {
+            options.signal?.addEventListener(
+              'abort',
+              () => {
+                const abortError = new Error('The operation was aborted.');
+                abortError.name = 'AbortError';
+                reject(abortError);
+              },
+              { once: true }
+            );
+          });
         });
-      });
 
-      const refreshPromise = refreshAccountSession();
-      // 先 attach 空 catch 避免 timer advance 期間 unhandled rejection
-      refreshPromise.catch(() => {});
-      await vi.advanceTimersByTimeAsync(10_000);
-      await expect(refreshPromise).rejects.toThrow('The operation was aborted.');
+        const refreshPromise = refreshAccountSession();
+        // 先 attach 空 catch 避免 timer advance 期間 unhandled rejection
+        refreshPromise.catch(() => {});
+        await vi.advanceTimersByTimeAsync(10_000);
+        await expect(refreshPromise).rejects.toThrow('The operation was aborted.');
 
-      await setExpiredAccountSession();
-      const tokenPromise = getAccountAccessToken();
-      // 先 attach 空 catch 避免 timer advance 期間 unhandled rejection
-      tokenPromise.catch(() => {});
-      await vi.advanceTimersByTimeAsync(10_000);
-      await expect(tokenPromise).rejects.toThrow('The operation was aborted.');
+        await setExpiredAccountSession();
+        const tokenPromise = getAccountAccessToken();
+        // 先 attach 空 catch 避免 timer advance 期間 unhandled rejection
+        tokenPromise.catch(() => {});
+        await vi.advanceTimersByTimeAsync(10_000);
+        await expect(tokenPromise).rejects.toThrow('The operation was aborted.');
 
-      expect(Logger.error).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.objectContaining({
-          action: 'refreshAccountSession',
-          result: 'failed',
-          reason: 'ABORTED',
-          error: 'The operation was aborted.',
-        })
-      );
-
-      vi.useRealTimers();
+        expect(Logger.error).toHaveBeenCalledWith(
+          expect.any(String),
+          expect.objectContaining({
+            action: 'refreshAccountSession',
+            result: 'failed',
+            reason: 'ABORTED',
+            error: 'The operation was aborted.',
+          })
+        );
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 

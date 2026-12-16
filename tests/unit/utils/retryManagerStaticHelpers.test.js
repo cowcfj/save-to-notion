@@ -294,6 +294,7 @@ describe('RetryManager static and utility helpers', () => {
         await expect(RetryManager._delay(100, controller.signal)).rejects.toMatchObject({
           name: 'AbortError',
         });
+        expect(vi.getTimerCount()).toBe(0);
       } finally {
         vi.useRealTimers();
       }
