@@ -6,9 +6,9 @@ import { vi } from 'vitest';
 import { StorageManager } from '../../../pages/options/StorageManager';
 import Logger from '../../../scripts/utils/Logger';
 import {
-  buildChromeMock,
-  buildStorageManagerTestDom,
   installBlobPolyfill,
+  setupStorageManagerTestEnvironment,
+  teardownStorageManagerTestEnvironment,
 } from './storageManagerTestHarness.js';
 
 installBlobPolyfill();
@@ -19,33 +19,13 @@ describe('StorageManager — executeUnifiedCleanup', () => {
   let mockRemove = null;
 
   beforeEach(() => {
-    buildStorageManagerTestDom();
-
-    mockGet = vi.fn((keys, cb) => cb?.({}));
-    mockRemove = vi.fn((keys, cb) => cb?.());
-    globalThis.chrome = buildChromeMock(
-      mockGet,
-      vi.fn((d, cb) => cb?.()),
-      mockRemove
-    );
-    globalThis.URL.createObjectURL = vi.fn(() => 'blob:url');
-    globalThis.URL.revokeObjectURL = vi.fn();
-
-    vi.spyOn(Logger, 'info').mockImplementation(() => {});
-    vi.spyOn(Logger, 'error').mockImplementation(() => {});
-    vi.spyOn(Logger, 'warn').mockImplementation(() => {});
-    vi.spyOn(Logger, 'debug').mockImplementation(() => {});
-    vi.spyOn(Logger, 'start').mockImplementation(() => {});
-    vi.spyOn(Logger, 'success').mockImplementation(() => {});
-
-    storageManager = new StorageManager({ showStatus: vi.fn() });
-    storageManager.init();
+    ({ storageManager, mockGet, mockRemove } = setupStorageManagerTestEnvironment({
+      StorageManagerClass: StorageManager,
+      Logger,
+    }));
   });
 
-  afterEach(() => {
-    vi.restoreAllMocks();
-    delete globalThis.chrome;
-  });
+  afterEach(teardownStorageManagerTestEnvironment);
 
   test('無清理計劃時應顯示「無可清理項目」提示', async () => {
     storageManager._lastHealthReport = null;

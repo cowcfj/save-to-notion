@@ -12,10 +12,8 @@ import {
   DEFAULT_DISCONNECTED_CONNECTION,
   REMOTE_CONNECTED_AT,
   REMOTE_SNAPSHOT_UPDATED_AT,
-  setupCloudSyncDom,
-  installChromeMock,
-  setupConfirmDialogMock,
-  spyOnDriveClientDefaults,
+  setupCloudSyncTestEnvironment,
+  teardownCloudSyncTestEnvironment,
 } from './DriveCloudSyncController.shared.js';
 
 let refreshCloudSyncCard;
@@ -34,22 +32,10 @@ describe('DriveCloudSyncController', () => {
   });
 
   beforeEach(() => {
-    vi.useFakeTimers();
-    setupCloudSyncDom();
-    mockSendMessage = vi.fn().mockResolvedValue({ success: true });
-    installChromeMock(mockSendMessage, {});
-    loggerErrorSpy = vi.spyOn(Logger, 'error').mockImplementation(() => {});
-    vi.spyOn(Logger, 'warn').mockImplementation(() => {});
-    setupConfirmDialogMock();
-    spyOnDriveClientDefaults();
+    ({ mockSendMessage, loggerErrorSpy } = setupCloudSyncTestEnvironment(Logger));
   });
 
-  afterEach(() => {
-    vi.runOnlyPendingTimers();
-    vi.useRealTimers();
-    vi.restoreAllMocks();
-    delete globalThis.chrome;
-  });
+  afterEach(teardownCloudSyncTestEnvironment);
 
   describe('refreshCloudSyncCard', () => {
     it('fetches metadata and re-renders', async () => {

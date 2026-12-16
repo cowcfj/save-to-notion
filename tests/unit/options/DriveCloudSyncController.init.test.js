@@ -15,10 +15,8 @@ import {
   DEFAULT_EMPTY_SNAPSHOT,
   REMOTE_CONNECTED_AT,
   REMOTE_SNAPSHOT_UPDATED_AT,
-  setupCloudSyncDom,
-  installChromeMock,
-  setupConfirmDialogMock,
-  spyOnDriveClientDefaults,
+  setupCloudSyncTestEnvironment,
+  teardownCloudSyncTestEnvironment,
   restoreDriveClientStorageDefaults,
   getConfirmDialogMock,
 } from './DriveCloudSyncController.shared.js';
@@ -43,22 +41,10 @@ describe('DriveCloudSyncController', () => {
   });
 
   beforeEach(() => {
-    vi.useFakeTimers();
-    setupCloudSyncDom();
-    mockSendMessage = vi.fn().mockResolvedValue({ success: true });
-    installChromeMock(mockSendMessage, {});
-    loggerErrorSpy = vi.spyOn(Logger, 'error').mockImplementation(() => {});
-    loggerWarnSpy = vi.spyOn(Logger, 'warn').mockImplementation(() => {});
-    setupConfirmDialogMock();
-    spyOnDriveClientDefaults();
+    ({ mockSendMessage, loggerErrorSpy, loggerWarnSpy } = setupCloudSyncTestEnvironment(Logger));
   });
 
-  afterEach(() => {
-    vi.runOnlyPendingTimers();
-    vi.useRealTimers();
-    vi.restoreAllMocks();
-    delete globalThis.chrome;
-  });
+  afterEach(teardownCloudSyncTestEnvironment);
 
   describe('initCloudSyncController', () => {
     it('sets up all button listeners correctly', async () => {

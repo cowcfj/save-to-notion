@@ -2,7 +2,6 @@
  * @vitest-environment jsdom
  */
 
-import { vi } from 'vitest';
 import { UI_MESSAGES } from '../../../scripts/config/shared/messages.js';
 import Logger from '../../../scripts/utils/Logger.js';
 import { DRIVE_SYNC_ERROR_CODES } from '../../../scripts/config/extension/driveSyncErrorCodes.js';
@@ -10,10 +9,8 @@ import { DRIVE_SYNC_ERROR_CODES } from '../../../scripts/config/extension/driveS
 import {
   LOCAL_INSTALLATION_ID,
   REMOTE_INSTALLATION_ID,
-  setupCloudSyncDom,
-  installChromeMock,
-  setupConfirmDialogMock,
-  spyOnDriveClientDefaults,
+  setupCloudSyncTestEnvironment,
+  teardownCloudSyncTestEnvironment,
 } from './DriveCloudSyncController.shared.js';
 
 let setCloudSyncCardVisibility;
@@ -21,8 +18,6 @@ let renderCloudSyncCard;
 let initCloudSyncController;
 
 describe('DriveCloudSyncController', () => {
-  let mockSendMessage;
-
   beforeAll(async () => {
     const controllerModule = await import('../../../pages/options/DriveCloudSyncController.js');
     setCloudSyncCardVisibility = controllerModule.setCloudSyncCardVisibility;
@@ -31,22 +26,10 @@ describe('DriveCloudSyncController', () => {
   });
 
   beforeEach(() => {
-    vi.useFakeTimers();
-    setupCloudSyncDom();
-    mockSendMessage = vi.fn().mockResolvedValue({ success: true });
-    installChromeMock(mockSendMessage, {});
-    vi.spyOn(Logger, 'error').mockImplementation(() => {});
-    vi.spyOn(Logger, 'warn').mockImplementation(() => {});
-    setupConfirmDialogMock();
-    spyOnDriveClientDefaults();
+    setupCloudSyncTestEnvironment(Logger);
   });
 
-  afterEach(() => {
-    vi.runOnlyPendingTimers();
-    vi.useRealTimers();
-    vi.restoreAllMocks();
-    delete globalThis.chrome;
-  });
+  afterEach(teardownCloudSyncTestEnvironment);
 
   describe('setCloudSyncCardVisibility', () => {
     it('shows card if logged in', () => {

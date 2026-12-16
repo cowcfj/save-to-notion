@@ -2,7 +2,6 @@
  * @vitest-environment jsdom
  */
 
-import { vi } from 'vitest';
 import { RUNTIME_ACTIONS } from '../../../scripts/config/shared/runtimeActions.js';
 import { UI_MESSAGES } from '../../../scripts/config/shared/messages.js';
 import Logger from '../../../scripts/utils/Logger.js';
@@ -12,10 +11,8 @@ import {
   flushAsyncWork,
   LOCAL_INSTALLATION_ID,
   CROSS_INSTALL_SNAPSHOT,
-  setupCloudSyncDom,
-  installChromeMock,
-  setupConfirmDialogMock,
-  spyOnDriveClientDefaults,
+  setupCloudSyncTestEnvironment,
+  teardownCloudSyncTestEnvironment,
   getConfirmDialogMock,
 } from './DriveCloudSyncController.shared.js';
 
@@ -34,22 +31,10 @@ describe('DriveCloudSyncController', () => {
   });
 
   beforeEach(() => {
-    vi.useFakeTimers();
-    setupCloudSyncDom();
-    mockSendMessage = vi.fn().mockResolvedValue({ success: true });
-    installChromeMock(mockSendMessage, {});
-    loggerErrorSpy = vi.spyOn(Logger, 'error').mockImplementation(() => {});
-    loggerWarnSpy = vi.spyOn(Logger, 'warn').mockImplementation(() => {});
-    setupConfirmDialogMock();
-    spyOnDriveClientDefaults();
+    ({ mockSendMessage, loggerErrorSpy, loggerWarnSpy } = setupCloudSyncTestEnvironment(Logger));
   });
 
-  afterEach(() => {
-    vi.runOnlyPendingTimers();
-    vi.useRealTimers();
-    vi.restoreAllMocks();
-    delete globalThis.chrome;
-  });
+  afterEach(teardownCloudSyncTestEnvironment);
 
   describe('Upload preflight cross-install confirm', () => {
     beforeEach(async () => {

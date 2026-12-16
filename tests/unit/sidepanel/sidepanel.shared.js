@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 
-function mockGetSidepanelUrlUtils() {
+const { sidepanelUrlUtilsMock, sidepanelLoggerMock } = vi.hoisted(() => {
   globalThis.__sidepanelUrlUtilsMock ??= {
     normalizeUrl: vi.fn(url => url),
     computeStableUrl: vi.fn(),
@@ -21,10 +21,7 @@ function mockGetSidepanelUrlUtils() {
       }
     }),
   };
-  return globalThis.__sidepanelUrlUtilsMock;
-}
 
-function mockGetSidepanelLogger() {
   globalThis.__sidepanelLoggerMock ??= {
     success: vi.fn(),
     start: vi.fn(),
@@ -34,27 +31,33 @@ function mockGetSidepanelLogger() {
     warn: vi.fn(),
     error: vi.fn(),
   };
-  return globalThis.__sidepanelLoggerMock;
-}
 
-export const normalizeUrl = mockGetSidepanelUrlUtils().normalizeUrl;
-export const computeStableUrl = mockGetSidepanelUrlUtils().computeStableUrl;
-export const Logger = mockGetSidepanelLogger();
+  return {
+    sidepanelUrlUtilsMock: globalThis.__sidepanelUrlUtilsMock,
+    sidepanelLoggerMock: globalThis.__sidepanelLoggerMock,
+  };
+});
 
-vi.doMock('../../../scripts/utils/urlUtils.js', () => mockGetSidepanelUrlUtils());
-vi.doMock('../../../scripts/utils/Logger.js', () => ({
+export const normalizeUrl = sidepanelUrlUtilsMock.normalizeUrl;
+export const computeStableUrl = sidepanelUrlUtilsMock.computeStableUrl;
+export const Logger = sidepanelLoggerMock;
+
+vi.mock('../../../scripts/utils/urlUtils.js', () => sidepanelUrlUtilsMock);
+vi.mock('../../../scripts/utils/Logger.js', () => ({
   __esModule: true,
-  default: mockGetSidepanelLogger(),
+  default: sidepanelLoggerMock,
 }));
 
 export { UI_MESSAGES } from '../../../scripts/config/shared/messages.js';
 export { RUNTIME_ACTIONS } from '../../../scripts/config/shared/runtimeActions.js';
-export { sanitizeApiError } from '../../../scripts/utils/ApiErrorSanitizer.js';
 export { sanitizeUrlForLogging } from '../../../scripts/utils/LogSanitizer.js';
 export {
   SYNC_BUTTON_DEBOUNCE_MS,
   OPEN_BUTTON_DEBOUNCE_MS,
 } from '../../../pages/sidepanel/sidepanelUI.js';
+
+// ApiErrorSanitizer 靜態依賴 Logger.js；改由 top-level await import 確保晚於 vi.mock 註冊執行。
+export const { sanitizeApiError } = await import('../../../scripts/utils/ApiErrorSanitizer.js');
 
 export function createDeferred() {
   let resolve;

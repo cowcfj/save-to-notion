@@ -8,9 +8,9 @@ import { URL_ALIAS_PREFIX } from '../../../scripts/config/shared/storage.js';
 import { UI_MESSAGES } from '../../../scripts/config/shared/messages.js';
 import Logger from '../../../scripts/utils/Logger';
 import {
-  buildChromeMock,
-  buildStorageManagerTestDom,
   installBlobPolyfill,
+  setupStorageManagerTestEnvironment,
+  teardownStorageManagerTestEnvironment,
 } from './storageManagerTestHarness.js';
 
 installBlobPolyfill();
@@ -18,36 +18,16 @@ installBlobPolyfill();
 describe('StorageManager — 使用量與健康狀態', () => {
   let storageManager = null;
   let mockGet = null;
-  let mockRemove = null;
 
   beforeEach(() => {
-    buildStorageManagerTestDom();
-
-    mockGet = vi.fn();
-    mockRemove = vi.fn((keys, cb) => cb?.());
-    globalThis.chrome = buildChromeMock(
-      mockGet,
-      vi.fn((d, cb) => cb?.()),
-      mockRemove
-    );
-    globalThis.URL.createObjectURL = vi.fn(() => 'blob:url');
-    globalThis.URL.revokeObjectURL = vi.fn();
-
-    vi.spyOn(Logger, 'info').mockImplementation(() => {});
-    vi.spyOn(Logger, 'error').mockImplementation(() => {});
-    vi.spyOn(Logger, 'warn').mockImplementation(() => {});
-    vi.spyOn(Logger, 'debug').mockImplementation(() => {});
-    vi.spyOn(Logger, 'start').mockImplementation(() => {});
-    vi.spyOn(Logger, 'success').mockImplementation(() => {});
-
-    storageManager = new StorageManager({ showStatus: vi.fn() });
-    storageManager.init();
+    ({ storageManager, mockGet } = setupStorageManagerTestEnvironment({
+      StorageManagerClass: StorageManager,
+      Logger,
+      mockGet: vi.fn(),
+    }));
   });
 
-  afterEach(() => {
-    vi.restoreAllMocks();
-    delete globalThis.chrome;
-  });
+  afterEach(teardownStorageManagerTestEnvironment);
 
   // ── updateUsageDisplay ───────────────────────────────────────────────
 
@@ -304,18 +284,12 @@ describe('StorageManager — showDataStatus', () => {
   let storageManager = null;
 
   beforeEach(() => {
-    buildStorageManagerTestDom();
-    globalThis.chrome = buildChromeMock(vi.fn((k, cb) => cb?.({})));
-    globalThis.URL.createObjectURL = vi.fn(() => 'blob:url');
-    globalThis.URL.revokeObjectURL = vi.fn();
-    storageManager = new StorageManager({ showStatus: vi.fn() });
-    storageManager.init();
+    ({ storageManager } = setupStorageManagerTestEnvironment({
+      StorageManagerClass: StorageManager,
+    }));
   });
 
-  afterEach(() => {
-    vi.clearAllMocks();
-    delete globalThis.chrome;
-  });
+  afterEach(teardownStorageManagerTestEnvironment);
 
   test('應正確顯示成功狀態與文字', () => {
     storageManager.showDataStatus('操作成功', 'success');

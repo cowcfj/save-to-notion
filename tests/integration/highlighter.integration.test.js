@@ -418,8 +418,6 @@ describe('Highlighter Integration Tests', () => {
       expect(manager.currentColor).toBe('blue'); // Should not change
     });
 
-    // SKIP: 此測試在 fake timers 環境下會掛起，需要進一步調查
-    // 可能的問題：MutationObserver 與 fake timers 的兼容性
     test('應整合 DOM 穩定性等待', async () => {
       vi.useFakeTimers();
       try {
@@ -442,14 +440,17 @@ describe('Highlighter Integration Tests', () => {
   describe('Error Handling', () => {
     test('should handle initialization errors gracefully', async () => {
       // Mock initialize to throw error
-      const originalPrototype = HighlightManager.prototype.initialize;
-      HighlightManager.prototype.initialize = vi.fn().mockRejectedValue(new Error('Init error'));
+      const initializeSpy = vi
+        .spyOn(HighlightManager.prototype, 'initialize')
+        .mockRejectedValue(new Error('Init error'));
 
-      const manager = initHighlighter();
+      try {
+        const manager = initHighlighter();
 
-      await expect(manager.initializationComplete).rejects.toThrow('Init error');
-
-      HighlightManager.prototype.initialize = originalPrototype;
+        await expect(manager.initializationComplete).rejects.toThrow('Init error');
+      } finally {
+        initializeSpy.mockRestore();
+      }
     });
 
     test('should handle invalid ranges', () => {

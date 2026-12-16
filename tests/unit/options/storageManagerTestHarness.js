@@ -33,7 +33,7 @@ export function installBlobPolyfill() {
   };
 }
 
-export function buildStorageManagerTestDom() {
+function buildStorageManagerTestDom() {
   document.body.innerHTML = `
     <button id="export-data-button"></button>
     <button id="import-data-button"></button>
@@ -93,6 +93,37 @@ export function buildFileEvent(data) {
   }
 
   return { target: { files: [fileLike] } };
+}
+
+export function setupStorageManagerTestEnvironment({
+  StorageManagerClass,
+  Logger: LoggerModule = null,
+  mockGet = vi.fn((keys, cb) => cb?.({})),
+  mockSet = vi.fn((_data, cb) => {
+    cb?.();
+    return Promise.resolve();
+  }),
+  mockRemove = vi.fn((keys, cb) => cb?.()),
+} = {}) {
+  buildStorageManagerTestDom();
+  globalThis.chrome = buildChromeMock(mockGet, mockSet, mockRemove);
+  globalThis.URL.createObjectURL = vi.fn(() => 'blob:url');
+  globalThis.URL.revokeObjectURL = vi.fn();
+
+  if (LoggerModule) {
+    for (const method of ['info', 'error', 'warn', 'debug', 'start', 'success']) {
+      vi.spyOn(LoggerModule, method).mockImplementation(() => {});
+    }
+  }
+
+  const storageManager = new StorageManagerClass({ showStatus: vi.fn() });
+  storageManager.init();
+  return { storageManager, mockGet, mockSet, mockRemove };
+}
+
+export function teardownStorageManagerTestEnvironment() {
+  vi.restoreAllMocks();
+  delete globalThis.chrome;
 }
 
 export function getModeButton(storageManager, mode) {

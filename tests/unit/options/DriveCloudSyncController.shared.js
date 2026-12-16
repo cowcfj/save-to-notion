@@ -199,7 +199,7 @@ export const CROSS_INSTALL_SNAPSHOT = {
   sourceProfileId: null,
 };
 
-export function setupCloudSyncDom() {
+function setupCloudSyncDom() {
   document.body.innerHTML = `
     <div id="cloud-sync-card">
       <div id="drive-state-logged-out"></div>
@@ -241,7 +241,7 @@ export function setupCloudSyncDom() {
   `;
 }
 
-export function installChromeMock(sendMessage, storageState) {
+function installChromeMock(sendMessage, storageState) {
   globalThis.chrome = {
     runtime: {
       sendMessage,
@@ -263,7 +263,7 @@ export function installChromeMock(sendMessage, storageState) {
   };
 }
 
-export function setupConfirmDialogMock() {
+function setupConfirmDialogMock() {
   const confirmDialogMock = getConfirmDialogMock();
   if (typeof confirmDialogMock?.mockReset !== 'function') {
     return;
@@ -272,7 +272,7 @@ export function setupConfirmDialogMock() {
   confirmDialogMock.mockResolvedValue(true);
 }
 
-export function spyOnDriveClientDefaults() {
+function spyOnDriveClientDefaults() {
   for (const mockFn of Object.values(mockDriveClientModule)) {
     if (typeof mockFn?.mockReset === 'function') {
       mockFn.mockReset();
@@ -288,6 +288,25 @@ export function spyOnDriveClientDefaults() {
   mockDriveClientModule.fetchDriveSnapshotStatus.mockResolvedValue({
     ...DEFAULT_EMPTY_SNAPSHOT,
   });
+}
+
+export function setupCloudSyncTestEnvironment(LoggerModule) {
+  vi.useFakeTimers();
+  setupCloudSyncDom();
+  const mockSendMessage = vi.fn().mockResolvedValue({ success: true });
+  installChromeMock(mockSendMessage, {});
+  const loggerErrorSpy = vi.spyOn(LoggerModule, 'error').mockImplementation(() => {});
+  const loggerWarnSpy = vi.spyOn(LoggerModule, 'warn').mockImplementation(() => {});
+  setupConfirmDialogMock();
+  spyOnDriveClientDefaults();
+  return { mockSendMessage, loggerErrorSpy, loggerWarnSpy };
+}
+
+export function teardownCloudSyncTestEnvironment() {
+  vi.runOnlyPendingTimers();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  delete globalThis.chrome;
 }
 
 export function restoreDriveClientStorageDefaults() {
