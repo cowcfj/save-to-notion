@@ -1,10 +1,10 @@
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 
 function mockGetSidepanelUrlUtils() {
   globalThis.__sidepanelUrlUtilsMock ??= {
-    normalizeUrl: jest.fn(url => url),
-    computeStableUrl: jest.fn(),
-    isSafeStableUrl: jest.fn(url => {
+    normalizeUrl: vi.fn(url => url),
+    computeStableUrl: vi.fn(),
+    isSafeStableUrl: vi.fn(url => {
       try {
         const parsedUrl = new URL(url);
         return parsedUrl.protocol === 'http:' || parsedUrl.protocol === 'https:';
@@ -12,7 +12,7 @@ function mockGetSidepanelUrlUtils() {
         return false;
       }
     }),
-    isRootUrl: jest.fn(url => {
+    isRootUrl: vi.fn(url => {
       try {
         const u = new URL(url);
         return (u.pathname === '/' || u.pathname === '') && u.search.length === 0;
@@ -26,13 +26,13 @@ function mockGetSidepanelUrlUtils() {
 
 function mockGetSidepanelLogger() {
   globalThis.__sidepanelLoggerMock ??= {
-    success: jest.fn(),
-    start: jest.fn(),
-    ready: jest.fn(),
-    info: jest.fn(),
-    debug: jest.fn(),
-    warn: jest.fn(),
-    error: jest.fn(),
+    success: vi.fn(),
+    start: vi.fn(),
+    ready: vi.fn(),
+    info: vi.fn(),
+    debug: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
   };
   return globalThis.__sidepanelLoggerMock;
 }
@@ -41,16 +41,8 @@ export const normalizeUrl = mockGetSidepanelUrlUtils().normalizeUrl;
 export const computeStableUrl = mockGetSidepanelUrlUtils().computeStableUrl;
 export const Logger = mockGetSidepanelLogger();
 
-if (typeof jest.unstable_mockModule === 'function') {
-  jest.unstable_mockModule('../../../scripts/utils/urlUtils.js', () => mockGetSidepanelUrlUtils());
-  jest.unstable_mockModule('../../../scripts/utils/Logger.js', () => ({
-    __esModule: true,
-    default: mockGetSidepanelLogger(),
-  }));
-}
-
-jest.mock('../../../scripts/utils/urlUtils.js', () => mockGetSidepanelUrlUtils());
-jest.mock('../../../scripts/utils/Logger.js', () => ({
+vi.doMock('../../../scripts/utils/urlUtils.js', () => mockGetSidepanelUrlUtils());
+vi.doMock('../../../scripts/utils/Logger.js', () => ({
   __esModule: true,
   default: mockGetSidepanelLogger(),
 }));
@@ -63,8 +55,6 @@ export {
   SYNC_BUTTON_DEBOUNCE_MS,
   OPEN_BUTTON_DEBOUNCE_MS,
 } from '../../../pages/sidepanel/sidepanelUI.js';
-
-const IS_NATIVE_ESM = process.env.NODE_OPTIONS?.includes('--experimental-vm-modules');
 
 export function createDeferred() {
   let resolve;
@@ -84,23 +74,23 @@ export async function flushMicrotasks(times = 6) {
 
 globalThis.chrome = {
   tabs: {
-    onActivated: { addListener: jest.fn() },
-    onUpdated: { addListener: jest.fn() },
-    query: jest.fn(),
-    get: jest.fn(),
-    create: jest.fn(),
-    sendMessage: jest.fn(),
+    onActivated: { addListener: vi.fn() },
+    onUpdated: { addListener: vi.fn() },
+    query: vi.fn(),
+    get: vi.fn(),
+    create: vi.fn(),
+    sendMessage: vi.fn(),
   },
   storage: {
     local: {
-      get: jest.fn(),
-      set: jest.fn(),
-      remove: jest.fn(),
+      get: vi.fn(),
+      set: vi.fn(),
+      remove: vi.fn(),
     },
-    onChanged: { addListener: jest.fn() },
+    onChanged: { addListener: vi.fn() },
   },
   runtime: {
-    sendMessage: jest.fn(),
+    sendMessage: vi.fn(),
   },
 };
 
@@ -225,19 +215,12 @@ async function loadSidepanelModule({ flushCount = 6 } = {}) {
 }
 
 export async function importSidepanelEntrypoint() {
-  if (IS_NATIVE_ESM) {
-    await import('../../../pages/sidepanel/sidepanel.js');
-    return;
-  }
-
-  jest.isolateModules(() => {
-    require('../../../pages/sidepanel/sidepanel.js');
-  });
+  await import('../../../pages/sidepanel/sidepanel.js');
 }
 
 export async function loadSidepanelForCurrentView() {
-  jest.clearAllMocks();
-  jest.useFakeTimers();
+  vi.clearAllMocks();
+  vi.useFakeTimers();
   buildCurrentViewDOM();
   setupDefaultChromeMocks();
 
@@ -258,8 +241,8 @@ export function buildUnsyncedDOM() {
 }
 
 export function setupUnsyncedTestEnvironment() {
-  jest.clearAllMocks();
-  jest.useFakeTimers();
+  vi.clearAllMocks();
+  vi.useFakeTimers();
   buildUnsyncedDOM();
   setupDefaultChromeMocks({ stableUrl: 'https://example.com' });
 }
@@ -287,9 +270,9 @@ function buildRequiredDomContractDOM() {
 }
 
 export function setupRequiredDomContractTest() {
-  jest.resetModules();
-  jest.clearAllMocks();
-  jest.useFakeTimers();
+  vi.resetModules();
+  vi.clearAllMocks();
+  vi.useFakeTimers();
   buildRequiredDomContractDOM();
   setupDefaultChromeMocks();
 }

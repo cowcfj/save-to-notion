@@ -1,8 +1,8 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 import { RUNTIME_ACTIONS } from '../../../scripts/config/shared/runtimeActions.js';
 import { UI_MESSAGES } from '../../../scripts/config/shared/messages.js';
 import Logger from '../../../scripts/utils/Logger.js';
@@ -34,20 +34,20 @@ describe('DriveCloudSyncController', () => {
   });
 
   beforeEach(() => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     setupCloudSyncDom();
-    mockSendMessage = jest.fn().mockResolvedValue({ success: true });
+    mockSendMessage = vi.fn().mockResolvedValue({ success: true });
     installChromeMock(mockSendMessage, {});
-    loggerErrorSpy = jest.spyOn(Logger, 'error').mockImplementation(() => {});
-    loggerWarnSpy = jest.spyOn(Logger, 'warn').mockImplementation(() => {});
+    loggerErrorSpy = vi.spyOn(Logger, 'error').mockImplementation(() => {});
+    loggerWarnSpy = vi.spyOn(Logger, 'warn').mockImplementation(() => {});
     setupConfirmDialogMock();
     spyOnDriveClientDefaults();
   });
 
   afterEach(() => {
-    jest.runOnlyPendingTimers();
-    jest.useRealTimers();
-    jest.restoreAllMocks();
+    vi.runOnlyPendingTimers();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
     delete globalThis.chrome;
   });
 

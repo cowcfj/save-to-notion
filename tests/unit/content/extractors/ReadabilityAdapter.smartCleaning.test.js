@@ -1,25 +1,25 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 
 // Mock Logger
 const Logger = {
-  log: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
-  info: jest.fn(),
-  debug: jest.fn(),
-  success: jest.fn(),
-  start: jest.fn(),
-  ready: jest.fn(),
+  log: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  debug: vi.fn(),
+  success: vi.fn(),
+  start: vi.fn(),
+  ready: vi.fn(),
 };
 globalThis.Logger = Logger;
 
 // Mock PerformanceOptimizer (if needed)
 globalThis.PerformanceOptimizer = {
-  cachedQuery: jest.fn(),
+  cachedQuery: vi.fn(),
 };
 
 // Mock @mozilla/readability
@@ -80,22 +80,8 @@ const mockContentConfigModule = {
   ARTICLE_STRUCTURE_SELECTORS: [],
 };
 
-const isNativeJestEsm = process.env.NODE_OPTIONS?.includes('--experimental-vm-modules');
-
-if (isNativeJestEsm) {
-  jest.unstable_mockModule('@mozilla/readability', () => mockReadabilityModule);
-  jest.unstable_mockModule(
-    '../../../../scripts/config/shared/content.js',
-    () => mockContentConfigModule
-  );
-} else {
-  jest.mock('@mozilla/readability', () => mockReadabilityModule);
-  jest.mock('../../../../scripts/config/shared/content.js', () => mockContentConfigModule);
-}
-
-// Mock ReadabilityAdapter dependencies if needed, but we want to test the function itself.
-// Since performSmartCleaning is exported, we can just require it.
-// The config mock above needs to be hoisted, which jest.mock does automatically.
+vi.doMock('@mozilla/readability', () => mockReadabilityModule);
+vi.doMock('../../../../scripts/config/shared/content.js', () => mockContentConfigModule);
 
 let performSmartCleaning;
 let getDomainRules;
@@ -110,12 +96,12 @@ beforeAll(async () => {
 
 describe('ReadabilityAdapter - performSmartCleaning', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     document.body.innerHTML = '';
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     document.body.innerHTML = '';
     if (globalThis.chrome) {
       delete globalThis.chrome;
@@ -416,14 +402,14 @@ describe('ReadabilityAdapter - performSmartCleaning', () => {
       container.textContent = '正文內容';
       const clonedDocWithoutBody = {
         body: null,
-        querySelector: jest.fn(selector => (selector === '.main-article' ? container : null)),
-        querySelectorAll: jest.fn(() => []),
+        querySelector: vi.fn(selector => (selector === '.main-article' ? container : null)),
+        querySelectorAll: vi.fn(() => []),
       };
       const fakeDoc = {
         title: 'Bodyless Doc',
         location: { hostname: 'example.com' },
         defaultView: { location: { hostname: 'example.com' } },
-        cloneNode: jest.fn(() => clonedDocWithoutBody),
+        cloneNode: vi.fn(() => clonedDocWithoutBody),
       };
 
       const capture = readabilityMockModule.__getMockCapture();

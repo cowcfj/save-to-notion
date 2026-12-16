@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 /* global document, HTMLDialogElement, MouseEvent */
 import { confirmDialog } from '../../../pages/options/confirmDialog.js';

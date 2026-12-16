@@ -1,23 +1,23 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
 import { DomConverter } from '../../../../scripts/content/converters/DomConverter.js';
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 
 // Mock dependencies
 globalThis.ImageUtils = {
-  extractImageSrc: jest.fn(),
+  extractImageSrc: vi.fn(),
 };
 globalThis.Logger = {
-  debug: jest.fn(),
-  success: jest.fn(),
-  start: jest.fn(),
-  ready: jest.fn(),
-  info: jest.fn(),
-  log: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
+  debug: vi.fn(),
+  success: vi.fn(),
+  start: vi.fn(),
+  ready: vi.fn(),
+  info: vi.fn(),
+  log: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
 };
 
 describe('DomConverter Nested Links', () => {

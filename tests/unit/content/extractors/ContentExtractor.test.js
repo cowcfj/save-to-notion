@@ -1,13 +1,13 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 
-const parseArticleWithReadability = jest.fn();
-const isContentGood = jest.fn();
-const findContentCmsFallback = jest.fn();
-const extractLargestListFallback = jest.fn();
+const parseArticleWithReadability = vi.fn();
+const isContentGood = vi.fn();
+const findContentCmsFallback = vi.fn();
+const extractLargestListFallback = vi.fn();
 
 const mockReadabilityAdapterModule = {
   parseArticleWithReadability,
@@ -24,88 +24,62 @@ const mockReadabilityAdapterModule = {
 };
 
 const MetadataExtractor = {
-  extract: jest.fn(),
+  extract: vi.fn(),
 };
 const mockMetadataExtractorModule = { MetadataExtractor };
 
 const NextJsExtractor = {
-  detect: jest.fn(),
-  extract: jest.fn(),
-  extractAsync: jest.fn(),
+  detect: vi.fn(),
+  extract: vi.fn(),
+  extractAsync: vi.fn(),
 };
 const mockNextJsExtractorModule = { NextJsExtractor };
 
 const { detectPageComplexity, selectExtractor } = {
-  detectPageComplexity: jest.fn(),
-  selectExtractor: jest.fn(),
+  detectPageComplexity: vi.fn(),
+  selectExtractor: vi.fn(),
 };
 const pageComplexityDetector = { detectPageComplexity, selectExtractor };
 const mockPageComplexityDetectorModule = { detectPageComplexity, selectExtractor };
 
 const domStability = {
-  waitForDOMStability: jest.fn().mockResolvedValue(true),
+  waitForDOMStability: vi.fn(() => Promise.resolve(true)),
 };
 const mockDomStabilityModule = domStability;
 
 const Logger = {
-  debug: jest.fn(),
-  success: jest.fn(),
-  start: jest.fn(),
-  ready: jest.fn(),
-  info: jest.fn(),
-  log: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
+  debug: vi.fn(),
+  success: vi.fn(),
+  start: vi.fn(),
+  ready: vi.fn(),
+  info: vi.fn(),
+  log: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
 };
 const mockLoggerModule = {
   __esModule: true,
   default: Logger,
 };
 
-const isNativeJestEsm = process.env.NODE_OPTIONS?.includes('--experimental-vm-modules');
-
-if (isNativeJestEsm) {
-  jest.unstable_mockModule(
-    '../../../../scripts/content/extractors/ReadabilityAdapter.js',
-    () => mockReadabilityAdapterModule
-  );
-  jest.unstable_mockModule(
-    '../../../../scripts/content/extractors/MetadataExtractor.js',
-    () => mockMetadataExtractorModule
-  );
-  jest.unstable_mockModule(
-    '../../../../scripts/content/extractors/NextJsExtractor.js',
-    () => mockNextJsExtractorModule
-  );
-  jest.unstable_mockModule(
-    '../../../../scripts/utils/pageComplexityDetector.js',
-    () => mockPageComplexityDetectorModule
-  );
-  jest.unstable_mockModule(
-    '../../../../scripts/highlighter/utils/domStability.js',
-    () => mockDomStabilityModule
-  );
-  jest.unstable_mockModule('../../../../scripts/utils/Logger.js', () => mockLoggerModule);
-} else {
-  jest.mock(
-    '../../../../scripts/content/extractors/ReadabilityAdapter',
-    () => mockReadabilityAdapterModule
-  );
-  jest.mock(
-    '../../../../scripts/content/extractors/MetadataExtractor',
-    () => mockMetadataExtractorModule
-  );
-  jest.mock(
-    '../../../../scripts/content/extractors/NextJsExtractor',
-    () => mockNextJsExtractorModule
-  );
-  jest.mock(
-    '../../../../scripts/utils/pageComplexityDetector',
-    () => mockPageComplexityDetectorModule
-  );
-  jest.mock('../../../../scripts/highlighter/utils/domStability.js', () => mockDomStabilityModule);
-  jest.mock('../../../../scripts/utils/Logger.js', () => mockLoggerModule);
-}
+vi.doMock(
+  '../../../../scripts/content/extractors/ReadabilityAdapter.js',
+  () => mockReadabilityAdapterModule
+);
+vi.doMock(
+  '../../../../scripts/content/extractors/MetadataExtractor.js',
+  () => mockMetadataExtractorModule
+);
+vi.doMock(
+  '../../../../scripts/content/extractors/NextJsExtractor.js',
+  () => mockNextJsExtractorModule
+);
+vi.doMock(
+  '../../../../scripts/utils/pageComplexityDetector.js',
+  () => mockPageComplexityDetectorModule
+);
+vi.doMock('../../../../scripts/highlighter/utils/domStability.js', () => mockDomStabilityModule);
+vi.doMock('../../../../scripts/utils/Logger.js', () => mockLoggerModule);
 
 globalThis.Logger = Logger;
 
@@ -133,7 +107,7 @@ beforeAll(async () => {
 
 describe('ContentExtractor', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     document.body.innerHTML = '';
   });
 

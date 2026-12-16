@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clickUnsyncedTab,
   createDeferred,
@@ -17,7 +17,7 @@ describe('Unsynced View (getUnsyncedPages integration)', () => {
   });
 
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   it('should filter out synced pages (with notionPageId)', async () => {
@@ -419,7 +419,7 @@ describe('Unsynced View (getUnsyncedPages integration)', () => {
 
       // Action: 點擊刪除
       deleteBtn.click();
-      await jest.runAllTimersAsync();
+      await vi.runAllTimersAsync();
 
       // Assert storage
       expect(chrome.storage.local.remove).toHaveBeenCalledWith(mockKey);
@@ -480,10 +480,10 @@ describe('Unsynced View (getUnsyncedPages integration)', () => {
 
       const deleteBtn = card.querySelector('.page-delete-button');
       deleteBtn.click();
-      await jest.runAllTimersAsync();
+      await vi.runAllTimersAsync();
 
       // chrome.storage.local.remove MUST 被呼叫至少一次,且 keys 涵蓋同 canonical group 全部 member
-      // （listener 可能因 jest.isolateModules 多次重綁,但每次參數應一致;只需任一 call 滿足即可）
+      // （listener 可能多次重綁,但每次參數應一致;只需任一 call 滿足即可）
       expect(chrome.storage.local.remove).toHaveBeenCalledWith(
         expect.arrayContaining([stablePageKey, originalPageKey, originalLegacyKey])
       );
@@ -512,7 +512,7 @@ describe('Unsynced View (getUnsyncedPages integration)', () => {
       const clearBtn = document.querySelector('#clear-all-btn');
       clearBtn.click();
 
-      await jest.runAllTimersAsync();
+      await vi.runAllTimersAsync();
 
       // Assert storage
       expect(chrome.storage.local.remove).toHaveBeenCalledWith([key1, key2]);
@@ -573,7 +573,7 @@ describe('Unsynced View (getUnsyncedPages integration)', () => {
 
       const clearBtn = document.querySelector('#clear-all-btn');
       clearBtn.click();
-      await jest.runAllTimersAsync();
+      await vi.runAllTimersAsync();
 
       // 至少要有一次 remove call 涵蓋所有 canonical group keys（含 page 1 的 alias original 殘留）
       expect(chrome.storage.local.remove).toHaveBeenCalledWith(

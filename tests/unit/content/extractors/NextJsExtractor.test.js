@@ -1,8 +1,8 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 import Logger from '../../../../scripts/utils/Logger.js';
 import { sanitizeUrlForLogging } from '../../../../scripts/utils/LogSanitizer.js';
 import { NextJsExtractor } from '../../../../scripts/content/extractors/NextJsExtractor.js';
@@ -83,7 +83,7 @@ describe('NextJsExtractor', () => {
   };
 
   const mockFetchArticleResponse = article => {
-    globalThis.fetch = jest.fn().mockResolvedValue(buildFetchResponse(article));
+    globalThis.fetch = vi.fn().mockResolvedValue(buildFetchResponse(article));
   };
   const mockFetchThreeParagraphArticle = (title, texts) => {
     mockFetchArticleResponse(buildThreeParagraphArticle(title, texts));
@@ -104,7 +104,7 @@ describe('NextJsExtractor', () => {
     expect(result.metadata.title).toBe(title);
   };
   const forceExtractorError = (methodName, message) => {
-    jest.spyOn(NextJsExtractor, methodName).mockImplementation(() => {
+    vi.spyOn(NextJsExtractor, methodName).mockImplementation(() => {
       throw new Error(message);
     });
   };
@@ -128,22 +128,22 @@ describe('NextJsExtractor', () => {
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
-    jest.spyOn(Logger, 'warn').mockImplementation(() => {});
-    jest.spyOn(Logger, 'info').mockImplementation(() => {});
-    jest.spyOn(Logger, 'debug').mockImplementation(() => {});
-    jest.spyOn(Logger, 'error').mockImplementation(() => {});
+    vi.clearAllMocks();
+    vi.spyOn(Logger, 'warn').mockImplementation(() => {});
+    vi.spyOn(Logger, 'info').mockImplementation(() => {});
+    vi.spyOn(Logger, 'debug').mockImplementation(() => {});
+    vi.spyOn(Logger, 'error').mockImplementation(() => {});
 
     mockDoc = {
-      getElementById: jest.fn(),
-      querySelector: jest.fn(),
-      querySelectorAll: jest.fn().mockReturnValue([]),
+      getElementById: vi.fn(),
+      querySelector: vi.fn(),
+      querySelectorAll: vi.fn().mockReturnValue([]),
       defaultView: { location: { origin: DEFAULT_ORIGIN, pathname: '/' } },
     };
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   describe('source-aware candidate search', () => {
@@ -710,7 +710,7 @@ describe('NextJsExtractor', () => {
           ])})`,
         },
       ]);
-      const validateSpy = jest.spyOn(NextJsExtractor, '_validatePagesRouterDataDetailed');
+      const validateSpy = vi.spyOn(NextJsExtractor, '_validatePagesRouterDataDetailed');
 
       const result = await NextJsExtractor.extractAsync(mockDoc);
 
@@ -721,10 +721,11 @@ describe('NextJsExtractor', () => {
 
     it('non-stale invalid Pages Router data should return null without stale fallback', async () => {
       setNextDataScript(buildPagesRouterData(buildThreeParagraphArticle('Invalid Pages')));
-      const handleStaleSpy = jest.spyOn(NextJsExtractor, '_handleStalePagesRouterData');
-      jest
-        .spyOn(NextJsExtractor, '_validatePagesRouterDataDetailed')
-        .mockReturnValue({ isValid: false, reason: 'unknown' });
+      const handleStaleSpy = vi.spyOn(NextJsExtractor, '_handleStalePagesRouterData');
+      vi.spyOn(NextJsExtractor, '_validatePagesRouterDataDetailed').mockReturnValue({
+        isValid: false,
+        reason: 'unknown',
+      });
 
       const result = await NextJsExtractor.extractAsync(mockDoc);
 
@@ -736,7 +737,7 @@ describe('NextJsExtractor', () => {
       setHk01ArticleLocation();
       const staleJson = setStaleNextDataScript();
       const fallbackResult = { type: 'nextjs', metadata: { title: 'Fallback' }, blocks: [] };
-      const handleStaleSpy = jest
+      const handleStaleSpy = vi
         .spyOn(NextJsExtractor, '_handleStalePagesRouterData')
         .mockResolvedValue(fallbackResult);
 
@@ -763,7 +764,7 @@ describe('NextJsExtractor', () => {
       });
       setNextDataScript(staleJson);
       const fallbackResult = { type: 'nextjs', metadata: { title: 'Fresh' }, blocks: [] };
-      const handleStaleSpy = jest
+      const handleStaleSpy = vi
         .spyOn(NextJsExtractor, '_handleStalePagesRouterData')
         .mockResolvedValue(fallbackResult);
 
@@ -796,7 +797,7 @@ describe('NextJsExtractor', () => {
         }),
       });
 
-      globalThis.fetch = jest.fn(); // 不應被呼叫
+      globalThis.fetch = vi.fn(); // 不應被呼叫
 
       const result = await NextJsExtractor.extractAsync(mockDoc);
 
@@ -872,7 +873,7 @@ describe('NextJsExtractor', () => {
       setHk01ArticleLocation();
       setStaleNextDataScript();
 
-      globalThis.fetch = jest.fn().mockResolvedValue({
+      globalThis.fetch = vi.fn().mockResolvedValue({
         ok: false,
         status: 404,
       });
@@ -899,15 +900,15 @@ describe('NextJsExtractor', () => {
     const originalFetch = globalThis.fetch;
 
     afterEach(() => {
-      jest.useRealTimers();
+      vi.useRealTimers();
       globalThis.fetch = originalFetch;
     });
 
     it('response body 卡住時應在 5000ms 後 abort 並回傳 null', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       setHk01ArticleLocation();
       let requestSignal;
-      globalThis.fetch = jest.fn().mockImplementation((_url, options) => {
+      globalThis.fetch = vi.fn().mockImplementation((_url, options) => {
         requestSignal = options.signal;
         return Promise.resolve({
           ok: true,
@@ -930,18 +931,18 @@ describe('NextJsExtractor', () => {
         credentials: 'same-origin',
         signal: requestSignal,
       });
-      await jest.advanceTimersByTimeAsync(4999);
+      await vi.advanceTimersByTimeAsync(4999);
       expect(requestSignal.aborted).toBe(false);
-      await jest.advanceTimersByTimeAsync(1);
+      await vi.advanceTimersByTimeAsync(1);
       expect(requestSignal.aborted).toBe(true);
       await expect(resultPromise).resolves.toBeNull();
     });
 
     it('response headers 前卡住時應在 5000ms 後 abort 並回傳 null', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       setHk01ArticleLocation();
       let requestSignal;
-      globalThis.fetch = jest.fn().mockImplementation((_url, options) => {
+      globalThis.fetch = vi.fn().mockImplementation((_url, options) => {
         requestSignal = options.signal;
         return new Promise((_resolve, reject) => {
           requestSignal.addEventListener(
@@ -954,20 +955,20 @@ describe('NextJsExtractor', () => {
 
       const resultPromise = NextJsExtractor._fetchNextData(mockDoc, DEFAULT_NEXT_DATA_BUILD_ID);
 
-      await jest.advanceTimersByTimeAsync(4999);
+      await vi.advanceTimersByTimeAsync(4999);
       expect(requestSignal.aborted).toBe(false);
-      await jest.advanceTimersByTimeAsync(1);
+      await vi.advanceTimersByTimeAsync(1);
       expect(requestSignal.aborted).toBe(true);
       await expect(resultPromise).resolves.toBeNull();
     });
 
     it('response body 完成後應清除 timer', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       setHk01ArticleLocation();
       const payload = buildArticlePayload(buildThreeParagraphArticle('Complete', ['A', 'B', 'C']));
-      globalThis.fetch = jest.fn().mockResolvedValue({
+      globalThis.fetch = vi.fn().mockResolvedValue({
         ok: true,
-        json: jest.fn().mockResolvedValue(payload),
+        json: vi.fn().mockResolvedValue(payload),
       });
 
       const result = await NextJsExtractor._fetchNextData(mockDoc, DEFAULT_NEXT_DATA_BUILD_ID);
@@ -975,12 +976,12 @@ describe('NextJsExtractor', () => {
 
       expect(result).toEqual(payload);
       expect(requestSignal.aborted).toBe(false);
-      await jest.advanceTimersByTimeAsync(5000);
+      await vi.advanceTimersByTimeAsync(5000);
       expect(requestSignal.aborted).toBe(false);
     });
 
     it('should return null when data URL cannot be built', async () => {
-      globalThis.fetch = jest.fn();
+      globalThis.fetch = vi.fn();
 
       const result = await NextJsExtractor._fetchNextData(mockDoc, '');
 
@@ -997,7 +998,7 @@ describe('NextJsExtractor', () => {
       ['fetch throws', () => Promise.reject(new Error('network down')), { error: 'network down' }],
     ])('should return null when %s', async (_name, fetchResult, expectedLogContext) => {
       setHk01ArticleLocation();
-      globalThis.fetch = jest.fn().mockImplementation(fetchResult);
+      globalThis.fetch = vi.fn().mockImplementation(fetchResult);
 
       const result = await NextJsExtractor._fetchNextData(mockDoc, DEFAULT_NEXT_DATA_BUILD_ID);
 

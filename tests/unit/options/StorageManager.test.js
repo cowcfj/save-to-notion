@@ -1,8 +1,8 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 import { StorageManager } from '../../../pages/options/StorageManager';
 import Logger from '../../../scripts/utils/Logger';
 import {
@@ -27,36 +27,36 @@ describe('StorageManager', () => {
   beforeEach(() => {
     buildStorageManagerTestDom();
 
-    mockGet = jest.fn((keys, cb) => cb?.({}));
-    mockSet = jest.fn((data, cb) => {
+    mockGet = vi.fn((keys, cb) => cb?.({}));
+    mockSet = vi.fn((data, cb) => {
       cb?.();
       return Promise.resolve();
     });
-    mockRemove = jest.fn((keys, cb) => cb?.());
+    mockRemove = vi.fn((keys, cb) => cb?.());
     globalThis.chrome = buildChromeMock(mockGet, mockSet, mockRemove);
 
-    globalThis.URL.createObjectURL = jest.fn(() => 'blob:url');
-    globalThis.URL.revokeObjectURL = jest.fn();
+    globalThis.URL.createObjectURL = vi.fn(() => 'blob:url');
+    globalThis.URL.revokeObjectURL = vi.fn();
 
-    jest.spyOn(Logger, 'info').mockImplementation(() => {});
-    jest.spyOn(Logger, 'error').mockImplementation(() => {});
-    jest.spyOn(Logger, 'warn').mockImplementation(() => {});
-    jest.spyOn(Logger, 'debug').mockImplementation(() => {});
-    jest.spyOn(Logger, 'start').mockImplementation(() => {});
-    jest.spyOn(Logger, 'success').mockImplementation(() => {});
+    vi.spyOn(Logger, 'info').mockImplementation(() => {});
+    vi.spyOn(Logger, 'error').mockImplementation(() => {});
+    vi.spyOn(Logger, 'warn').mockImplementation(() => {});
+    vi.spyOn(Logger, 'debug').mockImplementation(() => {});
+    vi.spyOn(Logger, 'start').mockImplementation(() => {});
+    vi.spyOn(Logger, 'success').mockImplementation(() => {});
 
-    storageManager = new StorageManager({ showStatus: jest.fn() });
+    storageManager = new StorageManager({ showStatus: vi.fn() });
     storageManager.init();
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     delete globalThis.chrome;
   });
 
   const buildBackupEnvelopeEvent = data => ({
     target: {
-      files: [{ text: jest.fn().mockResolvedValue(JSON.stringify({ data })) }],
+      files: [{ text: vi.fn().mockResolvedValue(JSON.stringify({ data })) }],
     },
   });
 
@@ -113,15 +113,15 @@ describe('StorageManager', () => {
         sendResponse({ key: 'value' });
       });
 
-      const clickSpy = jest.fn();
+      const clickSpy = vi.fn();
       const originalCreateElement = document.createElement.bind(document);
-      jest.spyOn(document, 'createElement').mockImplementation(tagName => {
+      vi.spyOn(document, 'createElement').mockImplementation(tagName => {
         if (tagName === 'a') {
-          return { click: clickSpy, href: '', download: '', remove: jest.fn() };
+          return { click: clickSpy, href: '', download: '', remove: vi.fn() };
         }
         return originalCreateElement(tagName);
       });
-      jest.spyOn(document.body, 'appendChild').mockImplementation(() => undefined);
+      vi.spyOn(document.body, 'appendChild').mockImplementation(() => undefined);
 
       await storageManager.exportData();
 
@@ -153,19 +153,19 @@ describe('StorageManager', () => {
       });
 
       let exportedBlob = null;
-      const clickSpy = jest.fn();
+      const clickSpy = vi.fn();
       const originalCreateElement = document.createElement.bind(document);
-      jest.spyOn(globalThis.URL, 'createObjectURL').mockImplementation(blob => {
+      vi.spyOn(globalThis.URL, 'createObjectURL').mockImplementation(blob => {
         exportedBlob = blob;
         return 'blob:url';
       });
-      jest.spyOn(document, 'createElement').mockImplementation(tagName => {
+      vi.spyOn(document, 'createElement').mockImplementation(tagName => {
         if (tagName === 'a') {
-          return { click: clickSpy, href: '', download: '', remove: jest.fn() };
+          return { click: clickSpy, href: '', download: '', remove: vi.fn() };
         }
         return originalCreateElement(tagName);
       });
-      jest.spyOn(document.body, 'appendChild').mockImplementation(() => undefined);
+      vi.spyOn(document.body, 'appendChild').mockImplementation(() => undefined);
 
       await storageManager.exportData();
 
@@ -264,7 +264,7 @@ describe('StorageManager', () => {
 
     it('讀檔/JSON parse 失敗時應走錯誤處理', async () => {
       const event = {
-        target: { files: [{ text: jest.fn().mockResolvedValue('not-json') }] },
+        target: { files: [{ text: vi.fn().mockResolvedValue('not-json') }] },
       };
       await storageManager.importData(event);
       expect(mockSet).not.toHaveBeenCalled();
@@ -282,7 +282,7 @@ describe('StorageManager', () => {
       beforeEach(() => {
         // 不用 fake timers + reload spy，因為 JSDOM 的 location.reload 是 non-configurable；
         // 改為觀察 setTimeout 是否以 2000ms 排程 reload 副作用。
-        setTimeoutSpy = jest.spyOn(globalThis, 'setTimeout').mockImplementation(() => 0);
+        setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(() => 0);
       });
 
       afterEach(() => {

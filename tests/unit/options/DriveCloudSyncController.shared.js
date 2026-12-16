@@ -1,10 +1,10 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 
-export const mockConfirmDialog = jest.fn().mockResolvedValue(true);
+export const mockConfirmDialog = vi.fn(() => Promise.resolve(true));
 
 const DRIVE_SYNC_STORAGE_KEYS = {
   CONNECTION_EMAIL: 'driveSyncConnectionEmail',
@@ -106,43 +106,37 @@ export const mockDriveClientModule = {
   DRIVE_SYNC_STORAGE_KEYS,
   DRIVE_SYNC_FREQUENCIES: ['off', 'daily', 'weekly', 'monthly'],
   ALL_DRIVE_SYNC_KEYS,
-  startDriveOAuthFlow: jest.fn(),
-  getDriveSyncMetadata: jest.fn(),
-  ensureDriveSyncIdentity: jest.fn(),
-  setDriveConnection: jest.fn(),
-  clearDriveSyncMetadata: jest.fn(),
-  updateDriveSyncRunMetadata: jest.fn(),
-  clearDriveSyncConflict: jest.fn(),
-  setLastKnownRemoteUpdatedAt: jest.fn(),
-  fetchDriveConnectionStatus: jest.fn(),
-  fetchDriveSnapshotStatus: jest.fn(),
-  uploadDriveSnapshot: jest.fn(),
-  downloadDriveSnapshot: jest.fn(),
-  disconnectDrive: jest.fn(),
-  setDriveFrequency: jest.fn(),
-  markDriveDirty: jest.fn(),
-  clearDriveDirty: jest.fn(),
-  computeNextEligibleAt: jest.fn(),
-  writeDriveAutoSyncTelemetry: jest.fn(),
+  startDriveOAuthFlow: vi.fn(),
+  getDriveSyncMetadata: vi.fn(),
+  ensureDriveSyncIdentity: vi.fn(),
+  setDriveConnection: vi.fn(),
+  clearDriveSyncMetadata: vi.fn(),
+  updateDriveSyncRunMetadata: vi.fn(),
+  clearDriveSyncConflict: vi.fn(),
+  setLastKnownRemoteUpdatedAt: vi.fn(),
+  fetchDriveConnectionStatus: vi.fn(),
+  fetchDriveSnapshotStatus: vi.fn(),
+  uploadDriveSnapshot: vi.fn(),
+  downloadDriveSnapshot: vi.fn(),
+  disconnectDrive: vi.fn(),
+  setDriveFrequency: vi.fn(),
+  markDriveDirty: vi.fn(),
+  clearDriveDirty: vi.fn(),
+  computeNextEligibleAt: vi.fn(),
+  writeDriveAutoSyncTelemetry: vi.fn(),
 };
 
-jest.unstable_mockModule('../../../pages/options/confirmDialog.js', () => ({
+vi.doMock('../../../pages/options/confirmDialog.js', () => ({
   confirmDialog: mockConfirmDialog,
 }));
 
-jest.unstable_mockModule('../../../scripts/auth/driveClient.js', () => mockDriveClientModule);
-
-jest.mock('../../../pages/options/confirmDialog.js', () => ({
-  confirmDialog: mockConfirmDialog,
-}));
-
-jest.mock('../../../scripts/auth/driveClient.js', () => mockDriveClientModule);
+vi.doMock('../../../scripts/auth/driveClient.js', () => mockDriveClientModule);
 
 export const getConfirmDialogMock = () => mockConfirmDialog;
 
 export async function flushAsyncWork() {
-  // Let Jest flush queued Promise callbacks without advancing delayed status timers.
-  await jest.advanceTimersByTimeAsync(0);
+  // Let Vitest flush queued Promise callbacks without advancing delayed status timers.
+  await vi.advanceTimersByTimeAsync(0);
 }
 
 const getStorageString = (key, state) => (Object.hasOwn(state, key) ? { [key]: state[key] } : {});
@@ -254,11 +248,11 @@ export function installChromeMock(sendMessage, storageState) {
     },
     storage: {
       local: {
-        get: jest.fn().mockImplementation(async keys => getFromStorage(keys, storageState)),
-        set: jest.fn().mockImplementation(async patch => {
+        get: vi.fn().mockImplementation(async keys => getFromStorage(keys, storageState)),
+        set: vi.fn().mockImplementation(async patch => {
           Object.assign(storageState, patch);
         }),
-        remove: jest.fn().mockImplementation(async keys => {
+        remove: vi.fn().mockImplementation(async keys => {
           const keyList = Array.isArray(keys) ? keys : [keys];
           for (const key of keyList) {
             delete storageState[key];

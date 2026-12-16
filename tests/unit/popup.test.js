@@ -6,6 +6,8 @@
 
 /* global chrome */
 
+import { vi } from 'vitest';
+
 let getElements;
 let renderDestinationSelector;
 let setStatus;
@@ -51,7 +53,7 @@ describe('popupUI', () => {
     `;
 
     elements = getElements();
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   describe('getElements', () => {
@@ -247,7 +249,7 @@ describe('popupUI', () => {
 
 describe('popupActions', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     chrome._clearStorage();
   });
 
@@ -392,7 +394,7 @@ describe('initPopup integration', () => {
       <button id="manage-button">Manage</button>
       <button id="open-notion-button" style="display: none;">Open Notion</button>
     `;
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     chrome._clearStorage();
   });
 

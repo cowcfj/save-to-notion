@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 /**
  * optionsStaticMessages.test.js
@@ -10,7 +10,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 import { resolveUiMessage } from '../../../pages/options/staticOptionMessages.js';
 import { UI_MESSAGES } from '../../../scripts/config/shared/messages.js';
 import './optionsBootstrapTestSetup.js';
@@ -276,31 +276,20 @@ describe('optionsStaticMessages', () => {
     });
 
     it('guide-shortcut-desc 經 resolver 取值，缺失文案時不應注入 undefined', async () => {
-      await jest.isolateModulesAsync(async () => {
-        jest.unstable_mockModule('../../../scripts/config/shared/messages.js', () => ({
-          UI_MESSAGES: {
-            OPTIONS: {
-              GUIDE: {
-                FEATURES_SHORTCUT_CTRL_KEY: 'Ctrl',
-                FEATURES_SHORTCUT_CMD_KEY: 'Cmd',
-                FEATURES_SHORTCUT_DESC_PREFIX: 'Use ',
-                FEATURES_SHORTCUT_DESC_SUFFIX: ' to save.',
-              },
+      vi.resetModules();
+      vi.doMock('../../../scripts/config/shared/messages.js', () => ({
+        UI_MESSAGES: {
+          OPTIONS: {
+            GUIDE: {
+              FEATURES_SHORTCUT_CTRL_KEY: 'Ctrl',
+              FEATURES_SHORTCUT_CMD_KEY: 'Cmd',
+              FEATURES_SHORTCUT_DESC_PREFIX: 'Use ',
+              FEATURES_SHORTCUT_DESC_SUFFIX: ' to save.',
             },
           },
-        }));
-        jest.doMock('../../../scripts/config/shared/messages.js', () => ({
-          UI_MESSAGES: {
-            OPTIONS: {
-              GUIDE: {
-                FEATURES_SHORTCUT_CTRL_KEY: 'Ctrl',
-                FEATURES_SHORTCUT_CMD_KEY: 'Cmd',
-                FEATURES_SHORTCUT_DESC_PREFIX: 'Use ',
-                FEATURES_SHORTCUT_DESC_SUFFIX: ' to save.',
-              },
-            },
-          },
-        }));
+        },
+      }));
+      try {
         const { applyStaticOptionMessages: applyWithMissingMessage } =
           await import('../../../pages/options/staticOptionMessages.js');
 
@@ -311,12 +300,14 @@ describe('optionsStaticMessages', () => {
         `;
 
         applyWithMissingMessage();
-      });
 
-      const container = document.querySelector('[data-ui-composite="guide-shortcut-desc"]');
-      expect(container.textContent).not.toContain('undefined');
-      expect(container.querySelectorAll('code.kbd')).toHaveLength(2);
-      jest.dontMock('../../../scripts/config/shared/messages.js');
+        const container = document.querySelector('[data-ui-composite="guide-shortcut-desc"]');
+        expect(container.textContent).not.toContain('undefined');
+        expect(container.querySelectorAll('code.kbd')).toHaveLength(2);
+      } finally {
+        vi.doUnmock('../../../scripts/config/shared/messages.js');
+        vi.resetModules();
+      }
     });
 
     it('應重組 guide-faq-token-answer 的 token 格式說明', () => {

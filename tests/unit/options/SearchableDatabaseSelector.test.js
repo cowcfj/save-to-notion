@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 /**
  * SearchableDatabaseSelector Unit Tests
@@ -7,7 +7,7 @@
  * Tests for the searchable dropdown component for selecting Notion databases
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 import { SearchableDatabaseSelector } from '../../../pages/options/SearchableDatabaseSelector.js';
 import Logger from '../../../scripts/utils/Logger.js';
 
@@ -18,12 +18,12 @@ describe('SearchableDatabaseSelector', () => {
   let mockGetApiKey = null;
 
   beforeEach(() => {
-    jest.spyOn(Logger, 'info').mockImplementation(() => {});
-    jest.spyOn(Logger, 'error').mockImplementation(() => {});
-    jest.spyOn(Logger, 'warn').mockImplementation(() => {});
-    jest.spyOn(Logger, 'debug').mockImplementation(() => {});
+    vi.spyOn(Logger, 'info').mockImplementation(() => {});
+    vi.spyOn(Logger, 'error').mockImplementation(() => {});
+    vi.spyOn(Logger, 'warn').mockImplementation(() => {});
+    vi.spyOn(Logger, 'debug').mockImplementation(() => {});
     // Mock scrollIntoView (jsdom 不支援此方法)
-    Element.prototype.scrollIntoView = jest.fn();
+    Element.prototype.scrollIntoView = vi.fn();
 
     // DOM Setup — 對齊 production HTML：用 .hidden class 而非 inline display
     // .hidden 在 options.css 裡是 `display: none !important`，
@@ -42,9 +42,9 @@ describe('SearchableDatabaseSelector', () => {
       <input type="hidden" id="database-type" />
     `;
 
-    mockShowStatus = jest.fn();
-    mockLoadDataSources = jest.fn();
-    mockGetApiKey = jest.fn().mockResolvedValue('mock_api_key');
+    mockShowStatus = vi.fn();
+    mockLoadDataSources = vi.fn();
+    mockGetApiKey = vi.fn().mockResolvedValue('mock_api_key');
 
     selector = new SearchableDatabaseSelector({
       showStatus: mockShowStatus,
@@ -54,15 +54,15 @@ describe('SearchableDatabaseSelector', () => {
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   describe('constructor', () => {
     it('should throw if dependencies are missing', () => {
       expect(() => new SearchableDatabaseSelector({})).toThrow();
-      expect(() => new SearchableDatabaseSelector({ showStatus: jest.fn() })).toThrow();
+      expect(() => new SearchableDatabaseSelector({ showStatus: vi.fn() })).toThrow();
       expect(
-        () => new SearchableDatabaseSelector({ showStatus: jest.fn(), loadDataSources: jest.fn() })
+        () => new SearchableDatabaseSelector({ showStatus: vi.fn(), loadDataSources: vi.fn() })
       ).toThrow('getApiKey');
     });
 
@@ -443,7 +443,7 @@ describe('SearchableDatabaseSelector', () => {
     });
 
     it('should show searching state before API call', async () => {
-      const showSearchingStateSpy = jest.spyOn(selector, 'showSearchingState');
+      const showSearchingStateSpy = vi.spyOn(selector, 'showSearchingState');
       selector.searchInput.value = 'test query';
       await selector.performServerSearch('test query');
 
@@ -529,7 +529,7 @@ describe('SearchableDatabaseSelector', () => {
       mockGetApiKey.mockResolvedValue('k');
       selector.searchInput.value = 'fresh';
 
-      const restoreSpy = jest.spyOn(selector, 'restoreListAfterLoading');
+      const restoreSpy = vi.spyOn(selector, 'restoreListAfterLoading');
       await selector.performServerSearch('fresh');
 
       expect(selector.isSearching).toBe(false);
@@ -590,24 +590,24 @@ describe('SearchableDatabaseSelector', () => {
 
     it('should open dropdown on ArrowDown when closed', () => {
       const event = new KeyboardEvent('keydown', { key: 'ArrowDown' });
-      event.preventDefault = jest.fn();
+      event.preventDefault = vi.fn();
       selector.handleKeyNavigation(event);
       expect(selector.isOpen).toBe(true);
     });
 
     it('should open dropdown on Enter when closed', () => {
       const event = new KeyboardEvent('keydown', { key: 'Enter' });
-      event.preventDefault = jest.fn();
+      event.preventDefault = vi.fn();
       selector.handleKeyNavigation(event);
       expect(selector.isOpen).toBe(true);
     });
 
     it('should call preventDefault and showDropdown on ArrowDown or Enter when closed', () => {
       selector.hideDropdown();
-      selector.showDropdown = jest.fn();
+      selector.showDropdown = vi.fn();
 
       const event = new KeyboardEvent('keydown', { key: 'ArrowDown' });
-      event.preventDefault = jest.fn();
+      event.preventDefault = vi.fn();
       selector.handleKeyNavigation(event);
 
       expect(event.preventDefault).toHaveBeenCalled();
@@ -616,10 +616,10 @@ describe('SearchableDatabaseSelector', () => {
 
     it('should not call preventDefault or showDropdown on other keys when closed', () => {
       selector.hideDropdown();
-      selector.showDropdown = jest.fn();
+      selector.showDropdown = vi.fn();
 
       const event = new KeyboardEvent('keydown', { key: 'KeyA' });
-      event.preventDefault = jest.fn();
+      event.preventDefault = vi.fn();
       selector.handleKeyNavigation(event);
 
       expect(event.preventDefault).not.toHaveBeenCalled();
@@ -631,7 +631,7 @@ describe('SearchableDatabaseSelector', () => {
       selector.focusedIndex = 0;
 
       const event = new KeyboardEvent('keydown', { key: 'ArrowDown' });
-      event.preventDefault = jest.fn();
+      event.preventDefault = vi.fn();
       selector.handleKeyNavigation(event);
 
       expect(selector.focusedIndex).toBe(1);
@@ -642,7 +642,7 @@ describe('SearchableDatabaseSelector', () => {
       selector.focusedIndex = 1;
 
       const event = new KeyboardEvent('keydown', { key: 'ArrowUp' });
-      event.preventDefault = jest.fn();
+      event.preventDefault = vi.fn();
       selector.handleKeyNavigation(event);
 
       expect(selector.focusedIndex).toBe(0);
@@ -653,7 +653,7 @@ describe('SearchableDatabaseSelector', () => {
       selector.focusedIndex = 1;
 
       const event = new KeyboardEvent('keydown', { key: 'Enter' });
-      event.preventDefault = jest.fn();
+      event.preventDefault = vi.fn();
       selector.handleKeyNavigation(event);
 
       expect(selector.selectedDataSource.id).toBe('2');
@@ -664,7 +664,7 @@ describe('SearchableDatabaseSelector', () => {
       expect(selector.isOpen).toBe(true);
 
       const event = new KeyboardEvent('keydown', { key: 'Escape' });
-      event.preventDefault = jest.fn();
+      event.preventDefault = vi.fn();
       selector.handleKeyNavigation(event);
 
       expect(selector.isOpen).toBe(false);
@@ -719,8 +719,8 @@ describe('SearchableDatabaseSelector', () => {
 
     it('destroy 應該移除元件監聽器 (Line 592-611)', () => {
       const searchInput = selector.searchInput;
-      const removeEventListenerSpy = jest.spyOn(searchInput, 'removeEventListener');
-      const documentRemoveSpy = jest.spyOn(document, 'removeEventListener');
+      const removeEventListenerSpy = vi.spyOn(searchInput, 'removeEventListener');
+      const documentRemoveSpy = vi.spyOn(document, 'removeEventListener');
 
       selector.destroy();
 
@@ -732,9 +732,9 @@ describe('SearchableDatabaseSelector', () => {
     it('setupEventListeners 應綁定 6 條 event 並支援後續 destroy 對稱解綁 (regression: C7 dispatch table)', () => {
       // 重建 selector 以乾淨計數 add/remove
       const localSelector = new SearchableDatabaseSelector({
-        showStatus: jest.fn(),
-        loadDataSources: jest.fn(),
-        getApiKey: jest.fn().mockResolvedValue('k'),
+        showStatus: vi.fn(),
+        loadDataSources: vi.fn(),
+        getApiKey: vi.fn().mockResolvedValue('k'),
       });
 
       expect(Array.isArray(localSelector._boundEventBindings)).toBe(true);
@@ -745,7 +745,7 @@ describe('SearchableDatabaseSelector', () => {
         target,
         type,
         handler,
-        spy: target ? jest.spyOn(target, 'removeEventListener') : null,
+        spy: target ? vi.spyOn(target, 'removeEventListener') : null,
       }));
 
       localSelector.destroy();

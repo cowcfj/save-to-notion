@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
 /**
@@ -8,14 +8,15 @@
  * 針對未覆蓋的分支和邊界情況
  */
 
+import { vi } from 'vitest';
 import Logger from '../../../../scripts/utils/Logger.js';
 import { DomConverter, domConverter } from '../../../../scripts/content/converters/DomConverter.js';
 
 globalThis.ImageUtils = {
-  extractImageSrc: jest.fn(node => node?.getAttribute('src') || node?.src || ''),
-  cleanImageUrl: jest.fn(url => url),
-  isNotionCompatibleImageUrl: jest.fn(() => true),
-  isValidCleanedImageUrl: jest.fn(() => true),
+  extractImageSrc: vi.fn(node => node?.getAttribute('src') || node?.src || ''),
+  cleanImageUrl: vi.fn(url => url),
+  isNotionCompatibleImageUrl: vi.fn(() => true),
+  isValidCleanedImageUrl: vi.fn(() => true),
 };
 
 describe('DomConverter 覆蓋率補強', () => {
@@ -25,19 +26,19 @@ describe('DomConverter 覆蓋率補強', () => {
   beforeEach(() => {
     originalChrome = globalThis.chrome;
     converter = new DomConverter();
-    jest.spyOn(Logger, 'debug').mockImplementation(() => {});
-    jest.spyOn(Logger, 'success').mockImplementation(() => {});
-    jest.spyOn(Logger, 'start').mockImplementation(() => {});
-    jest.spyOn(Logger, 'ready').mockImplementation(() => {});
-    jest.spyOn(Logger, 'info').mockImplementation(() => {});
-    jest.spyOn(Logger, 'log').mockImplementation(() => {});
-    jest.spyOn(Logger, 'warn').mockImplementation(() => {});
-    jest.spyOn(Logger, 'error').mockImplementation(() => {});
+    vi.spyOn(Logger, 'debug').mockImplementation(() => {});
+    vi.spyOn(Logger, 'success').mockImplementation(() => {});
+    vi.spyOn(Logger, 'start').mockImplementation(() => {});
+    vi.spyOn(Logger, 'ready').mockImplementation(() => {});
+    vi.spyOn(Logger, 'info').mockImplementation(() => {});
+    vi.spyOn(Logger, 'log').mockImplementation(() => {});
+    vi.spyOn(Logger, 'warn').mockImplementation(() => {});
+    vi.spyOn(Logger, 'error').mockImplementation(() => {});
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
-    jest.clearAllMocks();
+    vi.restoreAllMocks();
+    vi.clearAllMocks();
     if (originalChrome === undefined) {
       delete globalThis.chrome;
     } else {
@@ -236,9 +237,9 @@ describe('DomConverter 覆蓋率補強', () => {
       const originalImageUtils = globalThis.ImageUtils;
       try {
         globalThis.ImageUtils = {
-          extractImageSrc: jest.fn().mockReturnValue(src),
-          cleanImageUrl: jest.fn(url => url),
-          isValidCleanedImageUrl: jest.fn().mockReturnValue(false),
+          extractImageSrc: vi.fn().mockReturnValue(src),
+          cleanImageUrl: vi.fn(url => url),
+          isValidCleanedImageUrl: vi.fn().mockReturnValue(false),
         };
 
         const blocks = converter.convert(html);

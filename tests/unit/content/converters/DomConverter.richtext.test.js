@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
 import { DomConverter } from '../../../../scripts/content/converters/DomConverter.js';

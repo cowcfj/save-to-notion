@@ -1,8 +1,8 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 import { UI_MESSAGES } from '../../../scripts/config/shared/messages.js';
 import Logger from '../../../scripts/utils/Logger.js';
 import { DRIVE_SYNC_ERROR_CODES } from '../../../scripts/config/extension/driveSyncErrorCodes.js';
@@ -31,20 +31,20 @@ describe('DriveCloudSyncController', () => {
   });
 
   beforeEach(() => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     setupCloudSyncDom();
-    mockSendMessage = jest.fn().mockResolvedValue({ success: true });
+    mockSendMessage = vi.fn().mockResolvedValue({ success: true });
     installChromeMock(mockSendMessage, {});
-    jest.spyOn(Logger, 'error').mockImplementation(() => {});
-    jest.spyOn(Logger, 'warn').mockImplementation(() => {});
+    vi.spyOn(Logger, 'error').mockImplementation(() => {});
+    vi.spyOn(Logger, 'warn').mockImplementation(() => {});
     setupConfirmDialogMock();
     spyOnDriveClientDefaults();
   });
 
   afterEach(() => {
-    jest.runOnlyPendingTimers();
-    jest.useRealTimers();
-    jest.restoreAllMocks();
+    vi.runOnlyPendingTimers();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
     delete globalThis.chrome;
   });
 
@@ -241,7 +241,7 @@ describe('DriveCloudSyncController', () => {
     });
 
     it('falls back to raw timestamp when date formatting throws', () => {
-      const toLocaleStringSpy = jest
+      const toLocaleStringSpy = vi
         .spyOn(Date.prototype, 'toLocaleString')
         .mockImplementation(() => {
           throw new Error('format failed');

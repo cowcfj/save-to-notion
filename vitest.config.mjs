@@ -1,6 +1,6 @@
 import { configDefaults, defineConfig } from 'vitest/config';
 
-// 整合分支 feat/vitest-cutover 逐波擴張探索範圍（目前：Wave 1 基礎設施 4 檔 + Wave 2A 63 檔 = 67 檔）。
+// 整合分支 feat/vitest-cutover 逐波擴張探索範圍（目前：Wave 1 基礎設施 4 檔 + Wave 2A 63 檔 + Wave 2B 67 檔 = 134 檔）。
 const vmBackgroundTests = ['tests/vitest-infra/backgroundVmEnv.vitest.test.mjs'];
 
 const wave2aTests = [
@@ -18,6 +18,17 @@ const wave2aTests = [
   'tests/unit/security/**/*.test.js',
   'tests/unit/helpers/**/*.test.js',
   'tests/unit/utils.dateFormat.test.js',
+];
+
+const wave2bTests = [
+  'tests/unit/options/**/*.test.js',
+  'tests/unit/sidepanel/**/*.test.js',
+  'tests/unit/onboarding/**/*.test.js',
+  'tests/unit/popup.test.js',
+  'tests/unit/content/**/*.test.js',
+  'tests/integration/background/**/*.test.js',
+  'tests/integration/content/**/*.test.js',
+  'tests/integration/highlighter.integration.test.js',
 ];
 
 const coverageExclude = [
@@ -78,7 +89,7 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'default',
-          include: ['tests/vitest-infra/**/*.vitest.test.mjs', ...wave2aTests],
+          include: ['tests/vitest-infra/**/*.vitest.test.mjs', ...wave2aTests, ...wave2bTests],
           exclude: [
             ...configDefaults.exclude,
             ...vmBackgroundTests,

@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 
 export function installBlobPolyfill() {
   if (globalThis.Blob !== undefined) {
@@ -56,27 +56,27 @@ export function buildChromeMock(mockGet, mockSet, mockRemove) {
   return {
     storage: {
       local: {
-        get: mockGet ?? jest.fn(),
+        get: mockGet ?? vi.fn(),
         set:
           mockSet ??
-          jest.fn((_data, cb) => {
+          vi.fn((_data, cb) => {
             cb?.();
             return Promise.resolve();
           }),
-        remove: mockRemove ?? jest.fn(),
+        remove: mockRemove ?? vi.fn(),
       },
     },
     runtime: {
       lastError: null,
-      getManifest: jest.fn(() => ({ version: '2.0.0' })),
-      sendMessage: jest.fn(),
+      getManifest: vi.fn(() => ({ version: '2.0.0' })),
+      sendMessage: vi.fn(),
     },
   };
 }
 
 export function buildFileEvent(data) {
   const text = JSON.stringify({ data });
-  const fileLike = { text: jest.fn().mockResolvedValue(text) };
+  const fileLike = { text: vi.fn().mockResolvedValue(text) };
 
   const input = document.querySelector('#import-data-file');
   if (input) {

@@ -1,8 +1,8 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 import { UI_MESSAGES } from '../../../scripts/config/shared/messages.js';
 import Logger from '../../../scripts/utils/Logger.js';
 import { sanitizeApiError } from '../../../scripts/utils/ApiErrorSanitizer.js';
@@ -34,20 +34,20 @@ describe('DriveCloudSyncController', () => {
   });
 
   beforeEach(() => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     setupCloudSyncDom();
-    mockSendMessage = jest.fn().mockResolvedValue({ success: true });
+    mockSendMessage = vi.fn().mockResolvedValue({ success: true });
     installChromeMock(mockSendMessage, {});
-    loggerErrorSpy = jest.spyOn(Logger, 'error').mockImplementation(() => {});
-    jest.spyOn(Logger, 'warn').mockImplementation(() => {});
+    loggerErrorSpy = vi.spyOn(Logger, 'error').mockImplementation(() => {});
+    vi.spyOn(Logger, 'warn').mockImplementation(() => {});
     setupConfirmDialogMock();
     spyOnDriveClientDefaults();
   });
 
   afterEach(() => {
-    jest.runOnlyPendingTimers();
-    jest.useRealTimers();
-    jest.restoreAllMocks();
+    vi.runOnlyPendingTimers();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
     delete globalThis.chrome;
   });
 
@@ -132,7 +132,7 @@ describe('DriveCloudSyncController', () => {
         exists: true,
         updatedAt: REMOTE_SNAPSHOT_UPDATED_AT,
       });
-      const setSnapshotSpy = jest
+      const setSnapshotSpy = vi
         .spyOn(driveClient, 'setLastKnownRemoteUpdatedAt')
         .mockResolvedValue();
       driveClient.getDriveSyncMetadata.mockResolvedValue({
@@ -171,7 +171,7 @@ describe('DriveCloudSyncController', () => {
         UI_MESSAGES.CLOUD_SYNC.UPLOAD_SUCCESS
       );
 
-      await jest.advanceTimersByTimeAsync(4000);
+      await vi.advanceTimersByTimeAsync(4000);
 
       expect(document.querySelector('#drive-sync-status').textContent).toBe('');
       expect(document.querySelector('#drive-sync-status').className).toBe('status-message');
@@ -197,12 +197,12 @@ describe('DriveCloudSyncController', () => {
         UI_MESSAGES.CLOUD_SYNC.DISCONNECT_SUCCESS
       );
 
-      await jest.advanceTimersByTimeAsync(3999);
+      await vi.advanceTimersByTimeAsync(3999);
       expect(document.querySelector('#drive-sync-status').textContent).toContain(
         UI_MESSAGES.CLOUD_SYNC.DISCONNECT_SUCCESS
       );
 
-      await jest.advanceTimersByTimeAsync(1);
+      await vi.advanceTimersByTimeAsync(1);
       expect(document.querySelector('#drive-sync-status').textContent).toBe('');
     });
   });
