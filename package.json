@@ -17,6 +17,7 @@
     "test:native": "NODE_OPTIONS=--experimental-vm-modules jest --config jest.native-default.config.js",
     "test:quick:native": "NODE_OPTIONS=--experimental-vm-modules jest --config jest.native-default.config.js --onlyChanged",
     "test:ci": "npm run test:coverage:native-esm:assert",
+    "test:vitest": "vitest run",
     "test:e2e": "npm run build:prod && playwright test --project=chromium",
     "test:e2e:ui": "playwright test --ui --project=chromium",
     "perf:e2e": "npm run build:prod && playwright test --project=perf",
@@ -74,6 +75,7 @@
     "@rollup/plugin-terser": "^1.0.0",
     "@swc/core": "^1.15.43",
     "@swc/jest": "^0.2.39",
+    "@vitest/coverage-v8": "5.1.2",
     "eslint": "^10.16.0",
     "eslint-plugin-compat": "^7.0.2",
     "eslint-plugin-jest": "^29.17.2",
@@ -91,7 +93,8 @@
     "lint-staged": "^16.3.0",
     "prettier": "^3.10.2",
     "rollup": "^4.62.3",
-    "rollup-plugin-visualizer": "^7.0.1"
+    "rollup-plugin-visualizer": "^7.0.1",
+    "vitest": "5.1.2"
   },
   "dependencies": {
     "@mozilla/readability": "^0.6.0",

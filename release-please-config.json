@@ -27,6 +27,7 @@
         "CODE_OF_CONDUCT.md",
         "jest.config.js",
         "jest.native-esm.config.js",
+        "vitest.config.mjs",
         "playwright.config.js",
         "eslint.config.mjs",
         "knip.json",
