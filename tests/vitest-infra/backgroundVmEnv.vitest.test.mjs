@@ -5,7 +5,10 @@ test('background-vm project 免手動 NODE_OPTIONS 即可執行 vm.SourceTextMod
   expect(process.execArgv).toContain('--experimental-vm-modules');
   expect(window.location.href).toBe('https://notion-chrome.test/');
 
-  const getVmContext = globalThis[Symbol.for('notion-chrome.backgroundVmContext')];
+  const getVmContext = Object.getOwnPropertyDescriptor(
+    globalThis,
+    Symbol.for('notion-chrome.backgroundVmContext')
+  )?.value;
   expect(typeof getVmContext).toBe('function');
 
   const context = getVmContext();
