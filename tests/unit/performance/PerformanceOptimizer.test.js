@@ -3,27 +3,23 @@
  * 測試性能優化器的核心功能
  */
 
+import { vi } from 'vitest';
+
 let Logger = null;
 let PerformanceOptimizer = null;
 
 const loggerMock = {
-  success: jest.fn(),
-  start: jest.fn(),
-  ready: jest.fn(),
-  info: jest.fn(),
-  debug: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
-  log: jest.fn(),
+  success: vi.fn(),
+  start: vi.fn(),
+  ready: vi.fn(),
+  info: vi.fn(),
+  debug: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+  log: vi.fn(),
 };
 
-jest.unstable_mockModule('../../../scripts/utils/Logger.js', () => ({
-  __esModule: true,
-  default: loggerMock,
-}));
-
-jest.doMock('../../../scripts/utils/Logger.js', () => ({
-  __esModule: true,
+vi.doMock('../../../scripts/utils/Logger.js', () => ({
   default: loggerMock,
 }));
 
@@ -67,7 +63,7 @@ describe('PerformanceOptimizer', () => {
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     if (originalChrome === undefined) {
       delete globalThis.chrome;
     } else {
@@ -138,14 +134,14 @@ describe('PerformanceOptimizer', () => {
       smallOptimizer._maintainCacheSizeLimit('c');
       expect(smallOptimizer.queryCache.has('a')).toBe(false);
 
-      const errorSpy = jest.spyOn(Logger, 'error').mockImplementation(() => undefined);
+      const errorSpy = vi.spyOn(Logger, 'error').mockImplementation(() => undefined);
       try {
         expect(() =>
           PerformanceOptimizer._performQuery('!!!', document, { single: true })
         ).not.toThrow();
         expect(errorSpy).toHaveBeenCalledWith(
           expect.stringContaining('DOM Query Error'),
-          expect.objectContaining({ error: expect.any(Error) })
+          expect.objectContaining({ error: expect.objectContaining({ name: 'SyntaxError' }) })
         );
       } finally {
         errorSpy.mockRestore();
@@ -259,7 +255,7 @@ describe('PerformanceOptimizer', () => {
 
     test('預加載應正確呼叫 cachedQuery', async () => {
       const selectors = ['img', '.test-container'];
-      const spy = jest.spyOn(optimizer, 'cachedQuery');
+      const spy = vi.spyOn(optimizer, 'cachedQuery');
       const results = await optimizer.preloadSelectors(selectors);
 
       expect(spy).toHaveBeenCalledTimes(2);
@@ -268,7 +264,7 @@ describe('PerformanceOptimizer', () => {
     });
 
     test('如果 _preloadSingleSelector 拋出異常，應該捕獲並解析為包含 error 的物件', async () => {
-      const spy = jest.spyOn(optimizer, 'cachedQuery').mockImplementation(() => {
+      const spy = vi.spyOn(optimizer, 'cachedQuery').mockImplementation(() => {
         throw new Error('preload error');
       });
       const results = await optimizer.preloadSelectors(['img']);
@@ -323,19 +319,19 @@ describe('PerformanceOptimizer', () => {
 
     test('如果查詢結果為空陣列或為 null，應回傳 null', () => {
       // 空陣列 [] 但有 length!==undefined
-      jest.spyOn(optimizer, 'cachedQuery').mockReturnValueOnce([]);
+      vi.spyOn(optimizer, 'cachedQuery').mockReturnValueOnce([]);
       const resultArray = optimizer._preloadSingleSelector('.not-exist', document);
       expect(resultArray).toBeNull();
 
       // null 情況 (在 623-624 行 default return null)
-      jest.spyOn(optimizer, 'cachedQuery').mockReturnValueOnce(null);
+      vi.spyOn(optimizer, 'cachedQuery').mockReturnValueOnce(null);
       const resultNull = optimizer._preloadSingleSelector('.null-result', document);
       expect(resultNull).toBeNull();
     });
 
     test('如果查詢結果有實體節點但長度不明 (nodeType)，應以 count 1 紀錄並回傳', () => {
       const fakeNode = { nodeType: 1 };
-      jest.spyOn(optimizer, 'cachedQuery').mockReturnValueOnce(fakeNode);
+      vi.spyOn(optimizer, 'cachedQuery').mockReturnValueOnce(fakeNode);
       const result = optimizer._preloadSingleSelector('.fake-node', document);
       expect(result).toEqual(
         expect.objectContaining({ selector: '.fake-node', count: 1, cached: true })
@@ -345,11 +341,11 @@ describe('PerformanceOptimizer', () => {
     });
 
     test('遇到例外狀況時，應捕捉錯誤並回傳 cached: false 物件', async () => {
-      jest.spyOn(optimizer, 'cachedQuery').mockImplementationOnce(() => {
+      vi.spyOn(optimizer, 'cachedQuery').mockImplementationOnce(() => {
         throw new Error('sync query error');
       });
       const { ErrorHandler } = await import('../../../scripts/utils/ErrorHandler.js');
-      const spyError = jest.spyOn(ErrorHandler, 'logError').mockImplementation(() => {});
+      const spyError = vi.spyOn(ErrorHandler, 'logError').mockImplementation(() => {});
 
       const result = optimizer._preloadSingleSelector('.error-node', document);
 
@@ -363,10 +359,10 @@ describe('PerformanceOptimizer', () => {
   describe('智慧預熱 (smartPrewarm)', () => {
     test('應結合同步分析結果與預設選擇器，並呼叫 preloadSelectors', async () => {
       optimizer.options.prewarmSelectors = ['.default-1'];
-      const spyAnalyze = jest
+      const spyAnalyze = vi
         .spyOn(PerformanceOptimizer, '_analyzePageForPrewarming')
         .mockReturnValue(['.dynamic-1']);
-      const spyPreload = jest
+      const spyPreload = vi
         .spyOn(optimizer, 'preloadSelectors')
         .mockImplementation(async () => ['done']);
 
@@ -413,7 +409,7 @@ describe('PerformanceOptimizer', () => {
       Object.defineProperty(div, 'isConnected', { value: undefined });
 
       // 改寫 document.contains 以拋出錯誤
-      jest.spyOn(document, 'contains').mockImplementationOnce(() => {
+      vi.spyOn(document, 'contains').mockImplementationOnce(() => {
         throw new Error('contain error');
       });
 
@@ -594,7 +590,7 @@ describe('PerformanceOptimizer', () => {
 
     test('抽樣驗證應使用元素 ownDocument 的 contains fallback', () => {
       const ownerDocument = {
-        contains: jest.fn().mockReturnValue(true),
+        contains: vi.fn().mockReturnValue(true),
       };
       const sampledElement = {
         nodeType: 1,

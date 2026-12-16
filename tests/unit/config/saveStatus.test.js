@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+
 let isSavedStatusResponse;
 let createSaveStatusResponse;
 
@@ -57,7 +59,7 @@ describe('saveStatus 邊界情境', () => {
   });
 
   test('createSaveStatusResponse 遇到未知 statusKind 時應以 msg, ctx 形式呼叫 Logger.warn', () => {
-    const warn = jest.fn();
+    const warn = vi.fn();
     globalThis.Logger = { warn };
 
     createSaveStatusResponse({

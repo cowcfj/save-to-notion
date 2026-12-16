@@ -11,7 +11,7 @@
  * 遵循 driveClient.test.js 的 mock 模式（beforeEach 覆蓋 chrome.storage.local）
  */
 
-/* global jest */
+import { vi } from 'vitest';
 
 let computeNextEligibleAt;
 let setDriveFrequency;
@@ -40,9 +40,9 @@ describe('Phase B — driveClient helpers', () => {
 
   beforeEach(() => {
     mockStorageLocal = {
-      get: jest.fn().mockResolvedValue({}),
-      set: jest.fn().mockResolvedValue(undefined),
-      remove: jest.fn().mockResolvedValue(undefined),
+      get: vi.fn().mockResolvedValue({}),
+      set: vi.fn().mockResolvedValue(undefined),
+      remove: vi.fn().mockResolvedValue(undefined),
     };
 
     globalThis.chrome = {
@@ -52,7 +52,7 @@ describe('Phase B — driveClient helpers', () => {
   });
 
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   describe('DRIVE_SYNC_FREQUENCIES', () => {
@@ -66,8 +66,8 @@ describe('Phase B — driveClient helpers', () => {
 
   describe('computeNextEligibleAt()', () => {
     beforeEach(() => {
-      jest.useFakeTimers();
-      jest.setSystemTime(new Date('2026-04-20T10:00:00.000Z'));
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-04-20T10:00:00.000Z'));
     });
 
     it('daily 加 1 天', () => {
@@ -91,8 +91,8 @@ describe('Phase B — driveClient helpers', () => {
 
   describe('setDriveFrequency()', () => {
     beforeEach(() => {
-      jest.useFakeTimers();
-      jest.setSystemTime(new Date('2026-04-20T10:00:00.000Z'));
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-04-20T10:00:00.000Z'));
     });
 
     it('frequency = off 時 nextEligibleAt 寫 null', async () => {
@@ -119,7 +119,7 @@ describe('Phase B — driveClient helpers', () => {
     });
 
     it('invalid frequency writes off, clears nextEligibleAt, and warns', async () => {
-      const warnSpy = jest.spyOn(Logger, 'warn').mockImplementation(() => {});
+      const warnSpy = vi.spyOn(Logger, 'warn').mockImplementation(() => {});
 
       await setDriveFrequency('hourly');
 
@@ -174,8 +174,8 @@ describe('Phase B — driveClient helpers', () => {
 
   describe('clearDriveDirty()', () => {
     beforeEach(() => {
-      jest.useFakeTimers();
-      jest.setSystemTime(new Date('2026-04-20T10:00:00.000Z'));
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-04-20T10:00:00.000Z'));
     });
 
     it('更新 snapshotHash 與 nextEligibleAt', async () => {
@@ -246,8 +246,8 @@ describe('Phase B — driveClient helpers', () => {
 
   describe('writeDriveAutoSyncTelemetry()', () => {
     beforeEach(() => {
-      jest.useFakeTimers();
-      jest.setSystemTime(new Date('2026-04-20T10:00:00.000Z'));
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-04-20T10:00:00.000Z'));
     });
 
     it('decision=run clears stale skip reason', async () => {

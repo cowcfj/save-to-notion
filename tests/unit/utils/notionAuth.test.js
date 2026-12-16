@@ -1,16 +1,18 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
+import { vi } from 'vitest';
+
 const loggerMock = {
-  debug: jest.fn(),
-  log: jest.fn(),
-  info: jest.fn(),
-  success: jest.fn(),
-  start: jest.fn(),
-  ready: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
+  debug: vi.fn(),
+  log: vi.fn(),
+  info: vi.fn(),
+  success: vi.fn(),
+  start: vi.fn(),
+  ready: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
 };
 const loggerMockModule = {
   __esModule: true,
@@ -29,10 +31,8 @@ const envMockModule = {
   BUILD_ENV,
 };
 
-jest.unstable_mockModule('../../../scripts/utils/Logger.js', () => loggerMockModule);
-jest.unstable_mockModule('../../../scripts/config/env/index.js', () => envMockModule);
-jest.doMock('../../../scripts/utils/Logger.js', () => loggerMockModule);
-jest.doMock('../../../scripts/config/env/index.js', () => envMockModule);
+vi.doMock('../../../scripts/utils/Logger.js', () => loggerMockModule);
+vi.doMock('../../../scripts/config/env/index.js', () => envMockModule);
 
 let Logger;
 let getActiveNotionToken;
@@ -55,26 +55,26 @@ describe('notionAuth utils', () => {
     globalThis.chrome = {
       storage: {
         sync: {
-          get: jest.fn().mockResolvedValue({}),
+          get: vi.fn().mockResolvedValue({}),
         },
         local: {
-          get: jest.fn().mockResolvedValue({}),
-          set: jest.fn().mockResolvedValue(),
-          remove: jest.fn().mockResolvedValue(),
+          get: vi.fn().mockResolvedValue({}),
+          set: vi.fn().mockResolvedValue(),
+          remove: vi.fn().mockResolvedValue(),
         },
       },
       runtime: {
         sendMessage: undefined,
       },
     };
-    globalThis.fetch = jest.fn();
-    jest.clearAllMocks();
+    globalThis.fetch = vi.fn();
+    vi.clearAllMocks();
   });
 
   afterEach(() => {
     delete globalThis.chrome;
     delete globalThis.fetch;
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   test('isNonEmptyString 應正確判斷非空字串', () => {
@@ -175,7 +175,7 @@ describe('notionAuth utils', () => {
     globalThis.fetch.mockResolvedValueOnce({
       ok: false,
       status: 401,
-      json: jest.fn().mockResolvedValue({
+      json: vi.fn().mockResolvedValue({
         error_code: 'INVALID_REFRESH_PROOF',
       }),
     });
@@ -211,7 +211,7 @@ describe('notionAuth utils', () => {
 
     resolveRefresh({
       ok: true,
-      json: jest.fn().mockResolvedValue({
+      json: vi.fn().mockResolvedValue({
         access_token: 'shared_access_token',
         refresh_token: 'shared_refresh_token_new',
         refresh_proof: 'shared_refresh_proof_new',
@@ -238,7 +238,7 @@ describe('notionAuth utils', () => {
     });
     globalThis.fetch.mockResolvedValueOnce({
       ok: true,
-      json: jest.fn().mockResolvedValue({
+      json: vi.fn().mockResolvedValue({
         access_token: 'access_token_2',
         refresh_token: 'refresh_token_2_new',
         refresh_proof: 'refresh_proof_2_new',
@@ -285,7 +285,7 @@ describe('notionAuth utils', () => {
     });
     globalThis.fetch.mockResolvedValueOnce({
       ok: true,
-      json: jest.fn().mockResolvedValue({
+      json: vi.fn().mockResolvedValue({
         access_token: 'access_token_3',
         refresh_token: 'refresh_token_3_new',
       }),
@@ -317,7 +317,7 @@ describe('notionAuth utils', () => {
     });
     globalThis.fetch.mockResolvedValueOnce({
       ok: true,
-      json: jest.fn().mockResolvedValue({
+      json: vi.fn().mockResolvedValue({
         access_token: 'access_token_blank',
         refresh_token: 'refresh_token_blank_new',
       }),
@@ -349,7 +349,7 @@ describe('notionAuth utils', () => {
     chrome.storage.local.remove.mockRejectedValueOnce(new Error('remove failed'));
     globalThis.fetch.mockResolvedValueOnce({
       ok: true,
-      json: jest.fn().mockResolvedValue({
+      json: vi.fn().mockResolvedValue({
         access_token: 'access_token_4',
         refresh_token: 'refresh_token_4_new',
       }),
@@ -383,7 +383,7 @@ describe('notionAuth utils', () => {
     chrome.storage.local.get.mockResolvedValueOnce({ notionRefreshToken: 'refresh_token_2' });
     globalThis.fetch.mockResolvedValueOnce({
       ok: true,
-      json: jest.fn().mockResolvedValue(jsonResponse),
+      json: vi.fn().mockResolvedValue(jsonResponse),
     });
 
     const result = await refreshOAuthToken();
@@ -434,7 +434,7 @@ describe('notionAuth utils', () => {
       chrome.storage.local.get.mockResolvedValueOnce(updatedLocal);
       globalThis.fetch.mockResolvedValueOnce({
         ok: true,
-        json: jest.fn().mockResolvedValue({
+        json: vi.fn().mockResolvedValue({
           access_token: 'access_token_abort',
           refresh_token: 'refresh_token_abort_new',
         }),
@@ -463,7 +463,7 @@ describe('notionAuth utils', () => {
     globalThis.fetch.mockResolvedValueOnce({
       ok: false,
       status: 401,
-      json: jest.fn().mockResolvedValue({
+      json: vi.fn().mockResolvedValue({
         error_code: 'INVALID_REFRESH_PROOF',
       }),
     });
@@ -475,7 +475,7 @@ describe('notionAuth utils', () => {
   });
 
   test('refreshOAuthToken 在非 background context 應委派給 background action', async () => {
-    chrome.runtime.sendMessage = jest.fn().mockResolvedValue({
+    chrome.runtime.sendMessage = vi.fn().mockResolvedValue({
       success: true,
       token: 'delegated_access_token',
     });
@@ -499,19 +499,19 @@ describe('migrateDataSourceKeys', () => {
       description: 'local 已有 notionDataSourceId',
       localData: { notionDataSourceId: 'existing-id' },
       syncData: { notionDataSourceId: 'sync-id' },
-      storageArea: { set: jest.fn() },
+      storageArea: { set: vi.fn() },
     },
     {
       description: 'local 已有 notionDatabaseId (legacy)',
       localData: { notionDatabaseId: 'legacy-local-id' },
       syncData: { notionDataSourceId: 'sync-id' },
-      storageArea: { set: jest.fn() },
+      storageArea: { set: vi.fn() },
     },
     {
       description: 'sync 無 dataSourceId',
       localData: {},
       syncData: {},
-      storageArea: { set: jest.fn() },
+      storageArea: { set: vi.fn() },
     },
     {
       description: 'storageArea.set 不存在',
@@ -535,8 +535,8 @@ describe('migrateDataSourceKeys', () => {
   });
 
   test('local 空 + sync 有 notionDataSourceId 時應遷移並回傳 true', async () => {
-    const storageArea = { set: jest.fn().mockResolvedValue() };
-    const logger = { success: jest.fn(), warn: jest.fn() };
+    const storageArea = { set: vi.fn().mockResolvedValue() };
+    const logger = { success: vi.fn(), warn: vi.fn() };
 
     const result = await migrateDataSourceKeys({
       localData: {},
@@ -559,8 +559,8 @@ describe('migrateDataSourceKeys', () => {
   });
 
   test('local 空 + sync 有 notionDatabaseId (legacy) 時應遷移', async () => {
-    const storageArea = { set: jest.fn().mockResolvedValue() };
-    const logger = { success: jest.fn(), warn: jest.fn() };
+    const storageArea = { set: vi.fn().mockResolvedValue() };
+    const logger = { success: vi.fn(), warn: vi.fn() };
 
     const result = await migrateDataSourceKeys({
       localData: {},
@@ -579,8 +579,8 @@ describe('migrateDataSourceKeys', () => {
   });
 
   test('storageArea.set 拋錯時應回傳 false 並記錄警告', async () => {
-    const storageArea = { set: jest.fn().mockRejectedValue(new Error('Quota exceeded')) };
-    const logger = { success: jest.fn(), warn: jest.fn() };
+    const storageArea = { set: vi.fn().mockRejectedValue(new Error('Quota exceeded')) };
+    const logger = { success: vi.fn(), warn: vi.fn() };
 
     const result = await migrateDataSourceKeys({
       localData: {},

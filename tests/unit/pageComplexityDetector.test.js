@@ -6,6 +6,8 @@
  * @author Content Extraction Team
  */
 
+import { vi } from 'vitest';
+
 import loggerMock from '../helpers/loggerMock.cjs';
 
 const { createLoggerMock } = loggerMock;
@@ -16,11 +18,7 @@ const mockLoggerModule = {
   ...mockLogger,
 };
 
-if (typeof jest.unstable_mockModule === 'function') {
-  jest.unstable_mockModule('../../scripts/utils/Logger.js', () => mockLoggerModule);
-}
-
-jest.mock('../../scripts/utils/Logger.js', () => mockLoggerModule);
+vi.doMock('../../scripts/utils/Logger.js', () => mockLoggerModule);
 
 let detectPageComplexity;
 let selectExtractor;
@@ -41,7 +39,7 @@ beforeAll(async () => {
 describe('頁面複雜度檢測器', () => {
   describe('整頁文字重用', () => {
     beforeEach(() => {
-      bodyTextSpy = jest.spyOn(document.body, 'textContent', 'get');
+      bodyTextSpy = vi.spyOn(document.body, 'textContent', 'get');
     });
 
     afterEach(() => {
@@ -594,7 +592,7 @@ describe('頁面複雜度檢測器', () => {
 
       // Mock analytics
       const originalAnalytics = globalThis.analytics;
-      globalThis.analytics = { track: jest.fn() };
+      globalThis.analytics = { track: vi.fn() };
 
       logAnalysis(complexity, selection, extractionResult);
 
@@ -772,7 +770,7 @@ describe('頁面複雜度檢測器', () => {
 
     test('Unicode surrogate pairs should be processed once per code point', () => {
       const text = '😀 function class';
-      const codePointSpy = jest.spyOn(String.prototype, 'codePointAt');
+      const codePointSpy = vi.spyOn(String.prototype, 'codePointAt');
 
       try {
         document.documentElement.innerHTML = `<body><p>${text}</p></body>`;
@@ -807,18 +805,18 @@ describe('頁面複雜度檢測器', () => {
       }
 
       try {
+        vi.resetModules();
         globalThis.RegExp = OneShotRegExp;
-        await jest.isolateModulesAsync(async () => {
-          const { detectPageComplexity: detectWithOneShotMatcher } =
-            await import('../../scripts/utils/pageComplexityDetector.js');
+        const { detectPageComplexity: detectWithOneShotMatcher } =
+          await import('../../scripts/utils/pageComplexityDetector.js');
 
-          document.documentElement.innerHTML = '<body><p>function plain text</p></body>';
-          const result = detectWithOneShotMatcher(document);
+        document.documentElement.innerHTML = '<body><p>function plain text</p></body>';
+        const result = detectWithOneShotMatcher(document);
 
-          expect(result.technicalFeatures.technicalTermCount).toBe(1);
-        });
+        expect(result.technicalFeatures.technicalTermCount).toBe(1);
       } finally {
         globalThis.RegExp = NativeRegExp;
+        vi.resetModules();
       }
     });
 
@@ -840,7 +838,7 @@ describe('頁面複雜度檢測器', () => {
   describe('Coverage 補強', () => {
     test('Markdown 候選回呼拋錯時仍保留容器數與擷取器選擇', () => {
       document.body.innerHTML = `<article class="markdown-body">${'文章正文'.repeat(1500)}</article>`;
-      const onMarkdownCandidates = jest.fn(() => {
+      const onMarkdownCandidates = vi.fn(() => {
         throw new Error('候選回呼失敗');
       });
 

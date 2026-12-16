@@ -1,7 +1,9 @@
+import { vi } from 'vitest';
+
 describe('Chrome mock 預設行為', () => {
   afterEach(() => {
-    jest.clearAllMocks();
-    jest.resetModules();
+    vi.clearAllMocks();
+    vi.resetModules();
     delete globalThis.chrome;
   });
 
@@ -9,9 +11,9 @@ describe('Chrome mock 預設行為', () => {
     expect(globalThis.chrome.runtime.lastError).toBeUndefined();
   });
 
-  test('重新載入共用 mock 時，fresh module 與既有 global 參考的 lastError 都預設為 undefined', () => {
-    jest.resetModules();
-    const chrome = require('../../mocks/chrome.cjs');
+  test('重新載入共用 mock 時，fresh module 與既有 global 參考的 lastError 都預設為 undefined', async () => {
+    vi.resetModules();
+    const { default: chrome } = await import('../../mocks/chrome.mjs');
 
     // 這裡刻意不覆寫 globalThis.chrome，分開驗證 fresh module 與 setup.js 注入的既有參考
     // 都維持 lastError 預設為 undefined。
@@ -20,7 +22,7 @@ describe('Chrome mock 預設行為', () => {
   });
 
   test('測試 setup 還原後的 runtime.sendMessage 應保留 Promise 與 callback 雙模式契約', async () => {
-    const callback = jest.fn();
+    const callback = vi.fn();
 
     const result = await globalThis.chrome.runtime.sendMessage({ action: 'ping' }, callback);
 

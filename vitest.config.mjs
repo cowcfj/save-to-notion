@@ -1,8 +1,24 @@
 import { configDefaults, defineConfig } from 'vitest/config';
 
-// Wave 1 並存期僅探索純 Vitest 基礎設施測試，避免在未遷移 Jest suites 前導入全域 jest shim。
-// 後續於整合分支 feat/vitest-cutover（Wave 2A–4）將逐步納入全部 339 支已遷移套件與 7 支 Bucket B VM 測試。
+// 整合分支 feat/vitest-cutover 逐波擴張探索範圍（目前：Wave 1 基礎設施 4 檔 + Wave 2A 63 檔 = 67 檔）。
 const vmBackgroundTests = ['tests/vitest-infra/backgroundVmEnv.vitest.test.mjs'];
+
+const wave2aTests = [
+  'tests/unit/auth/**/*.test.js',
+  'tests/unit/drive*.test.js',
+  'tests/unit/destinations/**/*.test.js',
+  'tests/unit/config/**/*.test.js',
+  'tests/unit/utils/**/*.test.js',
+  'tests/unit/imageExtraction/**/*.test.js',
+  'tests/unit/imageUtils*.test.js',
+  'tests/unit/logger*.test.js',
+  'tests/unit/pageComplexityDetector.test.js',
+  'tests/unit/performance/**/*.test.js',
+  'tests/unit/legacy/**/*.test.js',
+  'tests/unit/security/**/*.test.js',
+  'tests/unit/helpers/**/*.test.js',
+  'tests/unit/utils.dateFormat.test.js',
+];
 
 const coverageExclude = [
   'scripts/config/index.js', // 純 re-export barrel file
@@ -62,8 +78,12 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'default',
-          include: ['tests/vitest-infra/**/*.vitest.test.mjs'],
-          exclude: [...configDefaults.exclude, ...vmBackgroundTests],
+          include: ['tests/vitest-infra/**/*.vitest.test.mjs', ...wave2aTests],
+          exclude: [
+            ...configDefaults.exclude,
+            ...vmBackgroundTests,
+            'tests/unit/config/coverageExclusionsContract.test.js',
+          ],
           globals: true,
           environment: 'jsdom',
           environmentOptions: {

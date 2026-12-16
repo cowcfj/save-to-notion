@@ -1,13 +1,15 @@
 /**
- * @jest-environment node
+ * @vitest-environment node
  */
+
+import { vi } from 'vitest';
 
 describe('Logger production background build', () => {
   const originalNodeEnv = process.env.NODE_ENV;
   const originalLogger = globalThis.Logger;
 
   beforeEach(() => {
-    jest.resetModules();
+    vi.resetModules();
     process.env.NODE_ENV = 'production';
     globalThis.__BACKGROUND_BUILD__ = true;
     globalThis.chrome = { runtime: { id: 'worker', getManifest: () => ({ version: '1.0.0' }) } };
@@ -29,11 +31,11 @@ describe('Logger production background build', () => {
   });
 
   test('背景旗標優先於頁面環境，只註冊 worker 的錯誤監聽器', async () => {
-    const onWorkerEvent = jest.fn();
+    const onWorkerEvent = vi.fn();
     globalThis.self = { addEventListener: onWorkerEvent };
     globalThis.window = globalThis;
-    globalThis.document = { addEventListener: jest.fn() };
-    globalThis.addEventListener = jest.fn();
+    globalThis.document = { addEventListener: vi.fn() };
+    globalThis.addEventListener = vi.fn();
 
     const { default: Logger } = await import('../../../scripts/utils/Logger.js');
     expect(Logger.getBuffer()).not.toBeNull();

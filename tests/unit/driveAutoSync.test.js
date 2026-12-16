@@ -4,33 +4,32 @@
  * 覆蓋 shouldRunAutoSync() 所有條件分支。
  */
 
+import { vi } from 'vitest';
+
 const driveClientMockModule = {
   __esModule: true,
-  getDriveSyncMetadata: jest.fn(),
-  ensureDriveSyncIdentity: jest.fn(),
-  updateDriveSyncRunMetadata: jest.fn(),
-  clearDriveDirty: jest.fn(),
-  uploadDriveSnapshot: jest.fn(),
-  writeDriveAutoSyncTelemetry: jest.fn(),
+  getDriveSyncMetadata: vi.fn(),
+  ensureDriveSyncIdentity: vi.fn(),
+  updateDriveSyncRunMetadata: vi.fn(),
+  clearDriveDirty: vi.fn(),
+  uploadDriveSnapshot: vi.fn(),
+  writeDriveAutoSyncTelemetry: vi.fn(),
 };
 
 const accountSessionMockModule = {
   __esModule: true,
-  getAccountAccessToken: jest.fn(),
+  getAccountAccessToken: vi.fn(),
 };
 
 const driveSnapshotMockModule = {
   __esModule: true,
-  buildUnifiedPageStateFromLocalStorage: jest.fn(),
-  buildDriveSnapshot: jest.fn(),
+  buildUnifiedPageStateFromLocalStorage: vi.fn(),
+  buildDriveSnapshot: vi.fn(),
 };
 
-jest.unstable_mockModule('../../scripts/auth/driveClient.js', () => driveClientMockModule);
-jest.unstable_mockModule('../../scripts/auth/accountSession.js', () => accountSessionMockModule);
-jest.unstable_mockModule('../../scripts/sync/driveSnapshot.js', () => driveSnapshotMockModule);
-jest.doMock('../../scripts/auth/driveClient.js', () => driveClientMockModule);
-jest.doMock('../../scripts/auth/accountSession.js', () => accountSessionMockModule);
-jest.doMock('../../scripts/sync/driveSnapshot.js', () => driveSnapshotMockModule);
+vi.doMock('../../scripts/auth/driveClient.js', () => driveClientMockModule);
+vi.doMock('../../scripts/auth/accountSession.js', () => accountSessionMockModule);
+vi.doMock('../../scripts/sync/driveSnapshot.js', () => driveSnapshotMockModule);
 
 let shouldRunAutoSync;
 let runAutoUpload;
@@ -166,19 +165,19 @@ describe('runAutoUpload()', () => {
   let mockSendMessage;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
 
-    mockSendMessage = jest.fn().mockResolvedValue({});
+    mockSendMessage = vi.fn().mockResolvedValue({});
     globalThis.chrome = {
       runtime: {
         sendMessage: mockSendMessage,
       },
     };
 
-    jest.spyOn(Logger, 'info').mockImplementation(() => {});
-    jest.spyOn(Logger, 'warn').mockImplementation(() => {});
-    jest.spyOn(Logger, 'error').mockImplementation(() => {});
-    jest.spyOn(Logger, 'success').mockImplementation(() => {});
+    vi.spyOn(Logger, 'info').mockImplementation(() => {});
+    vi.spyOn(Logger, 'warn').mockImplementation(() => {});
+    vi.spyOn(Logger, 'error').mockImplementation(() => {});
+    vi.spyOn(Logger, 'success').mockImplementation(() => {});
 
     // 預設視為已登入；個別案例可覆寫
     accountSession.getAccountAccessToken.mockResolvedValue('fake-token');
@@ -204,7 +203,7 @@ describe('runAutoUpload()', () => {
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     delete globalThis.chrome;
   });
 

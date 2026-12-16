@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { vi } from 'vitest';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import loggerMock from './loggerMock.cjs';
@@ -66,7 +67,7 @@ export function setupPerformanceEnvironment({
 } = {}) {
   const state = capturePerformanceGlobals();
   if (useFakeTimers) {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
   }
   installPerformanceDom(bodyHtml);
 

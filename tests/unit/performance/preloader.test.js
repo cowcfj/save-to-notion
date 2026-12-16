@@ -1,6 +1,8 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
+
+import { vi } from 'vitest';
 
 describe('Preloader Performance Script', () => {
   let mockChrome;
@@ -35,32 +37,32 @@ describe('Preloader Performance Script', () => {
     originalRemove = document.removeEventListener;
     testListeners = [];
 
-    document.addEventListener = jest.fn((type, listener, options) => {
+    document.addEventListener = vi.fn((type, listener, options) => {
       testListeners.push({ type, listener, options });
       originalAdd.call(document, type, listener, options);
     });
 
-    document.removeEventListener = jest.fn(removeTrackedDocumentListener);
+    document.removeEventListener = vi.fn(removeTrackedDocumentListener);
   };
 
   beforeEach(() => {
     // Reset global state
-    jest.resetModules();
+    vi.resetModules();
     delete globalThis.__NOTION_PRELOADER_INITIALIZED__;
     delete globalThis.__NOTION_BUNDLE_READY__;
 
     // Mock chrome API
     mockChrome = {
       runtime: {
-        sendMessage: jest.fn(),
+        sendMessage: vi.fn(),
         onMessage: {
-          addListener: jest.fn(),
+          addListener: vi.fn(),
         },
         lastError: null,
       },
       storage: {
         sync: {
-          get: jest.fn().mockResolvedValue({}),
+          get: vi.fn().mockResolvedValue({}),
         },
       },
     };
@@ -87,20 +89,20 @@ describe('Preloader Performance Script', () => {
     document.addEventListener = originalAdd;
     document.removeEventListener = originalRemove;
 
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   /**
    * Helper to execute the preloader script via dynamic import.
    */
   const runPreloader = async () => {
-    // jest.resetModules() in beforeEach ensures it re-runs
+    // vi.resetModules() in beforeEach ensures it re-runs
     await import('../../../scripts/performance/preloader.js');
   };
 
   describe('Initialization Check', () => {
     test('移除 listener 時應該比對 capture options，保留其他註冊', () => {
-      const handler = jest.fn();
+      const handler = vi.fn();
 
       document.addEventListener('click', handler, false);
       document.addEventListener('click', handler, true);
@@ -330,7 +332,7 @@ describe('Preloader Performance Script', () => {
 
       // 驗證緩衝：透過 REPLAY_BUFFERED_EVENTS 訊息獲取
       const onMessage = mockChrome.runtime.onMessage.addListener.mock.calls[0][0];
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       onMessage({ action: 'REPLAY_BUFFERED_EVENTS' }, {}, sendResponse);
       expect(sendResponse).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -340,7 +342,7 @@ describe('Preloader Performance Script', () => {
     });
 
     test('應該處理快捷鍵發送訊息後的錯誤', async () => {
-      const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
       await runPreloader();
       const event = new KeyboardEvent('keydown', { ctrlKey: true, key: 's' });
@@ -374,7 +376,7 @@ describe('Preloader Performance Script', () => {
       callback({ success: true });
 
       const onMessage = mockChrome.runtime.onMessage.addListener.mock.calls[0][0];
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       onMessage({ action: 'REPLAY_BUFFERED_EVENTS' }, {}, sendResponse);
       expect(sendResponse).toHaveBeenCalledWith({ events: [] });
     });
@@ -384,7 +386,7 @@ describe('Preloader Performance Script', () => {
     test('應該正確執行 INIT_BUNDLE', async () => {
       await runPreloader();
       const onMessage = mockChrome.runtime.onMessage.addListener.mock.calls[0][0];
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       onMessage({ action: 'INIT_BUNDLE' }, {}, sendResponse);
       expect(sendResponse).toHaveBeenCalledWith(expect.objectContaining({ ready: true }));
@@ -393,7 +395,7 @@ describe('Preloader Performance Script', () => {
     test('應該正確執行 REPLAY_BUFFERED_EVENTS', async () => {
       await runPreloader();
       const onMessage = mockChrome.runtime.onMessage.addListener.mock.calls[0][0];
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       onMessage({ action: 'REPLAY_BUFFERED_EVENTS' }, {}, sendResponse);
       expect(sendResponse).toHaveBeenCalledWith(
@@ -404,7 +406,7 @@ describe('Preloader Performance Script', () => {
     test('PING 應該在 Bundle 未準備好時響應', async () => {
       await runPreloader();
       const onMessage = mockChrome.runtime.onMessage.addListener.mock.calls[0][0];
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       onMessage({ action: 'PING' }, {}, sendResponse);
       expect(sendResponse).toHaveBeenCalledWith(
@@ -416,7 +418,7 @@ describe('Preloader Performance Script', () => {
       globalThis.__NOTION_BUNDLE_READY__ = true;
       await runPreloader();
       const onMessage = mockChrome.runtime.onMessage.addListener.mock.calls[0][0];
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       const handled = onMessage({ action: 'PING' }, {}, sendResponse);
       expect(handled).toBe(false);

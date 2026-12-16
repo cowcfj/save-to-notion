@@ -8,8 +8,11 @@
  * @see docs/plans/2026-04-17-cloudflare-frontend-account-integration-plan.md §Task 2
  */
 
-const fs = require('node:fs');
-const path = require('node:path');
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const AUTH_RESOURCE = 'pages/auth/auth.html';
 
