@@ -1,14 +1,8 @@
 import { configDefaults, defineConfig } from 'vitest/config';
 
-const vmBackgroundTests = [
-  'tests/native-esm/background/background-vm-context.native-esm.test.mjs',
-  'tests/native-esm/background/background-extension-lifecycle.native-esm.test.mjs',
-  'tests/native-esm/background/background-lifecycle.native-esm.test.mjs',
-  'tests/native-esm/background/background-lifecycle-depth.native-esm.test.mjs',
-  'tests/native-esm/background/background-tab-listeners.native-esm.test.mjs',
-  'tests/unit/background/extension-lifecycle.test.cjs',
-  'tests/unit/background.test.cjs',
-];
+// Wave 1 並存期僅探索純 Vitest 基礎設施測試，避免在未遷移 Jest suites 前導入全域 jest shim。
+// 後續於整合分支 feat/vitest-cutover（Wave 2A–4）將逐步納入全部 339 支已遷移套件與 7 支 Bucket B VM 測試。
+const vmBackgroundTests = ['tests/vitest-infra/backgroundVmEnv.vitest.test.mjs'];
 
 const coverageExclude = [
   'scripts/config/index.js', // 純 re-export barrel file
@@ -68,13 +62,8 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'default',
-          include: ['tests/**/*.test.{js,mjs,cjs}'],
-          exclude: [
-            ...configDefaults.exclude,
-            'tests/e2e/**',
-            'tests/manual/**',
-            ...vmBackgroundTests,
-          ],
+          include: ['tests/vitest-infra/**/*.vitest.test.mjs'],
+          exclude: [...configDefaults.exclude, ...vmBackgroundTests],
           globals: true,
           environment: 'jsdom',
           environmentOptions: {

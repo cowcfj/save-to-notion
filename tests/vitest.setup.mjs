@@ -15,6 +15,25 @@ if (globalThis.structuredClone === undefined) {
   globalThis.structuredClone = value => deserialize(serialize(value));
 }
 
+function createDevLogSinkMethod(level, { swallowErrors = false } = {}) {
+  return vi.fn((message, ...args) => {
+    const sendMessage = globalThis.chrome?.runtime?.sendMessage;
+    if (typeof sendMessage !== 'function') {
+      return;
+    }
+    const payload = { action: 'devLogSink', level, message, args };
+    if (!swallowErrors) {
+      sendMessage(payload, () => {});
+      return;
+    }
+    try {
+      sendMessage(payload, () => {});
+    } catch {
+      // Ignore sendMessage errors in tests
+    }
+  });
+}
+
 if (IS_DOM_ENV) {
   const { default: sharedChromeMock } = await import('./mocks/chrome.mjs');
   cssEscapePolyfill.installCssEscapePolyfill(globalThis);
@@ -22,23 +41,9 @@ if (IS_DOM_ENV) {
   globalThis.__FORCE_LOG__ = true;
   globalThis.__LOGGER_DEV__ = true;
 
-  const sharedRuntimeSendMessage = sharedChromeMock.runtime.sendMessage;
-
   function restoreSharedChromeMock() {
+    sharedChromeMock._reset();
     globalThis.chrome = sharedChromeMock;
-
-    if (!globalThis.chrome?.runtime) {
-      return;
-    }
-
-    globalThis.chrome.runtime.lastError = undefined;
-    sharedRuntimeSendMessage.mockImplementation((payload, callback) => {
-      if (typeof callback === 'function') {
-        callback({ success: true });
-      }
-      return Promise.resolve({ success: true });
-    });
-    globalThis.chrome.runtime.sendMessage = sharedRuntimeSendMessage;
   }
 
   globalThis.__restoreNativeDefaultChromeMock = restoreSharedChromeMock;
@@ -60,50 +65,11 @@ if (IS_DOM_ENV) {
   globalThis.window.ImageUtils = globalThis.ImageUtils;
 
   globalThis.Logger = {
-    log: vi.fn((message, ...args) => {
-      if (globalThis.chrome?.runtime?.sendMessage) {
-        globalThis.chrome.runtime.sendMessage(
-          { action: 'devLogSink', level: 'log', message, args },
-          () => {}
-        );
-      }
-    }),
-    debug: vi.fn((message, ...args) => {
-      if (globalThis.chrome?.runtime?.sendMessage) {
-        globalThis.chrome.runtime.sendMessage(
-          { action: 'devLogSink', level: 'debug', message, args },
-          () => {}
-        );
-      }
-    }),
-    info: vi.fn((message, ...args) => {
-      if (globalThis.chrome?.runtime?.sendMessage) {
-        globalThis.chrome.runtime.sendMessage(
-          { action: 'devLogSink', level: 'info', message, args },
-          () => {}
-        );
-      }
-    }),
-    warn: vi.fn((message, ...args) => {
-      if (globalThis.chrome?.runtime?.sendMessage) {
-        try {
-          globalThis.chrome.runtime.sendMessage(
-            { action: 'devLogSink', level: 'warn', message, args },
-            () => {}
-          );
-        } catch {
-          // Ignore sendMessage errors in tests
-        }
-      }
-    }),
-    error: vi.fn((message, ...args) => {
-      if (globalThis.chrome?.runtime?.sendMessage) {
-        globalThis.chrome.runtime.sendMessage(
-          { action: 'devLogSink', level: 'error', message, args },
-          () => {}
-        );
-      }
-    }),
+    log: createDevLogSinkMethod('log'),
+    debug: createDevLogSinkMethod('debug'),
+    info: createDevLogSinkMethod('info'),
+    warn: createDevLogSinkMethod('warn', { swallowErrors: true }),
+    error: createDevLogSinkMethod('error'),
     success: vi.fn(),
     start: vi.fn(),
     ready: vi.fn(),
@@ -111,49 +77,12 @@ if (IS_DOM_ENV) {
   };
   globalThis.window.Logger = globalThis.Logger;
 
-  globalThis.createMockResponse = (data, status = 200, ok = true) => ({
-    ok,
-    status,
-    statusText: ok ? 'OK' : 'Error',
-    json: vi.fn().mockResolvedValue(data),
-    text: vi.fn().mockResolvedValue(typeof data === 'string' ? data : JSON.stringify(data)),
-    headers: new Map(),
-  });
-
-  globalThis.flushPromises = () => new Promise(resolve => setImmediate(resolve));
-
-  globalThis.createDOMElement = (tag, attributes = {}, textContent = '') => {
-    const element = document.createElement(tag);
-    Object.entries(attributes).forEach(([key, value]) => {
-      if (key === 'className') {
-        element.className = value;
-      } else if (key === 'style' && typeof value === 'object') {
-        Object.assign(element.style, value);
-      } else {
-        element.setAttribute(key, value);
-      }
-    });
-    if (textContent) {
-      element.textContent = textContent;
-    }
-    return element;
-  };
-
-  globalThis.createDOMFromHTML = htmlString => {
-    const container = document.createElement('div');
-    container.innerHTML = htmlString;
-    return container;
-  };
-
-  globalThis.createMockImage = (src, attributes = {}) =>
-    globalThis.createDOMElement('img', { src, ...attributes });
-
   beforeEach(() => {
     vi.clearAllMocks();
     restoreSharedChromeMock();
 
     if (typeof document !== 'undefined' && document.body) {
-      document.body.innerHTML = '';
+      document.body.replaceChildren();
     }
     if (globalThis.Logger) {
       for (const method of Object.keys(globalThis.Logger)) {
@@ -165,9 +94,6 @@ if (IS_DOM_ENV) {
     }
     if (globalThis.localStorage && typeof globalThis.localStorage._reset === 'function') {
       globalThis.localStorage._reset();
-    }
-    if (globalThis.chrome && typeof globalThis.chrome._clearStorage === 'function') {
-      globalThis.chrome._clearStorage();
     }
   });
 
