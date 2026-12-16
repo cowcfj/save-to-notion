@@ -218,9 +218,23 @@ function findFileCoverage(coverage, fileSuffix) {
 
 function getLineHits(fileCoverage) {
   const hits = new Map();
-  for (const [id, location] of Object.entries(fileCoverage.statementMap)) {
-    const count = fileCoverage.s[id] || 0;
+  for (const [id, location] of Object.entries(fileCoverage.statementMap || {})) {
+    const count = fileCoverage.s?.[id] || 0;
     for (let line = location.start.line; line <= location.end.line; line += 1) {
+      hits.set(line, Math.max(hits.get(line) || 0, count));
+    }
+  }
+  for (const [id, fnMeta] of Object.entries(fileCoverage.fnMap || {})) {
+    const count = fileCoverage.f?.[id] || 0;
+    if (count <= 0 || !fnMeta?.decl) {
+      continue;
+    }
+    const startLine = fnMeta.decl.start.line;
+    const endLine =
+      fnMeta.loc?.start?.line > fnMeta.decl.end.line
+        ? fnMeta.loc.start.line - 1
+        : fnMeta.decl.end.line;
+    for (let line = startLine; line <= endLine; line += 1) {
       hits.set(line, Math.max(hits.get(line) || 0, count));
     }
   }

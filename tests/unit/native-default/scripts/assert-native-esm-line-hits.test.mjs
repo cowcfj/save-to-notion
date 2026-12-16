@@ -551,6 +551,115 @@ describe('tools/assert-native-esm-line-hits.mjs', () => {
     expect(result.stderr).toContain('coverage entry 不可來自 .tmp/coverage-spike');
   });
 
+  test('僅由 fnMap 命中且 f > 0 的函式宣告行（含多行解構參數）應通過，且不得外溢至函式本體行', () => {
+    const coveragePath = writeCoverageFile({
+      [path.join(projectRoot, 'scripts/background/utils/BlockBuilder.js')]: {
+        statementMap: {},
+        s: {},
+        fnMap: {
+          0: {
+            decl: { start: { line: 54 }, end: { line: 54 } },
+            loc: { start: { line: 57 }, end: { line: 60 } },
+          },
+          1: {
+            decl: { start: { line: 70 }, end: { line: 70 } },
+            loc: { start: { line: 70 }, end: { line: 72 } },
+          },
+        },
+        f: { 0: 2, 1: 1 },
+      },
+    });
+    const passingManifestPath = writeManifestFile([
+      {
+        fileSuffix: 'scripts/background/utils/BlockBuilder.js',
+        lines: [54, 55, 56, 70],
+      },
+    ]);
+
+    const passResult = runCli(coveragePath, passingManifestPath);
+
+    expect(passResult.status).toBe(0);
+    expect(passResult.stdout).toContain('Native ESM 行命中檢查通過：1 個檔案, 4 行');
+
+    const bodyLineManifestPath = writeManifestFile([
+      {
+        fileSuffix: 'scripts/background/utils/BlockBuilder.js',
+        lines: [57],
+      },
+    ]);
+
+    const bodyLineResult = runCli(coveragePath, bodyLineManifestPath);
+
+    expect(bodyLineResult.status).toBe(1);
+    expect(bodyLineResult.stderr).toContain(
+      'scripts/background/utils/BlockBuilder.js:57 預期命中次數 > 0，實際為 0'
+    );
+  });
+
+  test('fnMap 記錄為未呼叫函式（f === 0）時必須失敗並回報未命中行號', () => {
+    const coveragePath = writeCoverageFile({
+      [path.join(projectRoot, 'scripts/content/converters/ContentBridge.js')]: {
+        statementMap: {},
+        s: {},
+        fnMap: {
+          0: {
+            decl: { start: { line: 39 }, end: { line: 39 } },
+            loc: { start: { line: 40 }, end: { line: 45 } },
+          },
+        },
+        f: { 0: 0 },
+      },
+    });
+    const manifestPath = writeManifestFile([
+      {
+        fileSuffix: 'scripts/content/converters/ContentBridge.js',
+        lines: [39],
+      },
+    ]);
+
+    const result = runCli(coveragePath, manifestPath);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(
+      'scripts/content/converters/ContentBridge.js:39 預期命中次數 > 0，實際為 0'
+    );
+    expect(result.stdout).not.toContain('Native ESM 行命中檢查通過');
+  });
+
+  test('同時存在 statementMap 與 fnMap 時應保留 s > 0 並合併 f > 0 的最大命中數', () => {
+    const coveragePath = writeCoverageFile({
+      [path.join(projectRoot, 'scripts/background/utils/BlockBuilder.js')]: {
+        statementMap: {
+          0: { start: { line: 54 }, end: { line: 54 } },
+          1: { start: { line: 55 }, end: { line: 55 } },
+        },
+        s: { 0: 2, 1: 0 },
+        fnMap: {
+          0: {
+            decl: { start: { line: 54 }, end: { line: 54 } },
+            loc: { start: { line: 54 }, end: { line: 54 } },
+          },
+          1: {
+            decl: { start: { line: 55 }, end: { line: 56 } },
+            loc: { start: { line: 57 }, end: { line: 60 } },
+          },
+        },
+        f: { 0: 0, 1: 3 },
+      },
+    });
+    const manifestPath = writeManifestFile([
+      {
+        fileSuffix: 'scripts/background/utils/BlockBuilder.js',
+        lines: [54, 55, 56],
+      },
+    ]);
+
+    const result = runCli(coveragePath, manifestPath);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('Native ESM 行命中檢查通過：1 個檔案, 3 行');
+  });
+
   test('[SECURITY] manifest fileSuffix 必須位於 native ESM allowlist', () => {
     const coveragePath = writeCoverageFile(createPassingCoverage());
     const manifestPath = writeManifestFile([

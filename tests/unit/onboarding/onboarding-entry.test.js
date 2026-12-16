@@ -158,8 +158,19 @@ describe('onboarding entry script (onboarding.js)', () => {
     originalWindowClose = window.close;
     window.close = jest.fn();
 
-    // 預設重置 Mocks
+    // 預設重置 Mocks（包含黏性實作與回傳值，確保任意執行順序皆可隔離）
     jest.clearAllMocks();
+    showStep.mockReset();
+    nextStep.mockReset();
+    skipToEnd.mockReset();
+    markCompleted.mockReset().mockResolvedValue(undefined);
+    isNotionConnected.mockReset().mockResolvedValue(false);
+    runNotionOAuthFlow.mockReset().mockResolvedValue(undefined);
+    fetchNotionDatabases.mockReset().mockResolvedValue([]);
+    selectDataSource.mockReset().mockResolvedValue(undefined);
+    isAccountFeatureEnabled.mockReset().mockReturnValue(false);
+    isAccountLoggedIn.mockReset().mockResolvedValue(false);
+    startAccountLogin.mockReset().mockResolvedValue({ success: true });
   });
 
   afterEach(() => {
@@ -364,7 +375,7 @@ describe('onboarding entry script (onboarding.js)', () => {
       expect(confirmBtn.disabled).toBe(false);
 
       selectDataSource.mockResolvedValue(undefined);
-      nextStep.mockReturnValue(4);
+      nextStep.mockReturnValueOnce(4).mockReturnValueOnce(5);
       confirmBtn.click();
 
       await flushPendingPromises();
@@ -553,7 +564,7 @@ describe('onboarding entry script (onboarding.js)', () => {
   describe('步驟自動跳轉與錯誤處理', () => {
     it('進入 Step 2 時若已連接 Notion 應自動跳到 Step 3', async () => {
       isNotionConnected.mockResolvedValue(true);
-      nextStep.mockReturnValue(3);
+      nextStep.mockReturnValueOnce(2).mockReturnValueOnce(3);
       fetchNotionDatabases.mockResolvedValue([]);
 
       await loadEntryScript();
@@ -566,6 +577,7 @@ describe('onboarding entry script (onboarding.js)', () => {
 
     it('進入 Step 2 時檢測 Notion 連接失敗應記錄但不阻斷', async () => {
       isNotionConnected.mockRejectedValue(new Error('detection_failed'));
+      nextStep.mockReturnValue(2);
 
       await loadEntryScript();
 

@@ -613,6 +613,8 @@ describe('refreshAccountSession（Phase 2 驗證）', () => {
       });
 
       const refreshPromise = refreshAccountSession();
+      // 先 attach 空 catch 避免 timer advance 期間 unhandled rejection
+      refreshPromise.catch(() => {});
       await jest.advanceTimersByTimeAsync(10_000);
       await expect(refreshPromise).rejects.toThrow('The operation was aborted.');
 

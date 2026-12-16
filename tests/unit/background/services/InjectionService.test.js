@@ -95,6 +95,8 @@ describe('InjectionService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    chrome.scripting.executeScript.mockReset();
+    chrome.tabs.sendMessage.mockReset();
     service = new InjectionService({ logger: mockLogger });
     chrome.runtime.lastError = null;
   });
@@ -103,6 +105,8 @@ describe('InjectionService', () => {
     delete globalThis.HighlighterV2;
     delete globalThis.notionHighlighter;
     delete globalThis.__NOTION_RAIL_READY__;
+    delete globalThis.collectHighlights;
+    delete globalThis.clearPageHighlights;
     Object.defineProperty(chrome.runtime, 'lastError', {
       value: null,
       writable: true,
