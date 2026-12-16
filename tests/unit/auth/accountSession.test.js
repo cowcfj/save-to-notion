@@ -12,6 +12,8 @@
  * @see scripts/auth/accountSession.js
  */
 
+import { vi } from 'vitest';
+
 const envMockModule = {
   __esModule: true,
   BUILD_ENV: {
@@ -20,14 +22,14 @@ const envMockModule = {
 };
 
 const loggerMock = {
-  debug: jest.fn(),
-  log: jest.fn(),
-  info: jest.fn(),
-  success: jest.fn(),
-  start: jest.fn(),
-  ready: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
+  debug: vi.fn(),
+  log: vi.fn(),
+  info: vi.fn(),
+  success: vi.fn(),
+  start: vi.fn(),
+  ready: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
 };
 const loggerMockModule = {
   __esModule: true,
@@ -35,10 +37,8 @@ const loggerMockModule = {
   ...loggerMock,
 };
 
-jest.unstable_mockModule('../../../scripts/config/env/index.js', () => envMockModule);
-jest.unstable_mockModule('../../../scripts/utils/Logger.js', () => loggerMockModule);
-jest.doMock('../../../scripts/config/env/index.js', () => envMockModule);
-jest.doMock('../../../scripts/utils/Logger.js', () => loggerMockModule);
+vi.doMock('../../../scripts/config/env/index.js', () => envMockModule);
+vi.doMock('../../../scripts/utils/Logger.js', () => loggerMockModule);
 
 let getAccountSession;
 let setAccountSession;
@@ -77,7 +77,7 @@ let storageFake = {};
 const chromeMock = {
   storage: {
     local: {
-      get: jest.fn(async keys => {
+      get: vi.fn(async keys => {
         const result = {};
         for (const key of keys) {
           if (Object.hasOwn(storageFake, key)) {
@@ -86,10 +86,10 @@ const chromeMock = {
         }
         return result;
       }),
-      set: jest.fn(async items => {
+      set: vi.fn(async items => {
         Object.assign(storageFake, items);
       }),
-      remove: jest.fn(async keys => {
+      remove: vi.fn(async keys => {
         for (const key of keys) {
           delete storageFake[key];
         }
@@ -123,7 +123,7 @@ const VALID_SESSION = {
 beforeEach(() => {
   storageFake = {};
   Object.assign(globalThis, { chrome: chromeMock });
-  jest.clearAllMocks();
+  vi.clearAllMocks();
 });
 
 afterEach(() => {
@@ -332,7 +332,7 @@ describe('getAccountAccessToken', () => {
   test('Session 已過期且 refresh 發生 transient failure 時應 re-throw 讓 caller 區分', async () => {
     await setAccountSession({ ...VALID_SESSION, expiresAt: PAST_EXPIRES_AT });
 
-    globalThis.fetch = jest.fn().mockResolvedValueOnce({
+    globalThis.fetch = vi.fn().mockResolvedValueOnce({
       ok: false,
       status: 500,
       json: async () => ({ message: 'Internal Server Error' }),
@@ -370,7 +370,7 @@ describe('buildAccountAuthHeaders', () => {
     await setAccountSession({ ...VALID_SESSION, expiresAt: PAST_EXPIRES_AT });
 
     const transientError = new Error('Transient network error');
-    globalThis.fetch = jest.fn().mockRejectedValueOnce(transientError);
+    globalThis.fetch = vi.fn().mockRejectedValueOnce(transientError);
 
     await expect(buildAccountAuthHeaders()).resolves.toEqual({});
     expect(Logger.debug).toHaveBeenCalledWith(
@@ -385,7 +385,7 @@ describe('buildAccountAuthHeaders', () => {
   test('過期 session 且 refresh 發生 transient failure 時應回傳空物件', async () => {
     await setAccountSession({ ...VALID_SESSION, expiresAt: PAST_EXPIRES_AT });
 
-    globalThis.fetch = jest.fn().mockResolvedValueOnce({
+    globalThis.fetch = vi.fn().mockResolvedValueOnce({
       ok: false,
       status: 500,
       json: async () => ({ message: 'Internal Server Error' }),
@@ -459,7 +459,7 @@ describe('refreshAccountSession（Phase 2 驗證）', () => {
   };
 
   const mockRefreshResponse = ({ ok = true, status = 200, body }) => {
-    globalThis.fetch = jest.fn().mockResolvedValueOnce({
+    globalThis.fetch = vi.fn().mockResolvedValueOnce({
       ok,
       status,
       json: async () => body,
@@ -579,7 +579,7 @@ describe('refreshAccountSession（Phase 2 驗證）', () => {
 
     test('refresh 發生 network error 時不應清 session（transient failure）', async () => {
       await setExpiredAccountSession();
-      globalThis.fetch = jest.fn().mockRejectedValueOnce(new Error('Network Error'));
+      globalThis.fetch = vi.fn().mockRejectedValueOnce(new Error('Network Error'));
 
       await expect(refreshAccountSession()).rejects.toThrow('Network Error');
 
@@ -595,10 +595,10 @@ describe('refreshAccountSession（Phase 2 驗證）', () => {
     });
 
     test('refresh timeout 被 abort 時應 reject，且 getAccountAccessToken 應 re-throw', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       await setExpiredAccountSession();
 
-      globalThis.fetch = jest.fn((_url, options = {}) => {
+      globalThis.fetch = vi.fn((_url, options = {}) => {
         return new Promise((resolve, reject) => {
           options.signal?.addEventListener(
             'abort',
@@ -615,14 +615,14 @@ describe('refreshAccountSession（Phase 2 驗證）', () => {
       const refreshPromise = refreshAccountSession();
       // 先 attach 空 catch 避免 timer advance 期間 unhandled rejection
       refreshPromise.catch(() => {});
-      await jest.advanceTimersByTimeAsync(10_000);
+      await vi.advanceTimersByTimeAsync(10_000);
       await expect(refreshPromise).rejects.toThrow('The operation was aborted.');
 
       await setExpiredAccountSession();
       const tokenPromise = getAccountAccessToken();
       // 先 attach 空 catch 避免 timer advance 期間 unhandled rejection
       tokenPromise.catch(() => {});
-      await jest.advanceTimersByTimeAsync(10_000);
+      await vi.advanceTimersByTimeAsync(10_000);
       await expect(tokenPromise).rejects.toThrow('The operation was aborted.');
 
       expect(Logger.error).toHaveBeenCalledWith(
@@ -635,7 +635,7 @@ describe('refreshAccountSession（Phase 2 驗證）', () => {
         })
       );
 
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
   });
 
@@ -644,7 +644,7 @@ describe('refreshAccountSession（Phase 2 驗證）', () => {
     test('並發兩次 getAccountAccessToken() 過期時，只應送出一次 fetch 請求', async () => {
       await setAccountSession({ ...VALID_SESSION, expiresAt: PAST_EXPIRES_AT });
 
-      globalThis.fetch = jest.fn().mockResolvedValue({
+      globalThis.fetch = vi.fn().mockResolvedValue({
         ok: true,
         status: 200,
         json: async () => ({
@@ -671,7 +671,7 @@ describe('refreshAccountSession（Phase 2 驗證）', () => {
     test('前一次 refresh 完成後再次呼叫 getAccountAccessToken()，應重新送出 fetch', async () => {
       await setAccountSession({ ...VALID_SESSION, expiresAt: PAST_EXPIRES_AT });
 
-      globalThis.fetch = jest
+      globalThis.fetch = vi
         .fn()
         .mockResolvedValueOnce({
           ok: true,

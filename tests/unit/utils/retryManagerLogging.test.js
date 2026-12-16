@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+
 import { RetryManager } from '../../../scripts/utils/RetryManager.js';
 import {
   createLoggerWithMethods,
@@ -57,7 +59,7 @@ describe('RetryManager retry logging', () => {
     });
 
     test('應該使用 ErrorHandler 如果可用', () => {
-      const errorHandler = { logError: jest.fn() };
+      const errorHandler = { logError: vi.fn() };
 
       withGlobalTestDouble('ErrorHandler', errorHandler, () => {
         const error = new Error('Test error');
@@ -68,7 +70,7 @@ describe('RetryManager retry logging', () => {
     });
 
     test('應該使用 ErrorHandler 類別實例', () => {
-      const logErrorSpy = jest.fn();
+      const logErrorSpy = vi.fn();
       class MockErrorHandler {
         logError(payload) {
           logErrorSpy(payload);
@@ -166,7 +168,7 @@ describe('RetryManager retry logging', () => {
 
     test('shouldLogFailure 回傳 false 時不應記錄失敗或回報 ErrorHandler', () => {
       const logger = createLoggerWithMethods(['error']);
-      const errorHandler = { logError: jest.fn() };
+      const errorHandler = { logError: vi.fn() };
 
       withGlobalTestDouble('Logger', logger, mockLogger => {
         withGlobalTestDouble('ErrorHandler', errorHandler, () => {
@@ -181,7 +183,7 @@ describe('RetryManager retry logging', () => {
     });
 
     test('應該使用 ErrorHandler 如果可用', () => {
-      const errorHandler = { logError: jest.fn() };
+      const errorHandler = { logError: vi.fn() };
 
       withGlobalTestDouble('ErrorHandler', errorHandler, () => {
         const error = new Error('Final error');

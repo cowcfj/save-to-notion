@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
 /**
@@ -11,6 +11,8 @@
  * - 消息格式化
  * - 錯誤過濾
  */
+
+import { vi } from 'vitest';
 
 async function loadInDevelopmentMode(loader) {
   const previousNodeEnv = process.env.NODE_ENV;
@@ -31,11 +33,11 @@ function invokeRuntimeCallback(_message, callback) {
 function buildChromeRuntimeMock({
   version = '1.0.0',
   versionName = '1.0.0-dev',
-  getManifest = jest.fn().mockReturnValue({
+  getManifest = vi.fn().mockReturnValue({
     version,
     version_name: versionName,
   }),
-  sendMessage = jest.fn(invokeRuntimeCallback),
+  sendMessage = vi.fn(invokeRuntimeCallback),
   lastError = null,
 } = {}) {
   return {
@@ -49,8 +51,8 @@ function buildChromeRuntimeMock({
 function buildChromeMock({
   runtimeOptions,
   runtime = buildChromeRuntimeMock(runtimeOptions),
-  storageGet = jest.fn((_keys, callback) => callback({})),
-  storageOnChanged = { addListener: jest.fn() },
+  storageGet = vi.fn((_keys, callback) => callback({})),
+  storageOnChanged = { addListener: vi.fn() },
 } = {}) {
   return {
     runtime,
@@ -107,7 +109,7 @@ describe('Logger', () => {
 
   beforeEach(() => {
     // 清除所有模組快取
-    jest.resetModules();
+    vi.resetModules();
 
     // 清除全局 Logger（如果存在）
     delete globalThis.Logger;
@@ -123,11 +125,11 @@ describe('Logger', () => {
 
     // Mock console 方法
     consoleSpy = {
-      debug: jest.spyOn(console, 'debug').mockImplementation(),
-      log: jest.spyOn(console, 'log').mockImplementation(),
-      info: jest.spyOn(console, 'info').mockImplementation(),
-      warn: jest.spyOn(console, 'warn').mockImplementation(),
-      error: jest.spyOn(console, 'error').mockImplementation(),
+      debug: vi.spyOn(console, 'debug').mockImplementation(),
+      log: vi.spyOn(console, 'log').mockImplementation(),
+      info: vi.spyOn(console, 'info').mockImplementation(),
+      warn: vi.spyOn(console, 'warn').mockImplementation(),
+      error: vi.spyOn(console, 'error').mockImplementation(),
     };
   });
 
@@ -284,7 +286,7 @@ describe('Logger', () => {
         runtimeOptions: {
           version: '2.0.0',
           versionName: '2.0.0',
-          sendMessage: jest.fn(),
+          sendMessage: vi.fn(),
         },
       });
 
@@ -304,9 +306,9 @@ describe('Logger', () => {
         runtimeOptions: {
           version: '2.0.0',
           versionName: '2.0.0',
-          sendMessage: jest.fn(),
+          sendMessage: vi.fn(),
         },
-        storageGet: jest.fn((_keys, callback) => {
+        storageGet: vi.fn((_keys, callback) => {
           callback({ enableDebugLogs: true });
         }),
       });
@@ -374,11 +376,11 @@ describe('Logger', () => {
     test('storage.sync.get callback 遇到 runtime.lastError 時應讀取並忽略結果', async () => {
       let lastErrorWasRead = false;
       const runtime = buildChromeRuntimeMock({
-        getManifest: jest.fn().mockReturnValue({
+        getManifest: vi.fn().mockReturnValue({
           version: '2.0.0',
           version_name: '2.0.0',
         }),
-        sendMessage: jest.fn(),
+        sendMessage: vi.fn(),
       });
       Object.defineProperty(runtime, 'lastError', {
         get() {
@@ -389,7 +391,7 @@ describe('Logger', () => {
 
       globalThis.chrome = buildChromeMock({
         runtime,
-        storageGet: jest.fn((_keys, callback) => {
+        storageGet: vi.fn((_keys, callback) => {
           callback({ enableDebugLogs: true });
         }),
       });
@@ -684,7 +686,7 @@ describe('Logger', () => {
     });
 
     test('應該正確加上特定的 LOG_ICONS', () => {
-      const infoSpy = jest.spyOn(Logger, 'info').mockImplementation(() => {});
+      const infoSpy = vi.spyOn(Logger, 'info').mockImplementation(() => {});
 
       Logger.success('Success message');
       expect(infoSpy).toHaveBeenCalledWith(expect.stringContaining('✅ Success message'));
@@ -706,12 +708,12 @@ describe('Logger', () => {
       await loadInDevelopmentMode(() => import('../../../scripts/utils/Logger.js'));
       Logger = globalThis.window.Logger;
 
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       globalThis.chrome.runtime.sendMessage.mockClear();
     });
 
     afterEach(() => {
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
 
     test('應該將 info/log/debug 日誌加入佇列並在超時後發送', () => {
@@ -722,7 +724,7 @@ describe('Logger', () => {
       expect(globalThis.chrome.runtime.sendMessage).not.toHaveBeenCalled();
 
       // 快進 500ms
-      jest.advanceTimersByTime(500);
+      vi.advanceTimersByTime(500);
 
       expect(globalThis.chrome.runtime.sendMessage).toHaveBeenCalledTimes(1);
       const args = globalThis.chrome.runtime.sendMessage.mock.calls[0][0];
@@ -742,7 +744,7 @@ describe('Logger', () => {
       expect(args.logs).toHaveLength(20);
 
       // 不會再次觸發
-      jest.advanceTimersByTime(500);
+      vi.advanceTimersByTime(500);
       expect(globalThis.chrome.runtime.sendMessage).toHaveBeenCalledTimes(1);
     });
 
@@ -750,7 +752,7 @@ describe('Logger', () => {
       expect.hasAssertions();
       expectCircularReferencePreservedAfter(circular => {
         Logger.info('Circular test', circular);
-        jest.advanceTimersByTime(500);
+        vi.advanceTimersByTime(500);
       }, readFirstRuntimeBatchLogArg);
     });
 
@@ -758,7 +760,7 @@ describe('Logger', () => {
       const unserializable = { func: () => {} };
 
       Logger.info('Unserializable test', unserializable);
-      jest.advanceTimersByTime(500);
+      vi.advanceTimersByTime(500);
 
       const sentLogs = globalThis.chrome.runtime.sendMessage.mock.calls[0][0].logs;
       expect(sentLogs[0].args[0]).toEqual({ func: '[Function]' });
@@ -774,7 +776,7 @@ describe('Logger', () => {
 
       Logger.info('Fail safe test');
       expect(() => {
-        jest.advanceTimersByTime(500);
+        vi.advanceTimersByTime(500);
       }).not.toThrow();
     });
   });
@@ -848,10 +850,10 @@ describe('Logger', () => {
     test('當 getManifest 拋出錯誤時應該優雅處理', async () => {
       globalThis.chrome = buildChromeMock({
         runtime: buildChromeRuntimeMock({
-          getManifest: jest.fn().mockImplementation(() => {
+          getManifest: vi.fn().mockImplementation(() => {
             throw new Error('Manifest not available');
           }),
-          sendMessage: jest.fn(),
+          sendMessage: vi.fn(),
         }),
       });
 
@@ -867,13 +869,13 @@ describe('Logger', () => {
 
   describe('頁面卸載沖刷機制 (visibilitychange & beforeunload)', () => {
     test('應在非 Background 環境中註冊 visibilitychange 與 beforeunload 監聽器', async () => {
-      const docSpy = jest.spyOn(document, 'addEventListener');
-      const winSpy = jest.spyOn(globalThis, 'addEventListener');
+      const docSpy = vi.spyOn(document, 'addEventListener');
+      const winSpy = vi.spyOn(globalThis, 'addEventListener');
 
       globalThis.chrome = buildChromeMock({
         runtimeOptions: {
-          getManifest: jest.fn().mockReturnValue({ version_name: '1.0.0-dev' }),
-          sendMessage: jest.fn(),
+          getManifest: vi.fn().mockReturnValue({ version_name: '1.0.0-dev' }),
+          sendMessage: vi.fn(),
         },
       });
 
@@ -890,11 +892,11 @@ describe('Logger', () => {
     });
 
     test('visibilitychange 回調在頁面隱藏時應觸發批量發送', async () => {
-      const docSpy = jest.spyOn(document, 'addEventListener');
+      const docSpy = vi.spyOn(document, 'addEventListener');
 
       globalThis.chrome = buildChromeMock({
         runtimeOptions: {
-          getManifest: jest.fn().mockReturnValue({ version_name: '1.0.0-dev' }),
+          getManifest: vi.fn().mockReturnValue({ version_name: '1.0.0-dev' }),
         },
       });
 
@@ -927,11 +929,11 @@ describe('Logger', () => {
     });
 
     test('beforeunload 回調應觸發批量發送', async () => {
-      const winSpy = jest.spyOn(globalThis, 'addEventListener');
+      const winSpy = vi.spyOn(globalThis, 'addEventListener');
 
       globalThis.chrome = buildChromeMock({
         runtimeOptions: {
-          getManifest: jest.fn().mockReturnValue({ version_name: '1.0.0-dev' }),
+          getManifest: vi.fn().mockReturnValue({ version_name: '1.0.0-dev' }),
         },
       });
 

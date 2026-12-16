@@ -3,28 +3,30 @@
  * 測試 Logger 的邊界情況、開發模式檢測和錯誤處理
  */
 
+import { vi } from 'vitest';
+
 const createLoggerMock = () => ({
-  log: jest.fn((message, ...args) => {
+  log: vi.fn((message, ...args) => {
     console.log(`[LOG] ${message}`, ...args); // skipcq: JS-0002
   }),
-  debug: jest.fn((message, ...args) => {
+  debug: vi.fn((message, ...args) => {
     console.log(`[DEBUG] ${message}`, ...args); // skipcq: JS-0002
   }),
-  info: jest.fn((message, ...args) => {
+  info: vi.fn((message, ...args) => {
     console.log(`[INFO] ${message}`, ...args); // skipcq: JS-0002
   }),
-  warn: jest.fn((message, ...args) => {
+  warn: vi.fn((message, ...args) => {
     if (globalThis.__LOGGER_DEV__) {
       console.warn(`[WARN] ${message}`, ...args); // skipcq: JS-0002
     }
   }),
-  error: jest.fn((message, ...args) => {
+  error: vi.fn((message, ...args) => {
     console.error(`[ERROR] ${message}`, ...args); // skipcq: JS-0002
   }),
-  success: jest.fn(),
-  start: jest.fn(),
-  ready: jest.fn(),
-  addLogToBuffer: jest.fn(),
+  success: vi.fn(),
+  start: vi.fn(),
+  ready: vi.fn(),
+  addLogToBuffer: vi.fn(),
 });
 
 describe('Logger 系統進階測試', () => {
@@ -46,11 +48,11 @@ describe('Logger 系統進階測試', () => {
     }
 
     // 重置 console 方法
-    jest.spyOn(console, 'debug').mockImplementation(() => undefined);
-    jest.spyOn(console, 'log').mockImplementation(() => undefined);
-    jest.spyOn(console, 'info').mockImplementation(() => undefined);
-    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(console, 'debug').mockImplementation(() => undefined);
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
   });
 
   afterEach(() => {
@@ -62,7 +64,7 @@ describe('Logger 系統進階測試', () => {
     }
 
     // 清理 mock
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   describe('Logger 基本功能測試', () => {

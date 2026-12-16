@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mockEnvModule = {
   BUILD_ENV: {
@@ -7,13 +7,13 @@ const mockEnvModule = {
 };
 
 const mockLogger = {
-  success: jest.fn(),
-  start: jest.fn(),
-  ready: jest.fn(),
-  info: jest.fn(),
-  debug: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
+  success: vi.fn(),
+  start: vi.fn(),
+  ready: vi.fn(),
+  info: vi.fn(),
+  debug: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
 };
 
 const mockLoggerModule = {
@@ -21,13 +21,8 @@ const mockLoggerModule = {
   default: mockLogger,
 };
 
-if (typeof jest.unstable_mockModule === 'function') {
-  jest.unstable_mockModule('../../../scripts/config/env/index.js', () => mockEnvModule);
-  jest.unstable_mockModule('../../../scripts/utils/Logger.js', () => mockLoggerModule);
-}
-
-jest.mock('../../../scripts/config/env/index.js', () => mockEnvModule);
-jest.mock('../../../scripts/utils/Logger.js', () => mockLoggerModule);
+vi.doMock('../../../scripts/config/env/index.js', () => mockEnvModule);
+vi.doMock('../../../scripts/utils/Logger.js', () => mockLoggerModule);
 
 let initiateNotionOAuth;
 let BUILD_ENV;
@@ -46,15 +41,15 @@ describe('initiateNotionOAuth', () => {
     storedSession = {};
     globalThis.chrome = {
       identity: {
-        getRedirectURL: jest.fn(() => 'https://ext.test/callback'),
-        launchWebAuthFlow: jest.fn(),
+        getRedirectURL: vi.fn(() => 'https://ext.test/callback'),
+        launchWebAuthFlow: vi.fn(),
       },
       storage: {
         session: {
-          set: jest.fn(async value => {
+          set: vi.fn(async value => {
             Object.assign(storedSession, value);
           }),
-          get: jest.fn(async key => {
+          get: vi.fn(async key => {
             if (typeof key === 'string') {
               return { [key]: storedSession[key] };
             }
@@ -64,13 +59,13 @@ describe('initiateNotionOAuth', () => {
       },
     };
     // jsdom 的 crypto 是 non-configurable，無法直接覆寫；改 spy randomUUID
-    randomUUIDSpy = jest.spyOn(globalThis.crypto, 'randomUUID').mockReturnValue('uuid-fixed');
+    randomUUIDSpy = vi.spyOn(globalThis.crypto, 'randomUUID').mockReturnValue('uuid-fixed');
   });
 
   afterEach(() => {
     delete globalThis.chrome;
     randomUUIDSpy.mockRestore();
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('成功路徑應回傳 code、redirectUri 與 csrfState', async () => {

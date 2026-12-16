@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+
 let LogBufferPersistence;
 let LogBuffer;
 
@@ -10,28 +12,28 @@ const mockStorage = {};
 const mockAlarmListeners = [];
 
 beforeEach(() => {
-  jest.clearAllMocks();
+  vi.clearAllMocks();
   mockAlarmListeners.length = 0;
 
   globalThis.chrome = {
     storage: {
       session: {
-        get: jest.fn(key => {
+        get: vi.fn(key => {
           const k = typeof key === 'string' ? key : Object.keys(key)[0];
           return Promise.resolve({ [k]: mockStorage[k] ?? undefined });
         }),
-        set: jest.fn(obj => {
+        set: vi.fn(obj => {
           Object.assign(mockStorage, obj);
           return Promise.resolve();
         }),
       },
     },
     alarms: {
-      create: jest.fn(),
-      clear: jest.fn(),
+      create: vi.fn(),
+      clear: vi.fn(),
       onAlarm: {
-        addListener: jest.fn(fn => mockAlarmListeners.push(fn)),
-        removeListener: jest.fn(fn => {
+        addListener: vi.fn(fn => mockAlarmListeners.push(fn)),
+        removeListener: vi.fn(fn => {
           const idx = mockAlarmListeners.indexOf(fn);
           if (idx !== -1) {
             mockAlarmListeners.splice(idx, 1);

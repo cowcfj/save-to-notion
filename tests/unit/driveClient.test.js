@@ -1,6 +1,8 @@
 /**
- * @jest-environment node
+ * @vitest-environment node
  */
+
+import { vi } from 'vitest';
 
 import { gunzipSync } from 'node:zlib';
 
@@ -13,13 +15,11 @@ const envMockModule = {
 
 const accountSessionMockModule = {
   __esModule: true,
-  buildAccountAuthHeaders: jest.fn(),
+  buildAccountAuthHeaders: vi.fn(),
 };
 
-jest.unstable_mockModule('../../scripts/config/env/index.js', () => envMockModule);
-jest.unstable_mockModule('../../scripts/auth/accountSession.js', () => accountSessionMockModule);
-jest.doMock('../../scripts/config/env/index.js', () => envMockModule);
-jest.doMock('../../scripts/auth/accountSession.js', () => accountSessionMockModule);
+vi.doMock('../../scripts/config/env/index.js', () => envMockModule);
+vi.doMock('../../scripts/auth/accountSession.js', () => accountSessionMockModule);
 
 let ALL_DRIVE_SYNC_KEYS;
 let startDriveOAuthFlow;
@@ -70,30 +70,30 @@ describe('Drive Client API', () => {
 
   beforeEach(() => {
     mockStorageLocal = {
-      get: jest.fn(),
-      set: jest.fn(),
-      remove: jest.fn(),
+      get: vi.fn(),
+      set: vi.fn(),
+      remove: vi.fn(),
     };
     globalThis.chrome = {
       runtime: { id: 'test-ext-id' },
-      tabs: { create: jest.fn() },
+      tabs: { create: vi.fn() },
       storage: { local: mockStorageLocal },
     };
 
-    mockFetch = jest.fn();
+    mockFetch = vi.fn();
     globalThis.fetch = mockFetch;
 
     accountSession.buildAccountAuthHeaders.mockResolvedValue({
       Authorization: 'Bearer test-token',
     });
 
-    jest.useFakeTimers();
-    jest.setSystemTime(new Date('2023-01-01T00:00:00Z'));
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2023-01-01T00:00:00Z'));
   });
 
   afterEach(() => {
-    jest.useRealTimers();
-    jest.restoreAllMocks();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   describe('Storage Helpers', () => {
@@ -111,7 +111,7 @@ describe('Drive Client API', () => {
 
     it('ensureDriveSyncIdentity should create and persist a missing installation id', async () => {
       mockStorageLocal.get.mockResolvedValue({});
-      jest.spyOn(globalThis.crypto, 'randomUUID').mockReturnValue('generated-install-id');
+      vi.spyOn(globalThis.crypto, 'randomUUID').mockReturnValue('generated-install-id');
 
       const installationId = await ensureDriveSyncIdentity();
 
@@ -139,7 +139,7 @@ describe('Drive Client API', () => {
       Object.defineProperty(globalThis, 'crypto', {
         configurable: true,
         value: {
-          getRandomValues: jest.fn(array => {
+          getRandomValues: vi.fn(array => {
             array.set([18, 52, 86, 120, 154, 188, 77, 239, 128, 18, 52, 86, 120, 154, 188, 222]);
             return array;
           }),
@@ -258,8 +258,8 @@ describe('Drive Client API', () => {
 
   describe('setLastKnownRemoteUpdatedAt', () => {
     it('只寫入 LAST_KNOWN_REMOTE_UPDATED_AT，不觸及其他欄位', async () => {
-      const setSpy = jest.fn().mockResolvedValue();
-      globalThis.chrome = { storage: { local: { set: setSpy, get: jest.fn() } } };
+      const setSpy = vi.fn().mockResolvedValue();
+      globalThis.chrome = { storage: { local: { set: setSpy, get: vi.fn() } } };
 
       await setLastKnownRemoteUpdatedAt('2026-04-20T10:00:00Z');
 
@@ -270,8 +270,8 @@ describe('Drive Client API', () => {
     });
 
     it('可接受 null 以表示遠端已無 snapshot', async () => {
-      const setSpy = jest.fn().mockResolvedValue();
-      globalThis.chrome = { storage: { local: { set: setSpy, get: jest.fn() } } };
+      const setSpy = vi.fn().mockResolvedValue();
+      globalThis.chrome = { storage: { local: { set: setSpy, get: vi.fn() } } };
 
       await setLastKnownRemoteUpdatedAt(null);
 
@@ -586,7 +586,7 @@ describe('Drive Client API', () => {
           }),
         });
         const snapshot = { payload: '標註'.repeat(100) };
-        const onUploadPrepared = jest.fn();
+        const onUploadPrepared = vi.fn();
         const res = await uploadDriveSnapshot(snapshot, false, {
           lastKnownRemoteUpdatedAt: '2026-04-20T00:00:00.000Z',
           sourceInstallationId: 'install-1',
@@ -623,7 +623,7 @@ describe('Drive Client API', () => {
       it('sends plain JSON with force when CompressionStream is unavailable', async () => {
         mockFetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({}) });
         const snapshot = { payload: '標註' };
-        const onUploadPrepared = jest.fn();
+        const onUploadPrepared = vi.fn();
         const compressionStream = globalThis.CompressionStream;
         globalThis.CompressionStream = undefined;
         try {
@@ -671,7 +671,7 @@ describe('Drive Client API', () => {
       });
 
       it('warns when server returns an unexpected 409 error code', async () => {
-        const warnSpy = jest.spyOn(Logger, 'warn').mockImplementation(() => {});
+        const warnSpy = vi.spyOn(Logger, 'warn').mockImplementation(() => {});
         const responseBody = {
           code: 'SERVER_SIDE_CONFLICT',
           message: 'Server conflict',

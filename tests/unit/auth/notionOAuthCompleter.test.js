@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mockEnvModule = {
   BUILD_ENV: {
@@ -14,17 +14,17 @@ const mockNotionAuthConfigModule = {
 
 const mockNotionAuthModule = {
   isNonEmptyString: value => typeof value === 'string' && value.trim().length > 0,
-  getNextAuthEpoch: jest.fn().mockResolvedValue(42),
+  getNextAuthEpoch: vi.fn().mockResolvedValue(42),
 };
 
 const mockLogger = {
-  success: jest.fn(),
-  start: jest.fn(),
-  ready: jest.fn(),
-  info: jest.fn(),
-  debug: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
+  success: vi.fn(),
+  start: vi.fn(),
+  ready: vi.fn(),
+  info: vi.fn(),
+  debug: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
 };
 
 const mockLoggerModule = {
@@ -33,28 +33,14 @@ const mockLoggerModule = {
 };
 
 const mockApiErrorSanitizerModule = {
-  sanitizeApiError: jest.fn(error => error?.message ?? 'unknown'),
+  sanitizeApiError: vi.fn(error => error?.message ?? 'unknown'),
 };
 
-if (typeof jest.unstable_mockModule === 'function') {
-  jest.unstable_mockModule('../../../scripts/config/env/index.js', () => mockEnvModule);
-  jest.unstable_mockModule(
-    '../../../scripts/config/extension/notionAuth.js',
-    () => mockNotionAuthConfigModule
-  );
-  jest.unstable_mockModule('../../../scripts/utils/notionAuth.js', () => mockNotionAuthModule);
-  jest.unstable_mockModule('../../../scripts/utils/Logger.js', () => mockLoggerModule);
-  jest.unstable_mockModule(
-    '../../../scripts/utils/ApiErrorSanitizer.js',
-    () => mockApiErrorSanitizerModule
-  );
-}
-
-jest.mock('../../../scripts/config/env/index.js', () => mockEnvModule);
-jest.mock('../../../scripts/config/extension/notionAuth.js', () => mockNotionAuthConfigModule);
-jest.mock('../../../scripts/utils/notionAuth.js', () => mockNotionAuthModule);
-jest.mock('../../../scripts/utils/Logger.js', () => mockLoggerModule);
-jest.mock('../../../scripts/utils/ApiErrorSanitizer.js', () => mockApiErrorSanitizerModule);
+vi.doMock('../../../scripts/config/env/index.js', () => mockEnvModule);
+vi.doMock('../../../scripts/config/extension/notionAuth.js', () => mockNotionAuthConfigModule);
+vi.doMock('../../../scripts/utils/notionAuth.js', () => mockNotionAuthModule);
+vi.doMock('../../../scripts/utils/Logger.js', () => mockLoggerModule);
+vi.doMock('../../../scripts/utils/ApiErrorSanitizer.js', () => mockApiErrorSanitizerModule);
 
 let exchangeNotionOAuthCode;
 let saveNotionOAuthToken;
@@ -70,13 +56,13 @@ describe('exchangeNotionOAuthCode', () => {
   let fetchMock;
 
   beforeEach(() => {
-    fetchMock = jest.fn();
+    fetchMock = vi.fn();
     globalThis.fetch = fetchMock;
   });
 
   afterEach(() => {
     delete globalThis.fetch;
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('成功時應 POST 到 OAUTH_SERVER_URL + TOKEN_ENDPOINT 並回傳 tokenData', async () => {
@@ -210,8 +196,8 @@ describe('saveNotionOAuthToken', () => {
     globalThis.chrome = {
       storage: {
         local: {
-          set: jest.fn().mockResolvedValue(undefined),
-          remove: jest.fn().mockResolvedValue(undefined),
+          set: vi.fn().mockResolvedValue(undefined),
+          remove: vi.fn().mockResolvedValue(undefined),
         },
       },
     };
@@ -219,7 +205,7 @@ describe('saveNotionOAuthToken', () => {
 
   afterEach(() => {
     delete globalThis.chrome;
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('應將完整欄位寫入 chrome.storage.local 並使用 getNextAuthEpoch', async () => {

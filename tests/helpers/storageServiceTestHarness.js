@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 import { PAGE_PREFIX } from '../../scripts/config/shared/storage.js';
 import { buildAliasState } from './status-fixtures.js';
 
@@ -11,24 +11,24 @@ import { buildAliasState } from './status-fixtures.js';
 export function createStorageServiceHarness(StorageService) {
   const mockStorage = {
     local: {
-      get: jest.fn(() => Promise.resolve({})),
-      set: jest.fn(() => Promise.resolve()),
-      remove: jest.fn(() => Promise.resolve()),
+      get: vi.fn(() => Promise.resolve({})),
+      set: vi.fn(() => Promise.resolve()),
+      remove: vi.fn(() => Promise.resolve()),
     },
     sync: {
-      get: jest.fn(() => Promise.resolve({})),
-      set: jest.fn(() => Promise.resolve()),
+      get: vi.fn(() => Promise.resolve({})),
+      set: vi.fn(() => Promise.resolve()),
     },
   };
   const mockLogger = {
-    log: jest.fn(),
-    success: jest.fn(),
-    warn: jest.fn(),
-    error: jest.fn(),
-    debug: jest.fn(),
-    info: jest.fn(),
-    start: jest.fn(),
-    ready: jest.fn(),
+    log: vi.fn(),
+    success: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    debug: vi.fn(),
+    info: vi.fn(),
+    start: vi.fn(),
+    ready: vi.fn(),
   };
   const service = new StorageService({
     chromeStorage: mockStorage,
@@ -104,7 +104,7 @@ export function buildAliasPageState({ originalUrl, stableUrl, pageState }) {
 /**
  * 驗證 lock spy 呼叫目標 key 是否正確且符合次數
  *
- * @param {object} lockSpy - _withLock 的 Jest Spy
+ * @param {object} lockSpy - _withLock 的 Vitest Spy
  * @param {string} stablePageKey - 預期的鎖定 Key
  * @param {number} [expectedCount=1] - 預期的鎖定次數，若為 undefined / null 則驗證至少大於 0 次且首個為目標 Key
  */

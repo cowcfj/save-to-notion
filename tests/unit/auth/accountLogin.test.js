@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mockEnvModule = {
   BUILD_ENV: {
@@ -6,11 +6,7 @@ const mockEnvModule = {
   },
 };
 
-if (typeof jest.unstable_mockModule === 'function') {
-  jest.unstable_mockModule('../../../scripts/config/env/index.js', () => mockEnvModule);
-}
-
-jest.mock('../../../scripts/config/env/index.js', () => mockEnvModule);
+vi.doMock('../../../scripts/config/env/index.js', () => mockEnvModule);
 
 let buildAccountApiUrl;
 let buildAccountLoginStartUrl;
@@ -29,14 +25,14 @@ describe('accountLogin.js', () => {
     globalThis.chrome = {
       runtime: {
         id: 'ext_id_123',
-        getURL: jest.fn(path => `chrome-extension://ext_id_123/${path}`),
+        getURL: vi.fn(path => `chrome-extension://ext_id_123/${path}`),
       },
     };
   });
 
   afterEach(() => {
     delete globalThis.chrome;
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   describe('buildAccountApiUrl', () => {

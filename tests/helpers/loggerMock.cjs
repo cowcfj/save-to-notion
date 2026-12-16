@@ -1,23 +1,23 @@
 function createLoggerMock(overrides = {}) {
   return {
     debugEnabled: false,
-    success: jest.fn(),
-    start: jest.fn(),
-    ready: jest.fn(),
-    info: jest.fn(),
-    debug: jest.fn(),
-    log: jest.fn(),
-    warn: jest.fn(),
-    error: jest.fn(),
-    getBuffer: jest.fn(() => []),
-    addLogToBuffer: jest.fn(),
+    success: vi.fn(),
+    start: vi.fn(),
+    ready: vi.fn(),
+    info: vi.fn(),
+    debug: vi.fn(),
+    log: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    getBuffer: vi.fn(() => []),
+    addLogToBuffer: vi.fn(),
     ...overrides,
   };
 }
 
 function clearLoggerMock(loggerMock) {
   Object.values(loggerMock).forEach(value => {
-    if (jest.isMockFunction(value)) {
+    if (vi.isMockFunction(value)) {
       value.mockClear();
     }
   });

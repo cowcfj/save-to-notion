@@ -7,6 +7,8 @@
  * - 日誌安全函數
  */
 
+import { vi } from 'vitest';
+
 let isValidUrl;
 let isValidNotionUrl;
 let validateInternalRequest;
@@ -500,19 +502,21 @@ describe('securityUtils', () => {
 
     beforeEach(() => {
       originalDOMParser = globalThis.DOMParser;
-      mockDOMParser = jest.fn().mockImplementation(() => ({
-        parseFromString: jest.fn().mockReturnValue({
-          documentElement: {
-            tagName: 'svg',
-            classList: { contains: jest.fn().mockReturnValue(false), add: jest.fn() },
-          },
-        }),
-      }));
+      mockDOMParser = vi.fn(
+        class {
+          parseFromString = vi.fn().mockReturnValue({
+            documentElement: {
+              tagName: 'svg',
+              classList: { contains: vi.fn().mockReturnValue(false), add: vi.fn() },
+            },
+          });
+        }
+      );
       globalThis.DOMParser = mockDOMParser;
     });
 
     afterEach(() => {
-      jest.restoreAllMocks();
+      vi.restoreAllMocks();
       globalThis.DOMParser = originalDOMParser;
     });
 
@@ -530,22 +534,26 @@ describe('securityUtils', () => {
     });
 
     test('如果解析結果是 parsererror，應返回空的 span', () => {
-      globalThis.DOMParser = jest.fn().mockImplementation(() => ({
-        parseFromString: jest.fn().mockReturnValue({
-          documentElement: { tagName: 'parsererror' },
-        }),
-      }));
+      globalThis.DOMParser = vi.fn(
+        class {
+          parseFromString = vi.fn().mockReturnValue({
+            documentElement: { tagName: 'parsererror' },
+          });
+        }
+      );
       const result = createSafeIcon('<svg>something bad</svg>');
       expect(result.tagName.toLowerCase()).toBe('span');
       expect(result.innerHTML).toBe('');
     });
 
     test('如果解析出不是 svg 標籤，應返回空的 span', () => {
-      globalThis.DOMParser = jest.fn().mockImplementation(() => ({
-        parseFromString: jest.fn().mockReturnValue({
-          documentElement: { tagName: 'html', classList: { contains: jest.fn() } },
-        }),
-      }));
+      globalThis.DOMParser = vi.fn(
+        class {
+          parseFromString = vi.fn().mockReturnValue({
+            documentElement: { tagName: 'html', classList: { contains: vi.fn() } },
+          });
+        }
+      );
       // MUST use valid SVG tags so validateSafeSvg passes and it reaches the parser block
       const result = createSafeIcon('<svg><path></path></svg>');
       expect(result.tagName.toLowerCase()).toBe('span');

@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+
 let LogBuffer;
 
 beforeAll(async () => {
@@ -28,7 +30,7 @@ describe('LogBuffer', () => {
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   describe('Constructor', () => {

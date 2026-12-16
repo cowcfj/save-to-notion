@@ -1,6 +1,8 @@
 /**
- * @jest-environment node
+ * @vitest-environment node
  */
+
+import { vi } from 'vitest';
 
 import loggerMock from '../../helpers/loggerMock.cjs';
 
@@ -238,12 +240,9 @@ describe('urlUtils', () => {
         try {
           globalThis.self = globalThis;
           globalThis.Logger.error.mockClear();
-          let buildStableUrlWithLogger;
-
-          await jest.isolateModulesAsync(async () => {
-            ({ buildStableUrlFromNextData: buildStableUrlWithLogger } =
-              await import('../../../scripts/utils/urlUtils.js'));
-          });
+          vi.resetModules();
+          const { buildStableUrlFromNextData: buildStableUrlWithLogger } =
+            await import('../../../scripts/utils/urlUtils.js');
 
           expect(buildStableUrlWithLogger(routeInfo, '/news/1/test')).toBeNull();
           expect(globalThis.Logger.error).not.toHaveBeenCalledWith(
@@ -256,6 +255,7 @@ describe('urlUtils', () => {
           } else {
             globalThis.self = originalSelf;
           }
+          vi.resetModules();
         }
       });
     });

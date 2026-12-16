@@ -4,7 +4,7 @@
  * 遵循專案 chrome mock 模式：在 beforeEach 覆蓋 chrome.alarms
  */
 
-/* global jest */
+import { vi } from 'vitest';
 
 let setupDriveAlarm;
 let DRIVE_AUTO_SYNC_ALARM;
@@ -26,8 +26,8 @@ describe('setupDriveAlarm()', () => {
   let mockAlarmsClear;
 
   beforeEach(() => {
-    mockAlarmsCreate = jest.fn().mockResolvedValue(undefined);
-    mockAlarmsClear = jest.fn().mockResolvedValue(true);
+    mockAlarmsCreate = vi.fn().mockResolvedValue(undefined);
+    mockAlarmsClear = vi.fn().mockResolvedValue(true);
 
     globalThis.chrome = {
       ...globalThis.chrome,
@@ -39,7 +39,7 @@ describe('setupDriveAlarm()', () => {
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     delete globalThis.chrome;
   });
 
