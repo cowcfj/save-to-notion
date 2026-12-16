@@ -117,8 +117,9 @@ export default [
         module: 'readonly',
         exports: 'readonly',
 
-        // Jest globals
+        // Jest & Vitest globals
         describe: 'readonly',
+        it: 'readonly',
         test: 'readonly',
         expect: 'readonly',
         beforeEach: 'readonly',
@@ -126,6 +127,7 @@ export default [
         beforeAll: 'readonly',
         afterAll: 'readonly',
         jest: 'readonly',
+        vi: 'readonly',
 
         // Chrome Extension globals
         chrome: 'readonly',
@@ -251,7 +253,14 @@ export default [
       'jsdoc/check-property-names': 'warn',
       'jsdoc/check-tag-names': [
         'warn',
-        { definedTags: ['jest-environment', 'jest-environment-options'] },
+        {
+          definedTags: [
+            'jest-environment',
+            'jest-environment-options',
+            'vitest-environment',
+            'vitest-environment-options',
+          ],
+        },
       ],
       'jsdoc/check-types': 'warn',
       'jsdoc/check-values': 'warn',
@@ -436,11 +445,18 @@ export default [
       'jsdoc/require-jsdoc': 'off',
       'jsdoc/require-param': 'off',
       'jsdoc/require-returns': 'off',
-      'jsdoc/valid-types': 'off', // 測試文件中的 jest docblock 標籤（如 @jest-environment-options）含 JSON，不是標準 JSDoc 類型
+      'jsdoc/valid-types': 'off', // 測試文件中的 jest/vitest docblock 標籤（如 @jest-environment-options、@vitest-environment-options）含 JSON，不是標準 JSDoc 類型
       'jsdoc/check-tag-names': [
         'warn',
-        { definedTags: ['jest-environment', 'jest-environment-options'] },
-      ], // 允許 Jest docblock 標籤
+        {
+          definedTags: [
+            'jest-environment',
+            'jest-environment-options',
+            'vitest-environment',
+            'vitest-environment-options',
+          ],
+        },
+      ], // 允許 Jest 與 Vitest docblock 標籤
     },
   },
 ];
