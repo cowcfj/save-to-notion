@@ -8,28 +8,28 @@ describe('SaveStatusCoordinator', () => {
   beforeEach(() => {
     deps = {
       notionService: {
-        checkPageExists: jest.fn(),
+        checkPageExists: vi.fn(),
       },
       storageService: {
-        setSavedPageData: jest.fn().mockResolvedValue(),
-        clearNotionStateWithRetry: jest.fn().mockResolvedValue({ cleared: true, attempts: 1 }),
-        getSavedPageData: jest.fn(),
+        setSavedPageData: vi.fn().mockResolvedValue(),
+        clearNotionStateWithRetry: vi.fn().mockResolvedValue({ cleared: true, attempts: 1 }),
+        getSavedPageData: vi.fn(),
       },
       tabService: {
-        consumeDeletionConfirmation: jest.fn().mockReturnValue({
+        consumeDeletionConfirmation: vi.fn().mockReturnValue({
           shouldDelete: false,
           deletionPending: false,
         }),
       },
-      getActiveToken: jest.fn().mockResolvedValue({ token: 'token-123' }),
-      wait: jest.fn().mockResolvedValue(),
-      resolveCleanupUrl: jest.fn().mockResolvedValue('https://example.com/article'),
+      getActiveToken: vi.fn().mockResolvedValue({ token: 'token-123' }),
+      wait: vi.fn().mockResolvedValue(),
+      resolveCleanupUrl: vi.fn().mockResolvedValue('https://example.com/article'),
       now: 200_000,
       logger: {
-        debug: jest.fn(),
-        log: jest.fn(),
-        warn: jest.fn(),
-        error: jest.fn(),
+        debug: vi.fn(),
+        log: vi.fn(),
+        warn: vi.fn(),
+        error: vi.fn(),
       },
     };
 

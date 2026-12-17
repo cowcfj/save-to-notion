@@ -8,13 +8,13 @@
  * - 在各測試中直接用 localStorage.setItem/clear 操作真實 JSDOM localStorage
  * - 不使用 delete globalThis.location（會破壞 JSDOM window，導致 localStorage 失效）
  *
- * @jest-environment jsdom
- * @jest-environment-options {"url": "https://example.com/page"}
+ * @vitest-environment jsdom
+ * @vitest-environment-options {"url": "https://example.com/page"}
  */
 
-import { _migrationScript } from '../../../../scripts/background/services/TabService.js';
 import {
   createTabService,
+  loadedTabServiceModules,
   mockInjectionService,
   mockLogger,
   resetTabServiceTestState,
@@ -23,23 +23,26 @@ import {
 const BASE_URL = 'https://example.com/page';
 
 describe('TabService Migration Script', () => {
+  let _migrationScript = null;
+
   beforeEach(() => {
+    ({ _migrationScript } = loadedTabServiceModules);
     localStorage.clear();
     globalThis.history.pushState({}, 'Base', BASE_URL);
 
     globalThis.chrome = {
       runtime: {
-        getManifest: jest.fn().mockReturnValue({ version_name: '1.0.0-prod' }),
+        getManifest: vi.fn().mockReturnValue({ version_name: '1.0.0-prod' }),
       },
     };
 
-    jest.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
   });
 
   afterEach(() => {
     localStorage.clear();
     globalThis.history.pushState({}, 'Base', BASE_URL);
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   test('應該在無數據時返回 migrated: false', () => {
@@ -128,9 +131,13 @@ describe('TabService Migration Script', () => {
 
   test('當 URL 解析失敗時 (getCurrentOrigin catch)，應安全回退到 legacy key', () => {
     const originalURL = globalThis.URL;
-    globalThis.URL = jest.fn().mockImplementation(() => {
-      throw new TypeError('Invalid URL');
-    });
+    globalThis.URL = vi.fn(
+      class {
+        constructor() {
+          throw new TypeError('Invalid URL');
+        }
+      }
+    );
 
     const legacyKey = 'highlights_legacy-key';
     const data = [{ text: 'legacy-data' }];
@@ -172,9 +179,13 @@ describe('TabService Migration Script', () => {
 
     const originalURL = globalThis.URL;
     try {
-      globalThis.URL = jest.fn().mockImplementation(() => {
-        throw new Error('mock error');
-      });
+      globalThis.URL = vi.fn(
+        class {
+          constructor() {
+            throw new Error('mock error');
+          }
+        }
+      );
 
       const result = _migrationScript([]);
 
@@ -229,7 +240,7 @@ describe('TabService Migration Script', () => {
   });
 
   test('異常應被捕獲並返回 false', () => {
-    const getItemSpy = jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+    const getItemSpy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('simulate error');
     });
 

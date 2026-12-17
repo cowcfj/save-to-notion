@@ -1,45 +1,45 @@
 // Mock dependencies
 globalThis.chrome = {
   tabs: {
-    onUpdated: { addListener: jest.fn() },
-    onActivated: { addListener: jest.fn() },
-    get: jest.fn(),
+    onUpdated: { addListener: vi.fn() },
+    onActivated: { addListener: vi.fn() },
+    get: vi.fn(),
   },
   action: {
-    setBadgeText: jest.fn(),
-    setBadgeBackgroundColor: jest.fn(),
+    setBadgeText: vi.fn(),
+    setBadgeBackgroundColor: vi.fn(),
   },
   storage: {
     local: {
-      get: jest.fn(),
-      set: jest.fn(),
-      remove: jest.fn(),
+      get: vi.fn(),
+      set: vi.fn(),
+      remove: vi.fn(),
     },
     sync: {
-      get: jest.fn(),
+      get: vi.fn(),
     },
   },
   scripting: {
-    executeScript: jest.fn(),
+    executeScript: vi.fn(),
   },
   runtime: {
     lastError: null,
     getManifest: () => ({ version: '2.13.0' }),
-    onMessage: { addListener: jest.fn() },
-    onInstalled: { addListener: jest.fn() },
-    onStartup: { addListener: jest.fn() },
+    onMessage: { addListener: vi.fn() },
+    onInstalled: { addListener: vi.fn() },
+    onStartup: { addListener: vi.fn() },
   },
 };
 
 globalThis.Logger = {
-  log: jest.fn(),
-  debug: jest.fn(),
-  error: jest.fn(),
-  warn: jest.fn(),
+  log: vi.fn(),
+  debug: vi.fn(),
+  error: vi.fn(),
+  warn: vi.fn(),
 };
 
 // Mock other globals that might be used in background.js
-globalThis.ImageUtils = { cleanImageUrl: jest.fn(), isValidImageUrl: jest.fn() };
+globalThis.ImageUtils = { cleanImageUrl: vi.fn(), isValidImageUrl: vi.fn() };
 globalThis.ErrorHandler = {};
 globalThis.PerformanceOptimizer = {};
 
@@ -61,20 +61,20 @@ describe('Background State Updates', () => {
   let mockNormalizeUrl = null;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
 
     // Mock injectionService
     injectionService = new InjectionService();
     // Spy and mock methods
-    jest.spyOn(injectionService, 'injectHighlighter').mockResolvedValue();
-    jest.spyOn(injectionService, 'ensureBundleInjected').mockResolvedValue(true);
+    vi.spyOn(injectionService, 'injectHighlighter').mockResolvedValue();
+    vi.spyOn(injectionService, 'ensureBundleInjected').mockResolvedValue(true);
     // Needed for internal calls
-    injectionService.injectWithResponse = jest.fn().mockResolvedValue({ migrated: false });
-    injectionService.injectHighlightRestore = jest.fn().mockResolvedValue();
+    injectionService.injectWithResponse = vi.fn().mockResolvedValue({ migrated: false });
+    injectionService.injectHighlightRestore = vi.fn().mockResolvedValue();
 
     // Mock dependencies for TabService
-    mockGetSavedPageData = jest.fn().mockResolvedValue(null);
-    mockNormalizeUrl = jest.fn(url => url);
+    mockGetSavedPageData = vi.fn().mockResolvedValue(null);
+    mockNormalizeUrl = vi.fn(url => url);
 
     // Instantiate TabService
     tabService = new TabService({
@@ -88,7 +88,7 @@ describe('Background State Updates', () => {
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   test('tabService.updateTabStatus should update badge and inject highlighter when page is saved and has highlights', async () => {
@@ -163,8 +163,7 @@ describe('Background State Updates', () => {
     const originalUrl = 'https://example.com/articles/slug';
     const stableUrl = 'https://example.com/?p=2928';
 
-    jest
-      .spyOn(tabService, 'resolveTabUrl')
+    vi.spyOn(tabService, 'resolveTabUrl')
       .mockResolvedValueOnce({
         stableUrl: originalUrl,
         originalUrl,

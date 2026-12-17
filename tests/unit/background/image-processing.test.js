@@ -14,19 +14,19 @@ describe('Background Image Processing', () => {
     }
 
     // 重置 console mocks
-    jest.spyOn(console, 'log').mockImplementation(() => {
+    vi.spyOn(console, 'log').mockImplementation(() => {
       /* no-op */
     });
-    jest.spyOn(console, 'warn').mockImplementation(() => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {
       /* no-op */
     });
-    jest.spyOn(console, 'error').mockImplementation(() => {
+    vi.spyOn(console, 'error').mockImplementation(() => {
       /* no-op */
     });
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   describe('cleanImageUrl', () => {

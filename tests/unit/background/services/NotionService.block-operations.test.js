@@ -1,53 +1,10 @@
 // NotionService.block-operations.test.js
 // 1. Mocks MUST be at the very top
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 import notionBlockFixtures from '../../../fixtures/json/notion-api-blocks.json';
+import { createTestLoggerMock, registerNotionServiceMocks } from './serviceTestSupport.js';
 
-const createTestLoggerMock = (overrides = {}) => ({
-  debugEnabled: false,
-  success: jest.fn(),
-  start: jest.fn(),
-  ready: jest.fn(),
-  info: jest.fn(),
-  debug: jest.fn(),
-  log: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
-  getBuffer: jest.fn(() => []),
-  addLogToBuffer: jest.fn(),
-  ...overrides,
-});
-
-const mockGetActiveNotionToken = jest.fn();
-const mockRefreshOAuthToken = jest.fn();
-
-jest.mock('../../../../scripts/utils/Logger.js', () => {
-  const loggerMock = createTestLoggerMock({
-    debugEnabled: true,
-  });
-  return {
-    __esModule: true,
-    default: loggerMock,
-    ...loggerMock,
-  };
-});
-
-jest.mock('../../../../scripts/utils/notionAuth.js', () => ({
-  getActiveNotionToken: mockGetActiveNotionToken,
-  refreshOAuthToken: mockRefreshOAuthToken,
-}));
-
-if (typeof jest.unstable_mockModule === 'function') {
-  jest.unstable_mockModule('../../../../scripts/utils/Logger.js', () => ({
-    default: createTestLoggerMock({
-      debugEnabled: true,
-    }),
-  }));
-  jest.unstable_mockModule('../../../../scripts/utils/notionAuth.js', () => ({
-    getActiveNotionToken: mockGetActiveNotionToken,
-    refreshOAuthToken: mockRefreshOAuthToken,
-  }));
-}
+registerNotionServiceMocks();
 
 let NotionService;
 let NOTION_API;
@@ -87,14 +44,14 @@ describe('NotionService - Block Operations', () => {
   const originalFetch = globalThis.fetch;
 
   beforeEach(() => {
-    jest.useFakeTimers();
-    jest.clearAllMocks();
+    vi.useFakeTimers();
+    vi.clearAllMocks();
     getActiveNotionToken.mockResolvedValue({ token: 'test-api-key', mode: 'manual' });
     refreshOAuthToken.mockResolvedValue(null);
     mockLogger = createTestLoggerMock({
       debugEnabled: true,
     });
-    globalThis.fetch = jest.fn().mockResolvedValue(mockFetchResponse);
+    globalThis.fetch = vi.fn().mockResolvedValue(mockFetchResponse);
 
     service = new NotionService({
       apiKey: 'test-api-key',
@@ -104,7 +61,7 @@ describe('NotionService - Block Operations', () => {
 
   afterEach(() => {
     globalThis.fetch = originalFetch;
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   describe('appendBlocksInBatches', () => {
@@ -125,7 +82,7 @@ describe('NotionService - Block Operations', () => {
       const promise = service.appendBlocksInBatches('page-123', blocks);
 
       // 快進時間以處理批次間的延遲
-      await jest.advanceTimersByTimeAsync(TIMER_ADVANCE_MS);
+      await vi.advanceTimersByTimeAsync(TIMER_ADVANCE_MS);
 
       const result = await promise;
       const expectedCalls = Math.ceil(blocks.length / NOTION_API.BLOCKS_PER_BATCH);
@@ -161,7 +118,7 @@ describe('NotionService - Block Operations', () => {
       const blocks = Array.from({ length: TOTAL_BLOCKS }, (_, i) => ({ type: 'paragraph', id: i }));
 
       const promise = service.appendBlocksInBatches('page-123', blocks);
-      await jest.advanceTimersByTimeAsync(10_000);
+      await vi.advanceTimersByTimeAsync(10_000);
       const result = await promise;
 
       expect(result.success).toBe(false);
@@ -181,7 +138,7 @@ describe('NotionService - Block Operations', () => {
       const promise = service.appendBlocksInBatches('page-123', blocks, BATCH_SIZE);
 
       // 快進時間以處理批次間的延遲
-      await jest.advanceTimersByTimeAsync(TIMER_ADVANCE_MS);
+      await vi.advanceTimersByTimeAsync(TIMER_ADVANCE_MS);
 
       const result = await promise;
       const expectedCalls = Math.ceil(EXPECTED_ADDED / NOTION_API.BLOCKS_PER_BATCH);
@@ -204,7 +161,7 @@ describe('NotionService - Block Operations', () => {
       const blocks = Array.from({ length: TOTAL_BLOCKS }, (_, i) => ({ type: 'paragraph', id: i }));
 
       const promise = service.appendBlocksInBatches('page-123', blocks, getStartIndex(blocks));
-      await jest.advanceTimersByTimeAsync(TIMER_ADVANCE_MS);
+      await vi.advanceTimersByTimeAsync(TIMER_ADVANCE_MS);
       const result = await promise;
 
       expect(result.success).toBe(true);
@@ -225,7 +182,7 @@ describe('NotionService - Block Operations', () => {
         .mockResolvedValue(createMockResponse({ object: 'block', id: 'deleted-block' }));
 
       const promise = service.deleteAllBlocks('page-123');
-      await jest.advanceTimersByTimeAsync(2000);
+      await vi.advanceTimersByTimeAsync(2000);
       const result = await promise;
       expect(result.success).toBe(true);
       expect(result.deletedCount).toBe(2);
@@ -242,7 +199,7 @@ describe('NotionService - Block Operations', () => {
         .mockResolvedValueOnce(createMockResponse({ message: 'Delete failed' }, false, 400));
 
       const promise = service.deleteAllBlocks('page-123');
-      await jest.advanceTimersByTimeAsync(10_000);
+      await vi.advanceTimersByTimeAsync(10_000);
       const result = await promise;
 
       expect(result.success).toBe(true);
@@ -311,7 +268,7 @@ describe('NotionService - Block Operations', () => {
       const promise = service.deleteAllBlocks('page-123');
 
       // 無論是否有延遲，快進時間總是安全的
-      await jest.advanceTimersByTimeAsync(10_000);
+      await vi.advanceTimersByTimeAsync(10_000);
 
       const result = await promise;
       expect(result.success).toBe(true);
@@ -332,7 +289,7 @@ describe('NotionService - Block Operations', () => {
 
     describe('_deleteBlocksByIds Error Handling and Delay', () => {
       it('應該處理 deleteBlock 異常並記錄警告', async () => {
-        service._executeWithRetry = jest.fn().mockRejectedValue(new Error('crash'));
+        service._executeWithRetry = vi.fn().mockRejectedValue(new Error('crash'));
         await service._deleteBlocksByIds(['b1']);
         expect(Logger.warn).toHaveBeenCalledWith(
           expect.stringContaining('刪除區塊異常'),
@@ -347,7 +304,7 @@ describe('NotionService - Block Operations', () => {
 
       it('應該彙整單一 worker unexpected reject 而不中斷整批刪除', async () => {
         service.config.DELETE_CONCURRENCY = 3;
-        service._deleteBlockById = jest.fn(blockId => {
+        service._deleteBlockById = vi.fn(blockId => {
           if (blockId === 'b2') {
             return Promise.reject(new Error('worker crashed'));
           }
@@ -366,7 +323,7 @@ describe('NotionService - Block Operations', () => {
 
       it('應該保留非 Error rejection 的原始訊息（字串、plain object）', async () => {
         service.config.DELETE_CONCURRENCY = 3;
-        service._deleteBlockById = jest.fn(blockId => {
+        service._deleteBlockById = vi.fn(blockId => {
           if (blockId === 'b1') {
             return Promise.reject('string reason token'); // NOSONAR - test raw rejection robustness
           }
@@ -390,10 +347,10 @@ describe('NotionService - Block Operations', () => {
       });
 
       it('應該在批次間執行延遲', async () => {
-        jest.useRealTimers();
+        vi.useRealTimers();
         service.config.DELETE_CONCURRENCY = 1;
         service.config.DELETE_BATCH_DELAY_MS = 1;
-        service._executeWithRetry = jest.fn().mockResolvedValue({ success: true });
+        service._executeWithRetry = vi.fn().mockResolvedValue({ success: true });
 
         await service._deleteBlocksByIds(['b1', 'b2']);
 
@@ -436,10 +393,10 @@ describe('NotionService - Block Operations', () => {
 
     describe('刪除所有區塊警告處理', () => {
       it('應該在部分失敗時記錄警告', async () => {
-        service._fetchPageBlocks = jest
+        service._fetchPageBlocks = vi
           .fn()
           .mockResolvedValue({ success: true, blocks: [{ id: 'b1' }] });
-        service._deleteBlocksByIds = jest
+        service._deleteBlocksByIds = vi
           .fn()
           .mockResolvedValue({ successCount: 0, failureCount: 1, errors: [{ id: 'b1' }] });
         await service.deleteAllBlocks('id');
@@ -456,9 +413,9 @@ describe('NotionService - Block Operations', () => {
 
     describe('更新頁面內容警告處理', () => {
       it('應該在標題更新失敗時記錄警告', async () => {
-        service.updatePageTitle = jest.fn().mockResolvedValue({ success: false });
-        service.deleteAllBlocks = jest.fn().mockResolvedValue({ success: true });
-        service.appendBlocksInBatches = jest.fn().mockResolvedValue({ success: true });
+        service.updatePageTitle = vi.fn().mockResolvedValue({ success: false });
+        service.deleteAllBlocks = vi.fn().mockResolvedValue({ success: true });
+        service.appendBlocksInBatches = vi.fn().mockResolvedValue({ success: true });
         await service.refreshPageContent('id', [], { updateTitle: true, title: 'T' });
         expect(Logger.warn).toHaveBeenCalledWith(
           expect.stringContaining('標題更新失敗'),
@@ -472,8 +429,8 @@ describe('NotionService - Block Operations', () => {
 
     describe('更新標記區塊警告處理', () => {
       it('應該在刪除標記失敗時記錄警告', async () => {
-        service._fetchPageBlocks = jest.fn().mockResolvedValue({ success: true, blocks: [] });
-        service._deleteBlocksByIds = jest
+        service._fetchPageBlocks = vi.fn().mockResolvedValue({ success: true, blocks: [] });
+        service._deleteBlocksByIds = vi
           .fn()
           .mockResolvedValue({ successCount: 0, failureCount: 1, errors: [{ id: 'b1' }] });
         const result = await service.updateHighlightsSection('id', []);

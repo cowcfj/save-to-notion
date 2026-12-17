@@ -3,51 +3,47 @@
  * 驗證不同 API Key 的請求不會互相干擾 (修復競態條件)
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 
-const mockGetActiveNotionToken = jest.fn();
-const mockRefreshOAuthToken = jest.fn();
+const mockGetActiveNotionToken = vi.fn();
+const mockRefreshOAuthToken = vi.fn();
 const mockClientImplementation = config => {
   return {
     auth: config.auth,
-    request: jest.fn().mockResolvedValue({ success: true }),
-    search: jest.fn().mockResolvedValue({ results: [], next_cursor: null }),
+    request: vi.fn().mockResolvedValue({ success: true }),
+    search: vi.fn().mockResolvedValue({ results: [], next_cursor: null }),
     pages: {
-      retrieve: jest.fn().mockResolvedValue({ archived: false }),
+      retrieve: vi.fn().mockResolvedValue({ archived: false }),
     },
     blocks: {
       children: {
-        list: jest.fn().mockResolvedValue({ results: [] }),
-        append: jest.fn().mockResolvedValue({ results: [] }),
+        list: vi.fn().mockResolvedValue({ results: [] }),
+        append: vi.fn().mockResolvedValue({ results: [] }),
       },
     },
     databases: {
-      retrieve: jest.fn().mockResolvedValue({ properties: {} }),
-      query: jest.fn().mockResolvedValue({ results: [] }),
+      retrieve: vi.fn().mockResolvedValue({ properties: {} }),
+      query: vi.fn().mockResolvedValue({ results: [] }),
     },
   };
 };
-const mockClientConstructor = jest.fn().mockImplementation(mockClientImplementation);
+const mockClientConstructor = vi.fn(
+  class {
+    constructor(config) {
+      return mockClientImplementation(config);
+    }
+  }
+);
 
-jest.mock('../../../../scripts/utils/notionAuth.js', () => ({
+vi.doMock('../../../../scripts/utils/notionAuth.js', () => ({
   getActiveNotionToken: mockGetActiveNotionToken,
   refreshOAuthToken: mockRefreshOAuthToken,
 }));
 
 // Mock Notion SDK
-jest.mock('@notionhq/client', () => ({
+vi.doMock('@notionhq/client', () => ({
   Client: mockClientConstructor,
 }));
-
-if (typeof jest.unstable_mockModule === 'function') {
-  jest.unstable_mockModule('../../../../scripts/utils/notionAuth.js', () => ({
-    getActiveNotionToken: mockGetActiveNotionToken,
-    refreshOAuthToken: mockRefreshOAuthToken,
-  }));
-  jest.unstable_mockModule('@notionhq/client', () => ({
-    Client: mockClientConstructor,
-  }));
-}
 
 let NotionService;
 let Client;
@@ -67,11 +63,11 @@ describe('NotionService Race Condition Fix Verification', () => {
 
   beforeEach(() => {
     mockLogger = {
-      log: jest.fn(),
-      debug: jest.fn(),
-      warn: jest.fn(),
-      error: jest.fn(),
-      success: jest.fn(),
+      log: vi.fn(),
+      debug: vi.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
+      success: vi.fn(),
     };
 
     // 建立服務實例（預設使用 Key A）
@@ -136,8 +132,7 @@ describe('NotionService Race Condition Fix Verification', () => {
     const unauthorizedError = new Error('Unauthorized');
     unauthorizedError.status = 401;
 
-    jest
-      .spyOn(service, '_executeWithRetry')
+    vi.spyOn(service, '_executeWithRetry')
       .mockRejectedValueOnce(unauthorizedError)
       .mockResolvedValueOnce({ ok: true });
 
@@ -148,7 +143,7 @@ describe('NotionService Race Condition Fix Verification', () => {
     refreshOAuthToken.mockResolvedValueOnce('KEY_SCOPED_NEW');
 
     // 觸發使用 scoped client 的 retry
-    await service._callNotionApiWithRetry(jest.fn(), {
+    await service._callNotionApiWithRetry(vi.fn(), {
       apiKey: 'KEY_SCOPED_OLD',
       label: 'ScopedClientTest',
     });

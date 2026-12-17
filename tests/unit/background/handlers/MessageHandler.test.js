@@ -10,11 +10,11 @@ describe('MessageHandler', () => {
 
   beforeEach(() => {
     mockLogger = {
-      debug: jest.fn(),
-      log: jest.fn(),
-      warn: jest.fn(),
-      error: jest.fn(),
-      info: jest.fn(),
+      debug: vi.fn(),
+      log: vi.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
+      info: vi.fn(),
     };
     handler = new MessageHandler({ logger: mockLogger });
   });
@@ -28,8 +28,8 @@ describe('MessageHandler', () => {
     it('應該接受預設的處理函數', () => {
       const handlerWithPresets = new MessageHandler({
         handlers: {
-          testAction: jest.fn(),
-          anotherAction: jest.fn(),
+          testAction: vi.fn(),
+          anotherAction: vi.fn(),
         },
       });
       expect(handlerWithPresets.handlers.size).toBe(2);
@@ -38,7 +38,7 @@ describe('MessageHandler', () => {
 
   describe('register', () => {
     it('應該註冊處理函數', () => {
-      const mockHandler = jest.fn();
+      const mockHandler = vi.fn();
       handler.register('testAction', mockHandler);
       expect(handler.handlers.get('testAction')).toBe(mockHandler);
     });
@@ -53,9 +53,9 @@ describe('MessageHandler', () => {
   describe('registerAll', () => {
     it('應該批量註冊處理函數', () => {
       handler.registerAll({
-        action1: jest.fn(),
-        action2: jest.fn(),
-        action3: jest.fn(),
+        action1: vi.fn(),
+        action2: vi.fn(),
+        action3: vi.fn(),
       });
       expect(handler.handlers.size).toBe(3);
     });
@@ -63,19 +63,19 @@ describe('MessageHandler', () => {
 
   describe('handle', () => {
     it('應該調用對應的處理函數', () => {
-      const mockHandler = jest.fn((req, sender, sendResponse) => {
+      const mockHandler = vi.fn((req, sender, sendResponse) => {
         sendResponse({ success: true });
       });
       handler.register('testAction', mockHandler);
 
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       handler.handle({ action: 'testAction' }, {}, sendResponse);
 
       expect(mockHandler).toHaveBeenCalled();
     });
 
     it('應該處理未知動作', () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       handler.handle({ action: 'unknownAction' }, {}, sendResponse);
 
       expect(sendResponse).toHaveBeenCalledWith({
@@ -89,12 +89,12 @@ describe('MessageHandler', () => {
       const errorMessage = 'Something went wrong';
       handler.register(
         action,
-        jest.fn(() => {
+        vi.fn(() => {
           throw errorMessage;
         })
       );
 
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const sender = {};
       const request = { action };
       handler.handle(request, sender, sendResponse);
@@ -114,13 +114,13 @@ describe('MessageHandler', () => {
     });
 
     it('應該處理異步處理函數', async () => {
-      const asyncHandler = jest.fn(async (req, sender, sendResponse) => {
+      const asyncHandler = vi.fn(async (req, sender, sendResponse) => {
         await new Promise(resolve => setTimeout(resolve, 10));
         sendResponse({ success: true, data: 'async result' });
       });
       handler.register('asyncAction', asyncHandler);
 
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const result = handler.handle({ action: 'asyncAction' }, {}, sendResponse);
 
       expect(result).toBe(true); // 異步響應標記
@@ -130,12 +130,12 @@ describe('MessageHandler', () => {
     });
 
     it('應該捕獲處理函數拋出的錯誤並返回結構化響應', async () => {
-      const errorHandler = jest.fn(() => {
+      const errorHandler = vi.fn(() => {
         throw new Error('Test error');
       });
       handler.register('errorAction', errorHandler);
 
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       handler.handle({ action: 'errorAction' }, {}, sendResponse);
 
       await new Promise(resolve => setTimeout(resolve, 10));
@@ -150,12 +150,12 @@ describe('MessageHandler', () => {
     });
 
     it('非 AppError fallback 應帶 errorCode: INTERNAL_ERROR (ADR 0007)', async () => {
-      const errorHandler = jest.fn(() => {
+      const errorHandler = vi.fn(() => {
         throw new Error('boom');
       });
       handler.register('fallbackCodeAction', errorHandler);
 
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       handler.handle({ action: 'fallbackCodeAction' }, {}, sendResponse);
 
       await new Promise(resolve => setTimeout(resolve, 10));
@@ -170,12 +170,12 @@ describe('MessageHandler', () => {
 
     it('AppError 帶 code 時 envelope 應透傳 errorCode (ADR 0007)', async () => {
       const { Errors } = await import('../../../../scripts/utils/ErrorHandler.js');
-      const errorHandler = jest.fn(() => {
+      const errorHandler = vi.fn(() => {
         throw Errors.notionApi('Page not saved', { phase: 'createPage' }, 'PAGE_NOT_SAVED');
       });
       handler.register('appErrorWithCode', errorHandler);
 
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       handler.handle({ action: 'appErrorWithCode' }, {}, sendResponse);
 
       await new Promise(resolve => setTimeout(resolve, 10));
@@ -188,13 +188,13 @@ describe('MessageHandler', () => {
     });
 
     it('應該避免雙重回應 (safeSendResponse): handler 直接呼叫 sendResponse 且同時返回值時，實際只回應一次', async () => {
-      const mockHandler = jest.fn((req, sender, sendResponse) => {
+      const mockHandler = vi.fn((req, sender, sendResponse) => {
         sendResponse({ success: true, from: 'direct' });
         return { success: true, from: 'return' };
       });
       handler.register('duplicateAction', mockHandler);
 
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       handler.handle({ action: 'duplicateAction' }, {}, sendResponse);
 
       await new Promise(resolve => setTimeout(resolve, 10));
@@ -207,13 +207,13 @@ describe('MessageHandler', () => {
     });
 
     it('應該避免雙重回應: handler 已回應後又同步拋錯時，外層 catch 不應再次回應', async () => {
-      const mockHandler = jest.fn((req, sender, sendResponse) => {
+      const mockHandler = vi.fn((req, sender, sendResponse) => {
         sendResponse({ success: true, from: 'direct' });
         throw new Error('sync error after response');
       });
       handler.register('throwAfterRespondAction', mockHandler);
 
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       handler.handle({ action: 'throwAfterRespondAction' }, {}, sendResponse);
 
       await new Promise(resolve => setTimeout(resolve, 10));
@@ -224,12 +224,12 @@ describe('MessageHandler', () => {
 
     it('sendResponse 通道關閉時 safeSendResponse 應吞掉例外並記錄 warning', async () => {
       const sendFailure = new Error('response channel closed');
-      const mockHandler = jest.fn((req, sender, sendResponse) => {
+      const mockHandler = vi.fn((req, sender, sendResponse) => {
         sendResponse({ success: true });
       });
       handler.register('closedChannelAction', mockHandler);
 
-      const sendResponse = jest.fn(() => {
+      const sendResponse = vi.fn(() => {
         throw sendFailure;
       });
 
@@ -256,12 +256,12 @@ describe('MessageHandler', () => {
       const sendFailure = new Error('response channel closed');
       handler.register(
         'syncThrowAction',
-        jest.fn(() => {
+        vi.fn(() => {
           throw new Error('sync handler failure');
         })
       );
 
-      const sendResponse = jest.fn(() => {
+      const sendResponse = vi.fn(() => {
         throw sendFailure;
       });
 
@@ -286,12 +286,12 @@ describe('MessageHandler', () => {
       const sendFailure = new Error('response channel closed');
       handler.register(
         'asyncThrowAction',
-        jest.fn(async () => {
+        vi.fn(async () => {
           throw new Error('async handler failure');
         })
       );
 
-      const sendResponse = jest.fn(() => {
+      const sendResponse = vi.fn(() => {
         throw sendFailure;
       });
 
@@ -315,8 +315,8 @@ describe('MessageHandler', () => {
 
   describe('getRegisteredActions', () => {
     it('應該返回已註冊的動作列表', () => {
-      handler.register('action1', jest.fn());
-      handler.register('action2', jest.fn());
+      handler.register('action1', vi.fn());
+      handler.register('action2', vi.fn());
 
       const actions = handler.getRegisteredActions();
       expect(actions).toContain('action1');

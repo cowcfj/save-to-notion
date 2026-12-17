@@ -1,9 +1,9 @@
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 
 const mockLogger = {
-  warn: jest.fn(),
-  info: jest.fn(),
-  error: jest.fn(),
+  warn: vi.fn(),
+  info: vi.fn(),
+  error: vi.fn(),
 };
 
 const mockLoggerModule = {
@@ -11,11 +11,7 @@ const mockLoggerModule = {
   default: mockLogger,
 };
 
-if (process.env.NODE_OPTIONS?.includes('--experimental-vm-modules')) {
-  jest.unstable_mockModule('../../../../scripts/utils/Logger.js', () => mockLoggerModule);
-} else {
-  jest.mock('../../../../scripts/utils/Logger.js', () => mockLoggerModule);
-}
+vi.doMock('../../../../scripts/utils/Logger.js', () => mockLoggerModule);
 
 let createSidepanelHandlers;
 let Logger;
@@ -30,16 +26,16 @@ describe('SidepanelHandlers', () => {
   let handlers;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     globalThis.chrome = {
       sidePanel: {
-        open: jest.fn(),
+        open: vi.fn(),
       },
       tabs: {
-        get: jest.fn(),
+        get: vi.fn(),
       },
       windows: {
-        getCurrent: jest.fn(),
+        getCurrent: vi.fn(),
       },
     };
     handlers = createSidepanelHandlers();

@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
 import {
@@ -16,7 +16,7 @@ describe('saveHandlers security and actions', () => {
 
   describe('Security Checks', () => {
     test('savePage 應拒絕外部請求', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const sender = { id: 'wrong-id' };
       await context.handlers.savePage({}, sender, sendResponse);
       expect(sendResponse).toHaveBeenCalledWith(
@@ -25,7 +25,7 @@ describe('saveHandlers security and actions', () => {
     });
 
     test('openNotionPage 應拒絕外部請求', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const sender = { id: 'wrong-id' };
       await context.handlers.openNotionPage({}, sender, sendResponse);
       expect(sendResponse).toHaveBeenCalledWith(
@@ -34,7 +34,7 @@ describe('saveHandlers security and actions', () => {
     });
 
     test('checkNotionPageExists 應拒絕外部請求', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const sender = { id: 'wrong-id' };
       await context.handlers.checkNotionPageExists({}, sender, sendResponse);
       expect(sendResponse).toHaveBeenCalledWith(
@@ -43,7 +43,7 @@ describe('saveHandlers security and actions', () => {
     });
 
     test('checkPageStatus 應拒絕外部請求', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const sender = { id: 'wrong-id' };
       await context.handlers.checkPageStatus({}, sender, sendResponse);
       expect(sendResponse).toHaveBeenCalledWith(
@@ -52,7 +52,7 @@ describe('saveHandlers security and actions', () => {
     });
 
     it('checkNotionPageExists 應該處理意外錯誤', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const sender = { id: 'mock-extension-id' };
       ensureNotionApiKey.mockRejectedValueOnce(new Error('Fatal'));
 
@@ -64,7 +64,7 @@ describe('saveHandlers security and actions', () => {
     });
 
     test('devLogSink 應拒絕非 Content Script 請求', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const sender = { id: 'mock-extension-id', url: 'https://evil.com' };
       await context.handlers.devLogSink({}, sender, sendResponse);
       expect(sendResponse).toHaveBeenCalledWith(
@@ -79,7 +79,7 @@ describe('saveHandlers security and actions', () => {
     });
 
     test('checkNotionPageExists 應在合法請求時調用 service', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       context.mockServices.notionService.checkPageExists.mockResolvedValue(true);
 
       await context.handlers.checkNotionPageExists({ pageId: 'page1' }, validSender, sendResponse);
@@ -100,7 +100,7 @@ describe('saveHandlers security and actions', () => {
         blockedService: ['storageService', 'getSavedPageData'],
       },
     ])('$action 缺少必要參數時應返回錯誤', async ({ action, blockedService }) => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       await context.handlers[action]({}, validSender, sendResponse);
 
@@ -114,7 +114,7 @@ describe('saveHandlers security and actions', () => {
     });
 
     test('openNotionPage: 應該成功打開已保存的 Notion 頁面', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       context.mockServices.storageService.getSavedPageData.mockResolvedValue({
         notionPageId: 'page-123',
         notionUrl: 'https://notion.so/page-123',
@@ -142,7 +142,7 @@ describe('saveHandlers security and actions', () => {
     });
 
     test('openNotionPage: 缺少 notionUrl 時應生成 URL，若非法則拒絕打開', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       context.mockServices.storageService.getSavedPageData.mockResolvedValue({
         notionPageId: 'abcd-1234',
         notionUrl: null,
@@ -167,7 +167,7 @@ describe('saveHandlers security and actions', () => {
     });
 
     test('openNotionPage: 打開分頁失敗時應返回錯誤', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       context.mockServices.storageService.getSavedPageData.mockResolvedValue({
         notionPageId: 'page-123',
         notionUrl: 'https://notion.so/page-123',
@@ -190,7 +190,7 @@ describe('saveHandlers security and actions', () => {
     });
 
     test('openNotionPage: stable URL 查無資料時 fallback original URL', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       context.mockServices.tabService.resolveTabUrl.mockResolvedValue({
         stableUrl: 'https://example.com/stable',
         originalUrl: 'https://example.com/original',
@@ -228,7 +228,7 @@ describe('saveHandlers security and actions', () => {
     });
 
     test('openNotionPage: stable 與 original 都查無保存資料時應回傳未保存錯誤', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       context.mockServices.tabService.resolveTabUrl.mockResolvedValue({
         stableUrl: 'https://example.com/stable',
         originalUrl: 'https://example.com/original',
@@ -254,7 +254,7 @@ describe('saveHandlers security and actions', () => {
     });
 
     test('openNotionPage: notionPageId 缺失時應回傳未保存錯誤且不開分頁', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       context.mockServices.storageService.getSavedPageData.mockResolvedValue({
         notionUrl: 'https://notion.so/missing-page-id',
       });
@@ -284,7 +284,7 @@ describe('saveHandlers security and actions', () => {
         errMessage: 'Rail failed',
       },
     ])('$action: 內部錯誤時應返回錯誤', async ({ action, errMessage }) => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       context.mockServices.pageContentService.extractContent.mockRejectedValue(
         new Error(errMessage)
@@ -301,7 +301,7 @@ describe('saveHandlers security and actions', () => {
     });
 
     test('SAVE_PAGE_FROM_TOOLBAR: 不應讀取 request.profileId 覆寫保存目標', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const toolbarSender = {
         ...validContentScriptSender,
         tab: { id: 1, url: 'https://example.com' },
@@ -330,7 +330,7 @@ describe('saveHandlers security and actions', () => {
 
     // ===== devLogSink Tests (Positive) =====
     test('devLogSink: 應接受來自合法 content script 的請求並記錄日誌', () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const logData = { level: 'info', message: 'Test message from content script' };
 
       context.handlers.devLogSink(logData, validContentScriptSender, sendResponse);
@@ -350,7 +350,7 @@ describe('saveHandlers security and actions', () => {
     test('should use correct log level when valid', () => {
       const levels = ['log', 'info', 'warn', 'error', 'debug'];
       levels.forEach(level => {
-        context.handlers.devLogSink({ level, message: 'test' }, validSender, jest.fn());
+        context.handlers.devLogSink({ level, message: 'test' }, validSender, vi.fn());
         expect(Logger.addLogToBuffer).toHaveBeenCalledWith(
           expect.objectContaining({
             context: expect.objectContaining({
@@ -369,7 +369,7 @@ describe('saveHandlers security and actions', () => {
       ['non-function property access', 'addLogToBuffer'],
       ['prototype property access', 'constructor'],
     ])('should fallback to log for %s', (_caseName, level) => {
-      context.handlers.devLogSink({ level, message: 'test' }, validSender, jest.fn());
+      context.handlers.devLogSink({ level, message: 'test' }, validSender, vi.fn());
 
       expect(Logger.addLogToBuffer).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -414,7 +414,7 @@ describe('saveHandlers security and actions', () => {
         expectedContext: { details: ['data1', 'data2'] },
       },
     ])('$desc', async ({ args, expectedContext, checkResponse }) => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       await context.handlers.devLogSink(
         { message: 'hello', level: 'info', args },
         sender,
@@ -439,7 +439,7 @@ describe('saveHandlers security and actions', () => {
     });
 
     it('應該處理異常情況', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       // 故意使 Logger 噴錯
       globalThis.Logger.addLogToBuffer.mockImplementationOnce(() => {
         throw new Error('Buffer fail');
@@ -459,7 +459,7 @@ describe('saveHandlers security and actions', () => {
     });
 
     it('應該防止 client 覆蓋 action 和 result 欄位', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       // 嘗試用 client-supplied args 覆蓋關鍵欄位
       await context.handlers.devLogSink(
         {

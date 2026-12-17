@@ -1,5 +1,5 @@
 /**
- * @jest-environment node
+ * @vitest-environment node
  */
 
 import {
@@ -10,10 +10,10 @@ import { CONTENT_BRIDGE_ACTIONS } from '../../../../scripts/config/runtimeAction
 
 describe('toastUtils', () => {
   beforeEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
     globalThis.chrome = {
       tabs: {
-        sendMessage: jest.fn().mockResolvedValue(undefined),
+        sendMessage: vi.fn().mockResolvedValue(undefined),
       },
     };
   });

@@ -1,54 +1,15 @@
 // NotionService.auth-retry.test.js
 // 1. Mocks MUST be at the very top
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
+import {
+  buildUnauthorizedError,
+  createTestLoggerMock,
+  mockActiveToken,
+  mockRefreshToken,
+  registerNotionServiceMocks,
+} from './serviceTestSupport.js';
 
-const createTestLoggerMock = (overrides = {}) => ({
-  debugEnabled: false,
-  success: jest.fn(),
-  start: jest.fn(),
-  ready: jest.fn(),
-  info: jest.fn(),
-  debug: jest.fn(),
-  log: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
-  getBuffer: jest.fn(() => []),
-  addLogToBuffer: jest.fn(),
-  ...overrides,
-});
-
-const mockGetActiveNotionToken = jest.fn();
-const mockRefreshOAuthToken = jest.fn();
-
-jest.mock('../../../../scripts/utils/Logger.js', () => {
-  const loggerMock = createTestLoggerMock({
-    debugEnabled: true,
-  });
-  return {
-    __esModule: true,
-    default: loggerMock,
-    ...loggerMock,
-  };
-});
-
-jest.mock('../../../../scripts/utils/notionAuth.js', () => ({
-  getActiveNotionToken: mockGetActiveNotionToken,
-  refreshOAuthToken: mockRefreshOAuthToken,
-}));
-
-if (typeof jest.unstable_mockModule === 'function') {
-  jest.unstable_mockModule('../../../../scripts/utils/Logger.js', () => ({
-    default: createTestLoggerMock({
-      debugEnabled: true,
-    }),
-  }));
-  jest.unstable_mockModule('../../../../scripts/utils/notionAuth.js', () => ({
-    getActiveNotionToken: mockGetActiveNotionToken,
-    refreshOAuthToken: mockRefreshOAuthToken,
-  }));
-}
-
-import { buildUnauthorizedError, mockActiveToken, mockRefreshToken } from './serviceTestSupport.js';
+registerNotionServiceMocks();
 
 let NotionService;
 let getActiveNotionToken;
@@ -77,14 +38,14 @@ const OAUTH_OLD_TOKEN = 'oauth_old_token';
 const OAUTH_NEW_TOKEN = 'oauth_new_token';
 
 const callTestOperation = (service, options = {}) =>
-  service._callNotionApiWithRetry(jest.fn(), {
+  service._callNotionApiWithRetry(vi.fn(), {
     label: TEST_OPERATION_LABEL,
     ...options,
   });
 
 const mockUnauthorizedExecution = service => {
   const unauthorizedError = buildUnauthorizedError();
-  const executeWithRetrySpy = jest
+  const executeWithRetrySpy = vi
     .spyOn(service, '_executeWithRetry')
     .mockRejectedValueOnce(unauthorizedError);
 
@@ -105,14 +66,16 @@ describe('NotionService - OAuth 401 retry flow', () => {
   const originalFetch = globalThis.fetch;
 
   beforeEach(() => {
-    jest.useFakeTimers();
-    jest.clearAllMocks();
+    vi.useFakeTimers();
+    vi.clearAllMocks();
+    getActiveNotionToken.mockReset();
+    refreshOAuthToken.mockReset();
     getActiveNotionToken.mockResolvedValue({ token: 'test-api-key', mode: 'manual' });
     refreshOAuthToken.mockResolvedValue(null);
     mockLogger = createTestLoggerMock({
       debugEnabled: true,
     });
-    globalThis.fetch = jest.fn().mockResolvedValue(mockFetchResponse);
+    globalThis.fetch = vi.fn().mockResolvedValue(mockFetchResponse);
 
     service = new NotionService({
       apiKey: 'test-api-key',
@@ -122,7 +85,7 @@ describe('NotionService - OAuth 401 retry flow', () => {
 
   afterEach(() => {
     globalThis.fetch = originalFetch;
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   it('401 + OAuth + refresh 成功時應重試一次', async () => {
@@ -211,8 +174,8 @@ describe('NotionService - OAuth 401 retry flow', () => {
     mockOAuthActiveToken('test-api-key');
 
     await expect(
-      service._callNotionApiWithRetry(jest.fn(), {
-        client: { request: jest.fn() },
+      service._callNotionApiWithRetry(vi.fn(), {
+        client: { request: vi.fn() },
         label: 'ClientOnlyOperation',
       })
     ).rejects.toBe(unauthorizedError);

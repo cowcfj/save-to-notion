@@ -4,7 +4,9 @@
  * 覆蓋核心功能、跨片段匹配（P0）、消歧義、邊界情況與降級安全。
  */
 
-const { installGlobalLoggerMock } = require('../../../helpers/loggerMock.cjs');
+import loggerMockHelpers from '../../../helpers/loggerMock.cjs';
+
+const { installGlobalLoggerMock } = loggerMockHelpers;
 
 installGlobalLoggerMock();
 

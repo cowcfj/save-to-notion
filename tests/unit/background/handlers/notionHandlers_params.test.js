@@ -1,20 +1,20 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 import { createNotionHandlers } from '../../../../scripts/background/handlers/notionHandlers.js';
 
 // Mock Logger
 globalThis.Logger = {
-  debug: jest.fn(),
-  success: jest.fn(),
-  start: jest.fn(),
-  ready: jest.fn(),
-  info: jest.fn(),
-  log: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
+  debug: vi.fn(),
+  success: vi.fn(),
+  start: vi.fn(),
+  ready: vi.fn(),
+  info: vi.fn(),
+  log: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
 };
 
 globalThis.chrome = {
@@ -30,9 +30,9 @@ describe('notionHandlers - Search Params Filtering', () => {
   let sendResponse = null;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     mockNotionService = {
-      search: jest.fn().mockResolvedValue({ results: [] }),
+      search: vi.fn().mockResolvedValue({ results: [] }),
     };
     handlers = createNotionHandlers({ notionService: mockNotionService });
 
@@ -41,7 +41,7 @@ describe('notionHandlers - Search Params Filtering', () => {
       id: 'mock-extension-id',
       // tab undefined implies popup/background context
     };
-    sendResponse = jest.fn();
+    sendResponse = vi.fn();
   });
 
   test('應該優先使用提供的 searchParams 參數', async () => {

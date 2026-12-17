@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
 import { ERROR_MESSAGES } from '../../../../scripts/config/shared/messages.js';
@@ -26,7 +26,7 @@ describe('saveHandlers savePage', () => {
   });
 
   test('savePage: 新頁面應創建成功', async () => {
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
     context.mockServices.storageService.getSavedPageData.mockResolvedValue(null); // No saved data
     context.mockServices.notionService.createPage.mockResolvedValue({
       success: true,
@@ -55,7 +55,7 @@ describe('saveHandlers savePage', () => {
   });
 
   test('savePage: payload 帶 profileId 時應使用該 profile 的 Notion target', async () => {
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
     context.mockServices.destinationProfileResolver.resolveProfileForSave.mockResolvedValue({
       id: 'profile-2',
       name: 'Research',
@@ -94,7 +94,7 @@ describe('saveHandlers savePage', () => {
   });
 
   test('savePage: profile 不存在時應回傳目的地錯誤且不提取內容', async () => {
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
     context.mockServices.destinationProfileResolver.resolveProfileForSave.mockRejectedValue(
       new Error('Destination profile not found')
     );
@@ -112,7 +112,7 @@ describe('saveHandlers savePage', () => {
   });
 
   test('savePage: destinationProfileResolver 缺失時應回傳明確錯誤', async () => {
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
     replaceSaveHandlers(context, {
       ...context.mockServices,
       destinationProfileResolver: null,
@@ -155,7 +155,7 @@ describe('saveHandlers savePage', () => {
       },
     },
   ])('savePage: $title', async ({ savedPageData, createPageResult }) => {
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
     context.mockServices.destinationProfileResolver.resolveProfileForSave.mockResolvedValue(
       buildDestinationProfile({
         id: 'profile-2',
@@ -184,7 +184,7 @@ describe('saveHandlers savePage', () => {
   });
 
   test('savePage: legacy 已保存頁缺少 destinationProfileId 且使用 default profile 時應更新既有頁面', async () => {
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
     context.mockServices.storageService.getSavedPageData.mockResolvedValue({
       notionPageId: 'existing-id',
       notionUrl: 'https://notion.so/existing-id',
@@ -215,7 +215,7 @@ describe('saveHandlers savePage', () => {
   });
 
   test('savePage: legacy data source key 缺失時仍應使用 destination profile target 保存', async () => {
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
     context.mockServices.storageService.getConfig.mockResolvedValue({
       notionApiKey: 'valid-key',
     });
@@ -250,7 +250,7 @@ describe('saveHandlers savePage', () => {
   });
 
   test('savePage: profile 解析失敗時不應暴露 raw error message', async () => {
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
     context.mockServices.destinationProfileResolver.resolveProfileForSave.mockRejectedValue(
       new Error('internal worker stack: token exchange failed')
     );
@@ -270,7 +270,7 @@ describe('saveHandlers savePage', () => {
   });
 
   test('savePage: profile 解析失敗時 envelope 應帶 errorCode (ADR 0007)', async () => {
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
     context.mockServices.destinationProfileResolver.resolveProfileForSave.mockRejectedValue(
       new Error('找不到目的地：xyz')
     );
@@ -286,7 +286,7 @@ describe('saveHandlers savePage', () => {
   });
 
   test('savePage: profile resolver 拋出帶小寫 error.code 時應 normalize 為 SCREAMING_SNAKE_CASE', async () => {
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
     const lowerCaseCodeError = Object.assign(new Error('downstream failure'), {
       code: 'destination_profile_not_allowed',
     });
@@ -303,7 +303,7 @@ describe('saveHandlers savePage', () => {
   });
 
   test('savePage: 下游 result 帶 errorCode 時 sendErrorResponse 應透傳並用 PATTERNS 直查 (ADR 0007)', async () => {
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
     context.mockServices.storageService.getSavedPageData.mockResolvedValue(null);
     context.mockServices.notionService.createPage.mockResolvedValue({
       success: false,
@@ -320,7 +320,7 @@ describe('saveHandlers savePage', () => {
   });
 
   test('savePage: 下游 result 無 errorCode 時 envelope 不應出現 errorCode 鍵 (ADR 0007 向後相容)', async () => {
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
     context.mockServices.storageService.getSavedPageData.mockResolvedValue(null);
     context.mockServices.notionService.createPage.mockResolvedValue({
       success: false,
@@ -335,7 +335,7 @@ describe('saveHandlers savePage', () => {
   });
 
   test('savePage: 更新既有頁標註失敗時應回傳錯誤 envelope', async () => {
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
     context.mockServices.storageService.getSavedPageData.mockResolvedValue({
       notionPageId: 'existing-id',
       destinationProfileId: 'default',
@@ -367,7 +367,7 @@ describe('saveHandlers savePage', () => {
   });
 
   test('savePage: 刷新既有頁內容失敗時應回傳錯誤 envelope', async () => {
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
     context.mockServices.storageService.getSavedPageData.mockResolvedValue({
       notionPageId: 'existing-id',
       destinationProfileId: 'default',
@@ -397,7 +397,7 @@ describe('saveHandlers savePage', () => {
   });
 
   test('savePage: 提取結果為 failed 時不應建立 Notion 頁面', async () => {
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
     context.mockServices.storageService.getSavedPageData.mockResolvedValue(null);
     context.mockServices.pageContentService.extractContent.mockResolvedValue({
       extractionStatus: 'failed',
@@ -436,7 +436,7 @@ describe('saveHandlers savePage', () => {
   ])(
     'savePage: notionDataSourceType=$inputType 應正規化/回退為 $expectedType 並傳遞給 buildPageData',
     async ({ inputType, expectedType }) => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       context.mockServices.storageService.getConfig.mockResolvedValue({
         notionApiKey: 'valid-key',
         notionDataSourceId: 'ds-123',
@@ -461,7 +461,7 @@ describe('saveHandlers savePage', () => {
   );
 
   test('savePage: 當 stableUrl 與 originalUrl 不同時應設定 alias', async () => {
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
     const stableUrl = 'https://example.com/stable';
     const originalUrl = 'https://example.com/original';
 
@@ -506,7 +506,7 @@ describe('saveHandlers savePage', () => {
       expectedResponse: { updated: true },
     },
   ])('savePage: $title', async ({ highlights, serviceMethod, serviceResult, expectedResponse }) => {
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
     context.mockServices.storageService.getSavedPageData.mockResolvedValue({
       notionPageId: 'existing-id',
       destinationProfileId: 'default',
@@ -522,7 +522,7 @@ describe('saveHandlers savePage', () => {
   });
 
   test('savePage: pageExists 連續兩次 false 才應清理並重建', async () => {
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
     context.mockServices.storageService.getSavedPageData.mockResolvedValue({
       notionPageId: 'existing-id',
       notionUrl: 'https://notion.so/existing-id',
@@ -599,7 +599,7 @@ describe('saveHandlers savePage', () => {
         },
       },
     ])('$title', async ({ createPageResult, expectedLastResponse, unexpectedLastResponse }) => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       setupCleanupFailureRecreateFlow();
       context.mockServices.notionService.createPage.mockResolvedValue(createPageResult);
 
@@ -627,7 +627,7 @@ describe('saveHandlers savePage', () => {
     });
 
     test('cleanup skipped 時不應繼續重建新頁面', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       context.mockServices.storageService.getSavedPageData.mockResolvedValue({
         notionPageId: 'existing-id',
         notionUrl: 'https://notion.so/existing-id',
@@ -662,7 +662,7 @@ describe('saveHandlers savePage', () => {
     });
 
     test('page existence unknown 時不清理本地狀態', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       context.mockServices.storageService.getSavedPageData.mockResolvedValue({
         notionPageId: 'existing-id',
         notionUrl: 'https://notion.so/existing-id',
@@ -689,7 +689,7 @@ describe('saveHandlers savePage', () => {
     const activeTabSender = () => ({ id: chrome.runtime.id });
 
     const savePageWithActiveTab = async ({ sender = activeTabSender(), tabUrl } = {}) => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       if (tabUrl) {
         chrome.tabs.query.mockResolvedValue([{ id: 1, url: tabUrl }]);
@@ -754,7 +754,7 @@ describe('saveHandlers savePage', () => {
     });
 
     test('savePage: data source 缺失且無 destination fallback 時應在 legacy config 驗證階段報錯', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       context.mockServices.storageService.getConfig.mockResolvedValue({
         notionApiKey: 'valid-key',
       });
@@ -805,7 +805,7 @@ describe('saveHandlers savePage', () => {
     });
 
     test('SAVE_PAGE_FROM_RAIL: 非 content script 請求應被拒絕且不讀設定', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       await context.handlers.SAVE_PAGE_FROM_RAIL({}, { id: 'mock-extension-id' }, sendResponse);
 
@@ -819,7 +819,7 @@ describe('saveHandlers savePage', () => {
     });
 
     test('SAVE_PAGE_FROM_RAIL: 受限 URL 應被拒絕且不提取內容', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       isRestrictedInjectionUrl.mockReturnValue(true);
 
       await context.handlers.SAVE_PAGE_FROM_RAIL(
@@ -838,7 +838,7 @@ describe('saveHandlers savePage', () => {
     });
 
     test('SAVE_PAGE_FROM_RAIL: token 缺失時應在 config 驗證階段報錯', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       getActiveNotionToken.mockResolvedValueOnce({ token: null, mode: null });
 
       await context.handlers.SAVE_PAGE_FROM_RAIL(
@@ -857,7 +857,7 @@ describe('saveHandlers savePage', () => {
     });
 
     test('SAVE_PAGE_FROM_RAIL: 保存流程非預期錯誤時應由 content-script save catch 回傳錯誤', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       context.mockServices.tabService.resolveTabUrl.mockRejectedValue(new Error('resolve failed'));
 
       await context.handlers.SAVE_PAGE_FROM_RAIL(
@@ -895,7 +895,7 @@ describe('saveHandlers savePage', () => {
     };
 
     const saveFromToolbarAction = async (action = 'SAVE_PAGE_FROM_TOOLBAR') => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       await context.handlers[action]({}, toolbarSender, sendResponse);
 
@@ -1009,7 +1009,7 @@ describe('saveHandlers savePage', () => {
     });
 
     test('extractContentSafely: extractContent 以 undefined reject 時不應拋 TypeError，仍應記錄提取異常並交回提取失敗', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       context.mockServices.storageService.getSavedPageData.mockResolvedValue(null);
       // 以 undefined 拒絕，重現非標準 error 物件
       context.mockServices.pageContentService.extractContent.mockRejectedValue(undefined);
@@ -1026,7 +1026,7 @@ describe('saveHandlers savePage', () => {
     });
 
     test('recordUrlAlias: setUrlAlias 以 undefined reject 時不應讓已成功的保存被回報為失敗', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const stableUrl = 'https://example.com/stable';
       const originalUrl = 'https://example.com/original';
 
@@ -1056,7 +1056,7 @@ describe('saveHandlers savePage', () => {
     });
 
     test('removeStaleOriginalSavedData: removeSavedPageData 以 undefined reject 時不應讓已成功的保存被回報為失敗', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const stableUrl = 'https://example.com/stable';
       const originalUrl = 'https://example.com/original';
 
@@ -1078,7 +1078,7 @@ describe('saveHandlers savePage', () => {
         pageId: 'new-page-id',
         url: 'https://notion.so/new-page',
       });
-      context.mockServices.storageService.removeSavedPageData = jest
+      context.mockServices.storageService.removeSavedPageData = vi
         .fn()
         .mockRejectedValue(undefined);
 

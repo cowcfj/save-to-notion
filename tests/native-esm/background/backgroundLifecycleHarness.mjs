@@ -1,15 +1,14 @@
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 
 const harnessDirectory = path.dirname(fileURLToPath(import.meta.url));
-const backgroundEntrypointPath = fileURLToPath(
-  new URL('../../../scripts/background.js', import.meta.url)
-);
-const backgroundLifecycleTestSurfacePath = fileURLToPath(
-  new URL('../../../scripts/background/backgroundLifecycleTestSurface.js', import.meta.url)
+const backgroundEntrypointPath = path.resolve(harnessDirectory, '../../../scripts/background.js');
+const backgroundLifecycleTestSurfacePath = path.resolve(
+  harnessDirectory,
+  '../../../scripts/background/backgroundLifecycleTestSurface.js'
 );
 const trustedBackgroundEntrypointPath = path.resolve(
   harnessDirectory,
@@ -149,63 +148,182 @@ async function importBackgroundEntrypoint() {
 function makeDefaultChrome() {
   return {
     runtime: {
-      onInstalled: { addListener: jest.fn(), removeListener: jest.fn() },
-      onMessage: { addListener: jest.fn(), removeListener: jest.fn() },
-      onStartup: { addListener: jest.fn(), removeListener: jest.fn() },
-      getManifest: jest.fn(() => ({ version: '2.8.1' })),
-      getURL: jest.fn(path => `chrome-extension://ext-id/${path}`),
+      onInstalled: { addListener: vi.fn(), removeListener: vi.fn() },
+      onMessage: { addListener: vi.fn(), removeListener: vi.fn() },
+      onStartup: { addListener: vi.fn(), removeListener: vi.fn() },
+      getManifest: vi.fn(() => ({ version: '2.8.1' })),
+      getURL: vi.fn(path => `chrome-extension://ext-id/${path}`),
       lastError: null,
     },
     alarms: {
-      get: jest.fn(),
-      create: jest.fn(),
-      clear: jest.fn(),
-      onAlarm: { addListener: jest.fn(), removeListener: jest.fn() },
+      get: vi.fn(),
+      create: vi.fn(),
+      clear: vi.fn(),
+      onAlarm: { addListener: vi.fn(), removeListener: vi.fn() },
     },
     tabs: {
-      onUpdated: { addListener: jest.fn(), removeListener: jest.fn() },
-      onRemoved: { addListener: jest.fn(), removeListener: jest.fn() },
-      onActivated: { addListener: jest.fn(), removeListener: jest.fn() },
-      create: jest.fn(async () => ({ id: 1 })),
-      sendMessage: jest.fn(),
-      get: jest.fn(),
-      query: jest.fn(),
+      onUpdated: { addListener: vi.fn(), removeListener: vi.fn() },
+      onRemoved: { addListener: vi.fn(), removeListener: vi.fn() },
+      onActivated: { addListener: vi.fn(), removeListener: vi.fn() },
+      create: vi.fn(async () => ({ id: 1 })),
+      sendMessage: vi.fn(),
+      get: vi.fn(),
+      query: vi.fn(),
     },
     windows: {
-      create: jest.fn(),
+      create: vi.fn(),
     },
     storage: {
       local: {
-        get: jest.fn(),
-        set: jest.fn(),
-        remove: jest.fn(),
+        get: vi.fn(),
+        set: vi.fn(),
+        remove: vi.fn(),
       },
       sync: {
-        get: jest.fn(),
-        set: jest.fn(),
+        get: vi.fn(),
+        set: vi.fn(),
       },
     },
     action: {
-      setBadgeText: jest.fn(),
-      setBadgeBackgroundColor: jest.fn(),
+      setBadgeText: vi.fn(),
+      setBadgeBackgroundColor: vi.fn(),
     },
     scripting: {
-      executeScript: jest.fn(),
+      executeScript: vi.fn(),
     },
   };
 }
 
 function makeLoggerMock() {
   return {
-    debug: jest.fn(),
-    info: jest.fn(),
-    warn: jest.fn(),
-    error: jest.fn(),
-    log: jest.fn(),
-    success: jest.fn(),
-    ready: jest.fn(),
-    start: jest.fn(),
+    debug: vi.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    log: vi.fn(),
+    success: vi.fn(),
+    ready: vi.fn(),
+    start: vi.fn(),
   };
+}
+
+function createMockConstructor(factory = () => ({})) {
+  return vi.fn(
+    class {
+      constructor(...args) {
+        return factory(...args);
+      }
+    }
+  );
+}
+
+function registerBackgroundEntrypointMocks(options = {}) {
+  const logger = options.logger ?? makeLoggerMock();
+  const defaultService = () => ({ setupListeners: vi.fn() });
+
+  vi.doMock('../../../scripts/utils/Logger.js', () => ({
+    default: logger,
+    ...logger,
+  }));
+  vi.doMock('../../../scripts/utils/urlUtils.js', () => ({
+    normalizeUrl: vi.fn(url => url),
+    computeStableUrl: vi.fn(url => url),
+  }));
+  vi.doMock('../../../scripts/utils/notionAuth.js', () => ({
+    getActiveNotionToken:
+      options.getActiveNotionToken ?? vi.fn(async () => ({ token: 'test-oauth-token' })),
+  }));
+  vi.doMock('../../../scripts/config/shared/core.js', () => ({
+    TAB_SERVICE: { LOADING_TIMEOUT_MS: 1000 },
+  }));
+
+  vi.doMock('../../../scripts/background/services/StorageService.js', () => ({
+    StorageService: createMockConstructor(options.createStorageService ?? defaultService),
+  }));
+  vi.doMock('../../../scripts/background/services/NotionService.js', () => ({
+    NotionService: createMockConstructor(options.createNotionService ?? defaultService),
+  }));
+  vi.doMock('../../../scripts/background/services/InjectionService.js', () => ({
+    InjectionService: createMockConstructor(options.createInjectionService ?? defaultService),
+    isRestrictedInjectionUrl: (...args) =>
+      (options.getIsRestrictedInjectionUrl?.() ?? (() => false))(...args),
+    isRecoverableInjectionError: (...args) =>
+      (options.getIsRecoverableInjectionError?.() ?? (() => false))(...args),
+  }));
+  vi.doMock('../../../scripts/background/services/PageContentService.js', () => ({
+    PageContentService: createMockConstructor(options.createPageContentService ?? defaultService),
+  }));
+  vi.doMock('../../../scripts/background/services/TabService.js', () => ({
+    TabService: createMockConstructor(options.createTabService ?? defaultService),
+  }));
+  vi.doMock('../../../scripts/background/services/MigrationService.js', () => ({
+    MigrationService: createMockConstructor(options.createMigrationService ?? defaultService),
+  }));
+  vi.doMock('../../../scripts/background/services/StorageMigrationScanner.js', () => ({
+    StorageMigrationScanner: createMockConstructor(
+      options.createStorageMigrationScanner ?? defaultService
+    ),
+  }));
+  vi.doMock('../../../scripts/background/handlers/MessageHandler.js', () => ({
+    MessageHandler: createMockConstructor(
+      options.createMessageHandler ??
+        (() => ({
+          registerAll: vi.fn(),
+          setupListener: vi.fn(),
+        }))
+    ),
+  }));
+
+  vi.doMock('../../../scripts/background/handlers/saveHandlers.js', () => ({
+    createSaveHandlers: vi.fn(() => ({})),
+  }));
+  vi.doMock('../../../scripts/background/handlers/highlightHandlers.js', () => ({
+    createHighlightHandlers: vi.fn(() => ({})),
+  }));
+  vi.doMock('../../../scripts/background/handlers/migrationHandlers.js', () => ({
+    createMigrationHandlers: vi.fn(() => ({})),
+  }));
+  vi.doMock('../../../scripts/background/handlers/logHandlers.js', () => ({
+    createLogHandlers: vi.fn(() => ({})),
+  }));
+  vi.doMock('../../../scripts/background/handlers/notionHandlers.js', () => ({
+    createNotionHandlers: vi.fn(() => ({})),
+  }));
+  vi.doMock('../../../scripts/background/handlers/sidepanelHandlers.js', () => ({
+    createSidepanelHandlers: vi.fn(() => ({})),
+  }));
+  vi.doMock('../../../scripts/background/handlers/driveSyncHandlers.js', () => ({
+    createDriveSyncHandlers: vi.fn(() => ({})),
+  }));
+
+  vi.doMock('../../../scripts/background/handlers/accountAuthHandler.js', () => ({
+    createAccountAuthHandler: (...args) =>
+      (options.createAccountAuthHandler ?? defaultService)(...args),
+  }));
+  vi.doMock('../../../scripts/background/handlers/driveAutoSync.js', () => ({
+    runAutoUpload: (...args) => (options.getRunAutoUpload?.() ?? (async () => undefined))(...args),
+  }));
+  vi.doMock('../../../scripts/background/handlers/driveAlarmScheduler.js', () => ({
+    DRIVE_AUTO_SYNC_ALARM: 'drive-auto-sync',
+    FREQUENCY_PERIOD_MINUTES: { daily: 1440, weekly: 10_080, monthly: 43_200 },
+    setupDriveAlarm: (...args) =>
+      (options.getSetupDriveAlarm?.() ?? (async () => undefined))(...args),
+  }));
+  vi.doMock('../../../scripts/auth/driveClient.js', () => ({
+    DRIVE_SYNC_FREQUENCIES: ['off', 'daily', 'weekly', 'monthly'],
+    DRIVE_SYNC_STORAGE_KEYS: { FREQUENCY: 'frequency' },
+    markDriveDirty: (...args) =>
+      (options.getMarkDriveDirty?.() ?? (async () => undefined))(...args),
+  }));
+  vi.doMock('../../../scripts/destinations/ProfileStore.js', () => ({
+    AccountGatedDestinationEntitlementProvider: createMockConstructor(),
+    LocalDestinationProfileRepository: createMockConstructor(),
+  }));
+  vi.doMock('../../../scripts/destinations/ProfileResolver.js', () => ({
+    ProfileResolver: createMockConstructor(() => ({
+      resolve: vi.fn(async () => ({ id: 'default' })),
+    })),
+  }));
 }
 
 function setupBackgroundEntrypointGlobals({
@@ -266,8 +384,8 @@ function clearListenerRegistries(chromeLike) {
 
 function cleanup(chromeLike = globalThis.chrome) {
   clearListenerRegistries(chromeLike);
-  jest.clearAllMocks();
-  jest.resetModules();
+  vi.clearAllMocks();
+  vi.resetModules();
 }
 
 export {
@@ -275,9 +393,11 @@ export {
   assertTrustedBackgroundLifecycleTestSurfacePath,
   cleanup,
   clearListenerRegistries,
+  createMockConstructor,
   importBackgroundEntrypoint,
   makeDefaultChrome,
   makeLoggerMock,
+  registerBackgroundEntrypointMocks,
   setupBackgroundEntrypointGlobals,
   unwrapTestExports,
 };

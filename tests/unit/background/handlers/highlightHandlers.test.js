@@ -1,4 +1,5 @@
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
+import { createLoggerMock, setupHighlightHandlersMocks } from './highlightHandlers.shared.js';
 
 let createHighlightHandlers;
 let ERROR_MESSAGES;
@@ -11,7 +12,7 @@ const TOAST_TAB_ID = 7;
 const TEST_URL = 'https://example.com';
 const TEST_NOTION_PAGE_ID = 'page1';
 
-const createSendResponse = () => jest.fn();
+const createSendResponse = () => vi.fn();
 const createHighlights = () => [{ text: 'test' }];
 const createSyncRequest = (highlights = createHighlights()) => ({ highlights });
 const createUpdateHighlightsRequest = (highlights = [], url = TEST_URL) => ({ url, highlights });
@@ -24,47 +25,15 @@ const createDefaultSender = ({
 } = {}) => ({ id, tab });
 const createInternalSender = (id = TEST_EXTENSION_ID) => ({ id });
 
-const mockInjectionService = {
-  __esModule: true,
-  isRestrictedInjectionUrl: jest.fn(),
-};
-
-const mockSecurityUtils = {
-  __esModule: true,
-  validateContentScriptRequest: jest.fn(),
-  validateInternalRequest: jest.fn(),
-  isValidUrl: jest.fn(url => typeof url === 'string' && url.startsWith('https://')),
-};
-
-const mockApiErrorSanitizer = {
-  __esModule: true,
-  sanitizeApiError: jest.fn(),
-};
-
-const mockErrorHandler = {
-  __esModule: true,
-  ErrorHandler: {
-    formatUserMessage: jest.fn(),
-  },
-};
-
-const mockUrlUtils = {
-  __esModule: true,
-  normalizeUrl: jest.fn(url => url),
-  computeStableUrl: jest.fn(url => url),
-  resolveStorageUrl: jest.fn(url => url),
-};
-
-const mockNotionAuth = {
-  __esModule: true,
-  getActiveNotionToken: jest.fn(),
-  ensureNotionApiKey: jest.fn(),
-};
-
-const mockLogSanitizer = {
-  __esModule: true,
-  sanitizeUrlForLogging: jest.fn(url => url),
-};
+const {
+  mockInjectionService,
+  mockSecurityUtils,
+  mockApiErrorSanitizer,
+  mockErrorHandler,
+  mockUrlUtils,
+  mockNotionAuth,
+  mockLogSanitizer,
+} = setupHighlightHandlersMocks({ includeIsValidUrl: true });
 
 const { isRestrictedInjectionUrl } = mockInjectionService;
 const { validateContentScriptRequest, validateInternalRequest } = mockSecurityUtils;
@@ -73,33 +42,6 @@ const { ErrorHandler } = mockErrorHandler;
 const { normalizeUrl } = mockUrlUtils;
 const { getActiveNotionToken, ensureNotionApiKey } = mockNotionAuth;
 const { sanitizeUrlForLogging } = mockLogSanitizer;
-
-if (process.env.NODE_OPTIONS?.includes('--experimental-vm-modules')) {
-  jest.unstable_mockModule(
-    '../../../../scripts/background/services/InjectionService.js',
-    () => mockInjectionService
-  );
-  jest.unstable_mockModule('../../../../scripts/utils/securityUtils.js', () => mockSecurityUtils);
-  jest.unstable_mockModule(
-    '../../../../scripts/utils/ApiErrorSanitizer.js',
-    () => mockApiErrorSanitizer
-  );
-  jest.unstable_mockModule('../../../../scripts/utils/ErrorHandler.js', () => mockErrorHandler);
-  jest.unstable_mockModule('../../../../scripts/utils/urlUtils.js', () => mockUrlUtils);
-  jest.unstable_mockModule('../../../../scripts/utils/notionAuth.js', () => mockNotionAuth);
-  jest.unstable_mockModule('../../../../scripts/utils/LogSanitizer.js', () => mockLogSanitizer);
-} else {
-  jest.mock(
-    '../../../../scripts/background/services/InjectionService.js',
-    () => mockInjectionService
-  );
-  jest.mock('../../../../scripts/utils/securityUtils.js', () => mockSecurityUtils);
-  jest.mock('../../../../scripts/utils/ApiErrorSanitizer.js', () => mockApiErrorSanitizer);
-  jest.mock('../../../../scripts/utils/ErrorHandler.js', () => mockErrorHandler);
-  jest.mock('../../../../scripts/utils/urlUtils.js', () => mockUrlUtils);
-  jest.mock('../../../../scripts/utils/notionAuth.js', () => mockNotionAuth);
-  jest.mock('../../../../scripts/utils/LogSanitizer.js', () => mockLogSanitizer);
-}
 
 beforeAll(async () => {
   ({ createHighlightHandlers } =
@@ -255,7 +197,7 @@ describe('highlightHandlers', () => {
   };
 
   const resetHighlightHandlerMocks = () => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
     getActiveNotionToken.mockResolvedValue({ token: 'key1', mode: 'manual' });
     ensureNotionApiKey.mockResolvedValue('key1');
   };
@@ -287,31 +229,31 @@ describe('highlightHandlers', () => {
 
   const createHighlightHandlerMockServices = () => ({
     notionService: {
-      updateHighlights: jest.fn(),
-      syncHighlights: jest.fn(),
-      updateHighlightsSection: jest.fn(),
-      checkPageExists: jest.fn(),
+      updateHighlights: vi.fn(),
+      syncHighlights: vi.fn(),
+      updateHighlightsSection: vi.fn(),
+      checkPageExists: vi.fn(),
     },
     storageService: {
-      getHighlighterState: jest.fn(),
-      setHighlighterState: jest.fn(),
-      getSavedPageData: jest.fn(),
-      getHighlights: jest.fn().mockResolvedValue([{ id: 'h1' }, { id: 'h2' }]),
-      getConfig: jest.fn(),
-      updateHighlights: jest.fn(),
-      clearNotionState: jest.fn(),
-      clearNotionStateWithRetry: jest.fn().mockResolvedValue({ cleared: true, attempts: 1 }),
+      getHighlighterState: vi.fn(),
+      setHighlighterState: vi.fn(),
+      getSavedPageData: vi.fn(),
+      getHighlights: vi.fn().mockResolvedValue([{ id: 'h1' }, { id: 'h2' }]),
+      getConfig: vi.fn(),
+      updateHighlights: vi.fn(),
+      clearNotionState: vi.fn(),
+      clearNotionStateWithRetry: vi.fn().mockResolvedValue({ cleared: true, attempts: 1 }),
     },
     tabService: {
-      getStableUrl: jest.fn().mockResolvedValue('https://example.com/stable'),
-      getPreloaderData: jest.fn().mockResolvedValue(null),
-      confirmRemotePageMissing: jest
+      getStableUrl: vi.fn().mockResolvedValue('https://example.com/stable'),
+      getPreloaderData: vi.fn().mockResolvedValue(null),
+      confirmRemotePageMissing: vi
         .fn()
         .mockReturnValue({ shouldDelete: false, deletionPending: true }),
-      resetRemotePageMissingState: jest
+      resetRemotePageMissingState: vi
         .fn()
         .mockReturnValue({ shouldDelete: false, deletionPending: false }),
-      resolveTabUrl: jest.fn().mockImplementation((_tabId, url) =>
+      resolveTabUrl: vi.fn().mockImplementation((_tabId, url) =>
         Promise.resolve({
           stableUrl: url,
           originalUrl: url,
@@ -320,13 +262,13 @@ describe('highlightHandlers', () => {
       ),
     },
     injectionService: {
-      ensureBundleInjected: jest.fn(),
-      injectHighlighter: jest.fn(),
-      collectHighlights: jest.fn(),
-      clearPageHighlights: jest.fn(),
+      ensureBundleInjected: vi.fn(),
+      injectHighlighter: vi.fn(),
+      collectHighlights: vi.fn(),
+      clearPageHighlights: vi.fn(),
     },
     migrationService: {
-      migrateStorageKey: jest.fn().mockResolvedValue(false),
+      migrateStorageKey: vi.fn().mockResolvedValue(false),
     },
   });
 
@@ -334,24 +276,15 @@ describe('highlightHandlers', () => {
     globalThis.chrome = {
       runtime: { id: TEST_EXTENSION_ID, lastError: null },
       tabs: {
-        sendMessage: jest.fn(),
-        query: jest.fn().mockResolvedValue([{ id: TEST_TAB_ID, url: TEST_URL }]),
+        sendMessage: vi.fn(),
+        query: vi.fn().mockResolvedValue([{ id: TEST_TAB_ID, url: TEST_URL }]),
       },
-      action: { setBadgeText: jest.fn() },
+      action: { setBadgeText: vi.fn() },
     };
   };
 
   const installHighlightHandlerLoggerMock = () => {
-    globalThis.Logger = {
-      log: jest.fn(),
-      debug: jest.fn(),
-      info: jest.fn(),
-      warn: jest.fn(),
-      error: jest.fn(),
-      success: jest.fn(),
-      start: jest.fn(),
-      ready: jest.fn(),
-    };
+    globalThis.Logger = createLoggerMock();
   };
 
   beforeEach(() => {
@@ -366,7 +299,7 @@ describe('highlightHandlers', () => {
   afterEach(() => {
     delete globalThis.chrome;
     delete globalThis.Logger;
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   describe('updateHighlights', () => {
@@ -667,7 +600,7 @@ describe('highlightHandlers', () => {
 
     it('如果 Bundle 初始化超時且 injection service 支援 cleanup，應先清理半初始化 bundle', async () => {
       mockServices.injectionService.ensureBundleInjected.mockResolvedValue(true);
-      mockServices.injectionService.removeBundle = jest.fn().mockResolvedValue();
+      mockServices.injectionService.removeBundle = vi.fn().mockResolvedValue();
 
       globalThis.chrome.tabs.sendMessage.mockImplementation((_id, msg, cb) => {
         if (msg.action === 'PING') {
@@ -692,9 +625,7 @@ describe('highlightHandlers', () => {
       const cleanupError = new Error('cleanup failed');
 
       mockServices.injectionService.ensureBundleInjected.mockResolvedValue(true);
-      mockServices.injectionService.cleanupInjectedBundle = jest
-        .fn()
-        .mockRejectedValue(cleanupError);
+      mockServices.injectionService.cleanupInjectedBundle = vi.fn().mockRejectedValue(cleanupError);
 
       globalThis.chrome.tabs.sendMessage.mockImplementation((_id, msg, cb) => {
         if (msg.action === 'PING') {

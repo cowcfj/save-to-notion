@@ -1,5 +1,5 @@
 /*
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
 import {
@@ -22,7 +22,7 @@ describe('tabServiceTestHarness', () => {
     const target = {
       readValue: () => 'real',
     };
-    jest.spyOn(target, 'readValue').mockReturnValue('mocked');
+    vi.spyOn(target, 'readValue').mockReturnValue('mocked');
     chrome.storage.local.get.mockResolvedValue({ stale: true });
     chrome.storage.sync.get.mockResolvedValue({ floatingRailEnabled: false });
     chrome.tabs.query.mockResolvedValue([{ id: 1 }]);

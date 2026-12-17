@@ -1,11 +1,11 @@
 /*
- * @jest-environment jsdom
- * @jest-environment-options {"url": "https://example.com/"}
+ * @vitest-environment jsdom
+ * @vitest-environment-options {"url": "https://example.com/"}
  *
  * TabService URL resolution and preloader tests
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 import {
   createTabService,
   loadedTabServiceModules,
@@ -48,7 +48,7 @@ describe('TabService URL resolution and preloader behavior', () => {
       urlUtils.resolveStorageUrl.mockReturnValueOnce('https://example.com/stable');
       urlUtils.isRootUrl.mockReturnValueOnce(false);
 
-      const mockMigrationService = { migrateStorageKey: jest.fn().mockResolvedValue(true) };
+      const mockMigrationService = { migrateStorageKey: vi.fn().mockResolvedValue(true) };
       const res = await service.resolveTabUrl(1, 'https://example.com/?a=1', mockMigrationService);
 
       expect(res.hasStableUrl).toBe(true);
@@ -99,17 +99,13 @@ describe('TabService URL resolution and preloader behavior', () => {
     });
 
     it('updateTabStatus should log specific message for "No tab with id" error', async () => {
-      service._verifyAndUpdateStatus = jest
-        .fn()
-        .mockRejectedValue(new Error('No tab with id: 999'));
+      service._verifyAndUpdateStatus = vi.fn().mockRejectedValue(new Error('No tab with id: 999'));
       await service.updateTabStatus(999, 'https://example.com');
       expect(mockLogger.debug).toHaveBeenCalledWith(expect.stringContaining('Tab closed/missing'));
     });
 
     it('updateTabStatus should log specific message for "The tab was closed" error', async () => {
-      service._verifyAndUpdateStatus = jest
-        .fn()
-        .mockRejectedValue(new Error('The tab was closed.'));
+      service._verifyAndUpdateStatus = vi.fn().mockRejectedValue(new Error('The tab was closed.'));
       await service.updateTabStatus(999, 'https://example.com');
       expect(mockLogger.debug).toHaveBeenCalledWith(expect.stringContaining('Tab closed/missing'));
     });
@@ -134,7 +130,7 @@ describe('TabService URL resolution and preloader behavior', () => {
 
       try {
         // 2. 配置 service 的 URL 標準化行為
-        service.normalizeUrl = jest.fn().mockReturnValue(mockOriginalUrl);
+        service.normalizeUrl = vi.fn().mockReturnValue(mockOriginalUrl);
 
         // 3. Mock 外部儲存 API：穩定 URL 為空，原始 URL 的 highlights_* key 有數據
         chrome.storage.local.get.mockImplementation(async keys => {
@@ -153,10 +149,10 @@ describe('TabService URL resolution and preloader behavior', () => {
         });
 
         // 4. Mock 其他無關此測試邏輯的內部步驟，以隔離並專注於回退邏輯檢測
-        service.getPreloaderData = jest.fn().mockResolvedValue(null);
-        service._verifyAndUpdateStatus = jest.fn().mockResolvedValue();
-        service._waitForTabCompilation = jest.fn().mockResolvedValue({ id: mockTabId });
-        service.injectionService = { ensureBundleInjected: jest.fn().mockResolvedValue() };
+        service.getPreloaderData = vi.fn().mockResolvedValue(null);
+        service._verifyAndUpdateStatus = vi.fn().mockResolvedValue();
+        service._waitForTabCompilation = vi.fn().mockResolvedValue({ id: mockTabId });
+        service.injectionService = { ensureBundleInjected: vi.fn().mockResolvedValue() };
 
         // 5. 執行測試
         await service._updateTabStatusInternal(mockTabId, mockRawUrl);
@@ -215,19 +211,19 @@ describe('TabService URL resolution and preloader behavior', () => {
     });
 
     it('應該在超時後返回 null', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       try {
         chrome.tabs.sendMessage.mockImplementation(() => {
           // 不調用 callback，模擬無響應
         });
 
         const promise = service.getPreloaderData(1);
-        jest.advanceTimersByTime(1000); // 超過 500ms
+        vi.advanceTimersByTime(1000); // 超過 500ms
         const result = await promise;
 
         expect(result).toBeNull();
       } finally {
-        jest.useRealTimers();
+        vi.useRealTimers();
       }
     });
 
@@ -261,9 +257,9 @@ describe('TabService URL resolution and preloader behavior', () => {
 
     describe('Coverage Improvements (Edge Cases)', () => {
       test('應正確處理 getPreloaderData 返回 null 的情況 (回退到 normalizeUrl)', async () => {
-        service.getPreloaderData = jest.fn().mockResolvedValue(null);
+        service.getPreloaderData = vi.fn().mockResolvedValue(null);
         // Ensure normalizeUrl uses default behavior or specific mock
-        service.normalizeUrl = jest.fn(url => url);
+        service.normalizeUrl = vi.fn(url => url);
 
         const url = 'https://example.com/test';
         // resolveStorageUrl util will return normalizeUrl(url) if preloaderData is null
@@ -284,12 +280,12 @@ describe('TabService URL resolution and preloader behavior', () => {
         const fallbackUrl = 'https://example.com/';
 
         // Setup mocks
-        service.getSavedPageData = jest
+        service.getSavedPageData = vi
           .fn()
           .mockResolvedValueOnce(null) // First call for normUrl returns null
           .mockResolvedValueOnce({ notionPageId: 'page-123', lastVerifiedAt: Date.now() }); // Second call for fallbackUrl returns data
 
-        service._updateBadgeStatus = jest.fn().mockResolvedValue();
+        service._updateBadgeStatus = vi.fn().mockResolvedValue();
 
         // Execute private method
         await service._verifyAndUpdateStatus(tabId, normUrl, fallbackUrl);
