@@ -1,4 +1,8 @@
-import { describe, expect, jest, test, beforeAll } from '@jest/globals';
+/**
+ * @vitest-environment node
+ */
+
+import { describe, expect, vi, test, beforeAll } from 'vitest';
 import { withGlobalTestDouble as withGlobalValue } from '../../helpers/globalTestDouble.js';
 
 // 1. 在動態導入任何模組之前，先建立 global Mocks
@@ -6,48 +10,48 @@ beforeAll(() => {
   globalThis.chrome = {
     runtime: {
       id: 'test-extension-id',
-      sendMessage: jest.fn(),
-      getManifest: jest.fn().mockReturnValue({ version: '1.0.0' }),
+      sendMessage: vi.fn(),
+      getManifest: vi.fn().mockReturnValue({ version: '1.0.0' }),
     },
     alarms: {
       onAlarm: {
-        addListener: jest.fn(),
-        removeListener: jest.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
       },
-      create: jest.fn(),
-      clear: jest.fn(),
+      create: vi.fn(),
+      clear: vi.fn(),
     },
     storage: {
       local: {
-        get: jest.fn().mockImplementation(() => Promise.resolve({})),
-        set: jest.fn().mockImplementation(() => Promise.resolve()),
+        get: vi.fn().mockImplementation(() => Promise.resolve({})),
+        set: vi.fn().mockImplementation(() => Promise.resolve()),
       },
     },
   };
   globalThis.analytics = {
-    track: jest.fn(),
+    track: vi.fn(),
   };
 
   // 模擬 DOM 與全域事件
-  globalThis.addEventListener = jest.fn();
-  globalThis.removeEventListener = jest.fn();
+  globalThis.addEventListener = vi.fn();
+  globalThis.removeEventListener = vi.fn();
 
   globalThis.document = {
-    createElementNS: jest.fn().mockImplementation(() => ({
-      classList: { add: jest.fn() },
-      setAttribute: jest.fn(),
-      append: jest.fn(),
+    createElementNS: vi.fn().mockImplementation(() => ({
+      classList: { add: vi.fn() },
+      setAttribute: vi.fn(),
+      append: vi.fn(),
     })),
-    createElement: jest.fn().mockImplementation(() => ({
-      append: jest.fn(),
+    createElement: vi.fn().mockImplementation(() => ({
+      append: vi.fn(),
     })),
     body: {
-      append: jest.fn(),
+      append: vi.fn(),
     },
-    addEventListener: jest.fn(),
+    addEventListener: vi.fn(),
   };
   globalThis.window = {
-    addEventListener: jest.fn(),
+    addEventListener: vi.fn(),
   };
 });
 
@@ -146,7 +150,7 @@ describe('Root utils native ESM diagnostics', () => {
     const mockBuffer = {
       getAll: () => [{ timestamp: '2026-06-26T12:00:00.000Z', level: 'info', message: 'Hello' }],
     };
-    const spy = jest.spyOn(Logger, 'getBuffer').mockReturnValue(mockBuffer);
+    const spy = vi.spyOn(Logger, 'getBuffer').mockReturnValue(mockBuffer);
 
     const exportResult = LogExporter.exportLogs({ format: 'txt' });
     expect(exportResult.mimeType).toBe('text/plain');
@@ -219,8 +223,8 @@ describe('Root utils native ESM diagnostics', () => {
     const retryManager = new RetryManager({ baseDelay: 0, jitter: false });
     const retryableError = new Error('Failed to fetch');
     const logger = {
-      warn: jest.fn(),
-      error: jest.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
     };
 
     await withGlobalValue('Logger', logger, async () => {
@@ -272,7 +276,7 @@ describe('Root utils native ESM diagnostics', () => {
     const response = {
       status: 503,
       headers: {
-        get: jest.fn().mockReturnValue('1'),
+        get: vi.fn().mockReturnValue('1'),
       },
     };
 
@@ -299,11 +303,13 @@ describe('Root utils native ESM diagnostics', () => {
       status: 503,
       retryAfterMs: 1000,
     });
-    expect(RetryManager._shouldRetryFetchResponse(response, 503, {
-      shouldRetryResponse: () => {
-        throw new Error('response hook failed');
-      },
-    })).toBe(true);
+    expect(
+      RetryManager._shouldRetryFetchResponse(response, 503, {
+        shouldRetryResponse: () => {
+          throw new Error('response hook failed');
+        },
+      })
+    ).toBe(true);
     expect(RetryManager._resolveErrorHandlerType('dom')).toBe('dom_error');
     expect(RetryManager._resolveRandomValue({})).toBeGreaterThanOrEqual(0);
     expect(RetryManager._getResponseStatus(null)).toBeNull();
@@ -312,13 +318,13 @@ describe('Root utils native ESM diagnostics', () => {
     expect(RetryManager._sanitizeErrorForLog('plain failure')).toEqual({
       message: 'plain failure',
     });
-    expect(RetryManager._sanitizeErrorForLog({ message: 'typed failure', type: 'network' })).toEqual(
-      {
-        name: 'Error',
-        message: 'typed failure',
-        type: 'network',
-      }
-    );
+    expect(
+      RetryManager._sanitizeErrorForLog({ message: 'typed failure', type: 'network' })
+    ).toEqual({
+      name: 'Error',
+      message: 'typed failure',
+      type: 'network',
+    });
 
     await withGlobalValue('process', undefined, async () => {
       RetryManager._logToConsoleInDev('no process');
@@ -331,14 +337,14 @@ describe('Root utils native ESM diagnostics', () => {
   test('RetryManager: ErrorHandler and DOM retry branches', async () => {
     const { RetryManager } = await import('../../../scripts/utils/RetryManager.js');
     const logger = {
-      warn: jest.fn(),
-      error: jest.fn(),
-      success: jest.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
+      success: vi.fn(),
     };
     const errorHandler = {
-      logError: jest.fn(),
+      logError: vi.fn(),
     };
-    const classLogError = jest.fn();
+    const classLogError = vi.fn();
     class ErrorHandlerClass {
       logError(payload) {
         classLogError(payload);
@@ -370,7 +376,7 @@ describe('Root utils native ESM diagnostics', () => {
 
     const retryManager = new RetryManager({ baseDelay: 0, jitter: false });
     let shouldFail = true;
-    const domOperation = jest.fn(() => {
+    const domOperation = vi.fn(() => {
       if (shouldFail) {
         shouldFail = false;
         const error = new Error('DOM not ready');
@@ -387,7 +393,7 @@ describe('Root utils native ESM diagnostics', () => {
   test('RetryManager: total timeout branch', async () => {
     const { RetryManager } = await import('../../../scripts/utils/RetryManager.js');
     const retryManager = new RetryManager({ baseDelay: 10, jitter: false });
-    const operation = jest.fn(() => {
+    const operation = vi.fn(() => {
       const error = new Error('temporary network failure');
       error.name = 'NetworkError';
       throw error;

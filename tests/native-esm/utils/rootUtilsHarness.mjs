@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 
 export function snapshotGlobals(names) {
   const snapshots = new Map(
@@ -49,16 +49,16 @@ export function createStorageArea(initialData = {}) {
 
   const api = {
     data,
-    get: jest.fn(async keys => select(keys)),
-    set: jest.fn(async patch => {
+    get: vi.fn(async keys => select(keys)),
+    set: vi.fn(async patch => {
       Object.assign(data, patch);
     }),
-    remove: jest.fn(async keys => {
+    remove: vi.fn(async keys => {
       for (const key of Array.isArray(keys) ? keys : [keys]) {
         delete data[key];
       }
     }),
-    clear: jest.fn(async () => {
+    clear: vi.fn(async () => {
       for (const key of Object.keys(data)) {
         delete data[key];
       }
@@ -85,8 +85,8 @@ export function installChromeRuntime(options = {}) {
   globalThis.chrome = {
     runtime: {
       id,
-      getManifest: jest.fn(() => ({ version })),
-      sendMessage: jest.fn(async () => ({})),
+      getManifest: vi.fn(() => ({ version })),
+      sendMessage: vi.fn(async () => ({})),
       lastError: null,
     },
     storage: {
@@ -94,13 +94,13 @@ export function installChromeRuntime(options = {}) {
       sync: sync.api,
     },
     tabs: {
-      query: jest.fn(async () => activeTabs),
-      create: jest.fn(async tab => ({ id: 102, ...tab })),
-      sendMessage: jest.fn(async () => ({})),
+      query: vi.fn(async () => activeTabs),
+      create: vi.fn(async tab => ({ id: 102, ...tab })),
+      sendMessage: vi.fn(async () => ({})),
     },
     alarms: {
-      clear: jest.fn(async () => true),
-      create: jest.fn(async () => {}),
+      clear: vi.fn(async () => true),
+      create: vi.fn(async () => {}),
     },
   };
 
@@ -109,27 +109,27 @@ export function installChromeRuntime(options = {}) {
 
 export function installLoggerGlobal() {
   globalThis.Logger = {
-    debug: jest.fn(),
-    log: jest.fn(),
-    info: jest.fn(),
-    warn: jest.fn(),
-    error: jest.fn(),
-    success: jest.fn(),
-    start: jest.fn(),
-    ready: jest.fn(),
+    debug: vi.fn(),
+    log: vi.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    success: vi.fn(),
+    start: vi.fn(),
+    ready: vi.fn(),
   };
   return globalThis.Logger;
 }
 
 export function installCryptoRandomUUID(value = '00000000-0000-4000-8000-000000000001') {
   const cryptoMock = {
-    randomUUID: jest.fn(() => value),
-    getRandomValues: jest.fn(bytes => {
+    randomUUID: vi.fn(() => value),
+    getRandomValues: vi.fn(bytes => {
       bytes.fill(7);
       return bytes;
     }),
     subtle: {
-      digest: jest.fn(async () => new Uint8Array(32).fill(9).buffer),
+      digest: vi.fn(async () => new Uint8Array(32).fill(9).buffer),
     },
   };
   Object.defineProperty(globalThis, 'crypto', {

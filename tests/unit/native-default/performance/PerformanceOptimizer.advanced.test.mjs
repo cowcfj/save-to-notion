@@ -1,10 +1,10 @@
-import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, vi, test } from 'vitest';
 import { PERFORMANCE_HTML_FIXTURE } from '../../../helpers/performanceOptimizerTestHarness.js';
 import loggerMock from '../../../helpers/loggerMock.cjs';
 
 const { createLoggerMock } = loggerMock;
 
-await jest.unstable_mockModule('../../../../scripts/utils/Logger.js', () => ({
+await vi.doMock('../../../../scripts/utils/Logger.js', () => ({
   default: createLoggerMock(),
 }));
 
@@ -25,7 +25,7 @@ describe('PerformanceOptimizer extended coverage', () => {
   };
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     if (chromeState?.hadChrome) {
       globalThis.chrome = chromeState.originalChrome;
     } else {

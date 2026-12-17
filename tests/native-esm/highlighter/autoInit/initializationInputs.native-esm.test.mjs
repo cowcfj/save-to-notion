@@ -1,26 +1,23 @@
-import { beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { beforeEach, describe, expect, vi, test } from 'vitest';
 
 const loggerMock = {
-  warn: jest.fn(),
-  debug: jest.fn(),
-  info: jest.fn(),
-  error: jest.fn(),
-  log: jest.fn(),
+  warn: vi.fn(),
+  debug: vi.fn(),
+  info: vi.fn(),
+  error: vi.fn(),
+  log: vi.fn(),
 };
 
-await jest.unstable_mockModule('../../../../scripts/utils/Logger.js', () => ({
+await vi.doMock('../../../../scripts/utils/Logger.js', () => ({
   default: loggerMock,
 }));
 
-const {
-  fetchHighlighterSettings,
-  fetchPageStatus,
-  resolveStyleMode,
-} = await import('../../../../scripts/highlighter/autoInit/initializationInputs.js');
+const { fetchHighlighterSettings, fetchPageStatus, resolveStyleMode } =
+  await import('../../../../scripts/highlighter/autoInit/initializationInputs.js');
 
 describe('initializationInputs native ESM mocking', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   test('resolveStyleMode uses mocked Logger for invalid style', () => {
@@ -37,8 +34,8 @@ describe('initializationInputs native ESM mocking', () => {
 
   test('fetch helpers keep async behavior under native ESM', async () => {
     const pageStatus = { isSaved: true, stableUrl: 'https://example.com' };
-    const sendMessage = jest.fn().mockResolvedValue(pageStatus);
-    const get = jest.fn().mockResolvedValue({ highlightStyle: 'background' });
+    const sendMessage = vi.fn().mockResolvedValue(pageStatus);
+    const get = vi.fn().mockResolvedValue({ highlightStyle: 'background' });
 
     await expect(
       fetchPageStatus({

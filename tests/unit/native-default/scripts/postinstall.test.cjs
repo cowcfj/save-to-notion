@@ -1,5 +1,5 @@
 /**
- * @jest-environment node
+ * @vitest-environment node
  */
 
 const fs = require('node:fs');
@@ -67,7 +67,7 @@ describe('scripts/postinstall.js', () => {
       stderr: '',
       stdout: '',
     };
-    const spawnSyncImpl = jest.fn(() => timeoutResult);
+    const spawnSyncImpl = vi.fn(() => timeoutResult);
 
     const result = runPostinstall({ spawnSyncImpl });
 

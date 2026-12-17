@@ -1,8 +1,8 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, vi, test } from 'vitest';
 import {
   cleanupHighlighterGlobals,
   createChromeMock,
@@ -22,57 +22,57 @@ let applyResolvedStableUrl;
 let withAvailableFloatingRailMock;
 
 const createManager = () => ({
-  getCount: jest.fn(() => 0),
-  updateStyleMode: jest.fn(),
-  clearAll: jest.fn(),
-  collectHighlightsForNotion: jest.fn(() => []),
+  getCount: vi.fn(() => 0),
+  updateStyleMode: vi.fn(),
+  clearAll: vi.fn(),
+  collectHighlightsForNotion: vi.fn(() => []),
 });
 
 const createRestoreManager = () => ({
-  restore: jest.fn().mockResolvedValue(undefined),
+  restore: vi.fn().mockResolvedValue(undefined),
 });
 
 async function importEntryAutoInit() {
-  await jest.unstable_mockModule('../../../scripts/utils/Logger.js', () => ({
+  await vi.doMock('../../../scripts/utils/Logger.js', () => ({
     default: loggerMock,
   }));
 
-  await jest.unstable_mockModule('../../../scripts/utils/LogSanitizer.js', () => ({
-    sanitizeUrlForLogging: jest.fn(url => `sanitized:${url}`),
+  await vi.doMock('../../../scripts/utils/LogSanitizer.js', () => ({
+    sanitizeUrlForLogging: vi.fn(url => `sanitized:${url}`),
   }));
 
-  await jest.unstable_mockModule('../../../scripts/highlighter/index.js', () => ({
+  await vi.doMock('../../../scripts/highlighter/index.js', () => ({
     setupHighlighter,
   }));
 
-  await jest.unstable_mockModule('../../../scripts/highlighter/autoInit/initializationInputs.js', () => ({
+  await vi.doMock('../../../scripts/highlighter/autoInit/initializationInputs.js', () => ({
     fetchHighlighterSettings,
     fetchPageStatus,
     resolveStyleMode,
   }));
 
-  await jest.unstable_mockModule('../../../scripts/highlighter/autoInit/stableUrlResolution.js', () => ({
-    waitForStableUrl: jest.fn().mockResolvedValue('https://runtime.example/stable'),
+  await vi.doMock('../../../scripts/highlighter/autoInit/stableUrlResolution.js', () => ({
+    waitForStableUrl: vi.fn().mockResolvedValue('https://runtime.example/stable'),
     resolveStableUrlForInit,
     applyResolvedStableUrl,
   }));
 
-  await jest.unstable_mockModule('../../../scripts/highlighter/autoInit/railInitialization.js', () => ({
+  await vi.doMock('../../../scripts/highlighter/autoInit/railInitialization.js', () => ({
     createRailInitializationController: () => railInitializationController,
   }));
 
-  await jest.unstable_mockModule('../../../scripts/highlighter/autoInit/persistentListeners.js', () => ({
+  await vi.doMock('../../../scripts/highlighter/autoInit/persistentListeners.js', () => ({
     createPersistentListeners: options => {
       createPersistentListenersCall = options;
       persistentListenersController = {
-        register: jest.fn(),
-        unregister: jest.fn(),
+        register: vi.fn(),
+        unregister: vi.fn(),
       };
       return persistentListenersController;
     },
   }));
 
-  withAvailableFloatingRailMock = jest.fn(async (sendResponse, onRailReady) => {
+  withAvailableFloatingRailMock = vi.fn(async (sendResponse, onRailReady) => {
     if (typeof sendResponse === 'function') {
       sendResponse({ success: true });
     }
@@ -82,8 +82,8 @@ async function importEntryAutoInit() {
     }
   });
 
-  await jest.unstable_mockModule('../../../scripts/highlighter/utils/floatingRailAvailability.js', () => ({
-    revealFloatingRail: jest.fn(),
+  await vi.doMock('../../../scripts/highlighter/utils/floatingRailAvailability.js', () => ({
+    revealFloatingRail: vi.fn(),
     withAvailableFloatingRail: withAvailableFloatingRailMock,
   }));
 
@@ -103,7 +103,7 @@ async function bootstrap({
   const manager = createManager();
   const restoreManager = createRestoreManager();
 
-  setupHighlighter = jest.fn(({ skipRestore, styleMode }) => {
+  setupHighlighter = vi.fn(({ skipRestore, styleMode }) => {
     globalThis.HighlighterV2 = {
       manager,
       restoreManager,
@@ -116,22 +116,23 @@ async function bootstrap({
     return { manager, restoreManager };
   });
 
-  fetchPageStatus = jest.fn().mockResolvedValue(pageStatus);
-  fetchHighlighterSettings = jest.fn().mockResolvedValue(settings);
-  resolveStyleMode = jest.fn(() => pageStatus.styleMode || 'background');
-  resolveStableUrlForInit = jest.fn(({ pageStatus: remote }) => ({
-    resolvedStableUrl: pageStatus.stableUrl || remote?.stableUrl || 'https://runtime.example/stable',
+  fetchPageStatus = vi.fn().mockResolvedValue(pageStatus);
+  fetchHighlighterSettings = vi.fn().mockResolvedValue(settings);
+  resolveStyleMode = vi.fn(() => pageStatus.styleMode || 'background');
+  resolveStableUrlForInit = vi.fn(({ pageStatus: remote }) => ({
+    resolvedStableUrl:
+      pageStatus.stableUrl || remote?.stableUrl || 'https://runtime.example/stable',
     stableUrlSource: 'checkPageStatus',
   }));
-  applyResolvedStableUrl = jest.fn(({ resolvedStableUrl }) => {
+  applyResolvedStableUrl = vi.fn(({ resolvedStableUrl }) => {
     if (resolvedStableUrl) {
       globalThis.__NOTION_STABLE_URL__ = resolvedStableUrl;
     }
   });
 
   railInitializationController = {
-    initializeFloatingRail: jest.fn().mockResolvedValue({ success: true }),
-    settleRailReady: jest.fn(),
+    initializeFloatingRail: vi.fn().mockResolvedValue({ success: true }),
+    settleRailReady: vi.fn(),
   };
 
   createPersistentListenersCall = null;
@@ -142,11 +143,11 @@ async function bootstrap({
 }
 
 beforeEach(() => {
-  jest.resetModules();
-  jest.clearAllMocks();
+  vi.resetModules();
+  vi.clearAllMocks();
   cleanupHighlighterGlobals();
   globalThis.chrome = createChromeMock();
-  globalThis.chrome.runtime.sendMessage = jest.fn().mockResolvedValue({});
+  globalThis.chrome.runtime.sendMessage = vi.fn().mockResolvedValue({});
 });
 
 afterEach(() => {
@@ -193,11 +194,11 @@ describe('entryAutoInit lifecycle native ESM coverage', () => {
     await bootstrap();
 
     const handler = createPersistentListenersCall.onSetStableUrl;
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
 
     const result = handler(
       { action: 'SET_STABLE_URL', stableUrl: 'https://late.example/article' },
-      sendResponse,
+      sendResponse
     );
 
     expect(result).toBe(true);
@@ -212,7 +213,7 @@ describe('entryAutoInit lifecycle native ESM coverage', () => {
     await bootstrap();
 
     const handler = createPersistentListenersCall.onLegacyShowToolbar;
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
 
     handler(sendResponse);
     await Promise.resolve();
@@ -221,20 +222,22 @@ describe('entryAutoInit lifecycle native ESM coverage', () => {
   });
 
   test('初始化失敗會 fallback 並記錄 Logger.error', async () => {
-    setupHighlighter = jest.fn(() => {
+    setupHighlighter = vi.fn(() => {
       throw new Error('bootstrap failed');
     });
-    fetchPageStatus = jest.fn().mockResolvedValue({ isSaved: true, stableUrl: 'https://error.example' });
-    fetchHighlighterSettings = jest.fn().mockResolvedValue({
+    fetchPageStatus = vi
+      .fn()
+      .mockResolvedValue({ isSaved: true, stableUrl: 'https://error.example' });
+    fetchHighlighterSettings = vi.fn().mockResolvedValue({
       highlightStyle: 'underline',
       floatingRailEnabled: false,
     });
-    resolveStyleMode = jest.fn(() => 'background');
-    resolveStableUrlForInit = jest.fn(() => ({
+    resolveStyleMode = vi.fn(() => 'background');
+    resolveStableUrlForInit = vi.fn(() => ({
       resolvedStableUrl: 'https://error.example',
       stableUrlSource: 'checkPageStatus',
     }));
-    applyResolvedStableUrl = jest.fn();
+    applyResolvedStableUrl = vi.fn();
 
     await importEntryAutoInit();
     await flushAsyncLifecycle();
@@ -242,7 +245,7 @@ describe('entryAutoInit lifecycle native ESM coverage', () => {
     expect(persistentListenersController.unregister).toHaveBeenCalled();
     expect(loggerMock.error).toHaveBeenCalledWith(
       '初始化失敗',
-      expect.objectContaining({ action: 'initializeExtension' }),
+      expect.objectContaining({ action: 'initializeExtension' })
     );
   });
 });

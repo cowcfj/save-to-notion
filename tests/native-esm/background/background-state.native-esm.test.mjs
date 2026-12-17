@@ -1,12 +1,12 @@
-import { beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { beforeEach, describe, expect, vi, test } from 'vitest';
 import { makeDefaultChrome } from './backgroundLifecycleHarness.mjs';
 
-await jest.unstable_mockModule('../../../scripts/utils/urlUtils.js', () => ({
-  normalizeUrl: jest.fn(url => url),
-  computeStableUrl: jest.fn(url => url),
-  resolveStorageUrl: jest.fn(url => url),
-  isRootUrl: jest.fn(() => false),
-  isSafeStableUrl: jest.fn(() => true),
+await vi.doMock('../../../scripts/utils/urlUtils.js', () => ({
+  normalizeUrl: vi.fn(url => url),
+  computeStableUrl: vi.fn(url => url),
+  resolveStorageUrl: vi.fn(url => url),
+  isRootUrl: vi.fn(() => false),
+  isSafeStableUrl: vi.fn(() => true),
 }));
 
 function buildPageRecord({
@@ -52,81 +52,81 @@ function buildHighlight(overrides = {}) {
   };
 }
 
-await jest.unstable_mockModule('../../../scripts/background/services/InjectionService.js', () => ({
+await vi.doMock('../../../scripts/background/services/InjectionService.js', () => ({
   InjectionService: class {
-    injectHighlighter = jest.fn(async () => undefined);
-    injectWithResponse = jest.fn(async () => ({ migrated: false }));
-    injectHighlightRestore = jest.fn(async () => undefined);
-    ensureBundleInjected = jest.fn(async () => true);
+    injectHighlighter = vi.fn(async () => undefined);
+    injectWithResponse = vi.fn(async () => ({ migrated: false }));
+    injectHighlightRestore = vi.fn(async () => undefined);
+    ensureBundleInjected = vi.fn(async () => true);
   },
 }));
 
 let tabService;
 
 beforeEach(() => {
-  jest.clearAllMocks();
+  vi.clearAllMocks();
   globalThis.chrome = {
     ...makeDefaultChrome(),
     tabs: {
       ...makeDefaultChrome().tabs,
-      get: jest.fn(async () => ({ status: 'complete', url: 'https://example.com/page' })),
+      get: vi.fn(async () => ({ status: 'complete', url: 'https://example.com/page' })),
     },
-    action: { setBadgeText: jest.fn(), setBadgeBackgroundColor: jest.fn() },
+    action: { setBadgeText: vi.fn(), setBadgeBackgroundColor: vi.fn() },
     storage: {
       local: {
-        get: jest.fn().mockResolvedValue({}),
+        get: vi.fn().mockResolvedValue({}),
       },
-      sync: { get: jest.fn().mockResolvedValue({}) },
+      sync: { get: vi.fn().mockResolvedValue({}) },
     },
-    scripting: { executeScript: jest.fn() },
+    scripting: { executeScript: vi.fn() },
     runtime: {
       lastError: null,
-      onMessage: { addListener: jest.fn() },
-      onInstalled: { addListener: jest.fn() },
-      onStartup: { addListener: jest.fn() },
+      onMessage: { addListener: vi.fn() },
+      onInstalled: { addListener: vi.fn() },
+      onStartup: { addListener: vi.fn() },
       getManifest: () => ({ version: '2.13.0' }),
     },
   };
-  globalThis.ImageUtils = { cleanImageUrl: jest.fn(), isValidImageUrl: jest.fn() };
+  globalThis.ImageUtils = { cleanImageUrl: vi.fn(), isValidImageUrl: vi.fn() };
 });
 
 describe('background state native ESM', () => {
   test('updates tab state badge based on highlights presence', async () => {
     const { TabService } = await import('../../../scripts/background/services/TabService.js');
 
-    const mockGetSavedPageData = jest.fn(async () => ({
+    const mockGetSavedPageData = vi.fn(async () => ({
       notionPageId: 'page-id',
       savedAt: Date.now(),
       notionUrl: 'https://notion.so/page-id',
     }));
     const injectionService = {
-      ensureBundleInjected: jest.fn().mockResolvedValue(true),
-      injectWithResponse: jest.fn(async () => ({ migrated: false })),
-      injectHighlightRestore: jest.fn(async () => undefined),
+      ensureBundleInjected: vi.fn().mockResolvedValue(true),
+      injectWithResponse: vi.fn(async () => ({ migrated: false })),
+      injectHighlightRestore: vi.fn(async () => undefined),
     };
 
     const service = new TabService({
       logger: {
-        debug: jest.fn(),
-        error: jest.fn(),
-        warn: jest.fn(),
-        success: jest.fn(),
-        start: jest.fn(),
-        log: jest.fn(),
-        info: jest.fn(),
+        debug: vi.fn(),
+        error: vi.fn(),
+        warn: vi.fn(),
+        success: vi.fn(),
+        start: vi.fn(),
+        log: vi.fn(),
+        info: vi.fn(),
       },
       injectionService,
-      normalizeUrl: jest.fn(url => url),
-      computeStableUrl: jest.fn(url => url),
+      normalizeUrl: vi.fn(url => url),
+      computeStableUrl: vi.fn(url => url),
       getSavedPageData: mockGetSavedPageData,
-      isRestrictedUrl: jest.fn(() => false),
-      isRecoverableError: jest.fn(() => false),
-      checkPageExists: jest.fn(async () => true),
+      isRestrictedUrl: vi.fn(() => false),
+      isRecoverableError: vi.fn(() => false),
+      checkPageExists: vi.fn(async () => true),
       getApiKey: async () => 'token',
-      clearPageState: jest.fn(async () => ({})),
-      clearNotionState: jest.fn(async () => ({})),
-      clearNotionStateWithRetry: jest.fn(async () => ({})),
-      setSavedPageData: jest.fn(async () => ({})),
+      clearPageState: vi.fn(async () => ({})),
+      clearNotionState: vi.fn(async () => ({})),
+      clearNotionStateWithRetry: vi.fn(async () => ({})),
+      setSavedPageData: vi.fn(async () => ({})),
     });
 
     chrome.storage.local.get.mockImplementation(async keys => {
@@ -157,26 +157,26 @@ describe('background state native ESM', () => {
 
     const service = new TabService({
       logger: {
-        debug: jest.fn(),
-        error: jest.fn(),
-        warn: jest.fn(),
-        success: jest.fn(),
-        start: jest.fn(),
-        log: jest.fn(),
-        info: jest.fn(),
+        debug: vi.fn(),
+        error: vi.fn(),
+        warn: vi.fn(),
+        success: vi.fn(),
+        start: vi.fn(),
+        log: vi.fn(),
+        info: vi.fn(),
       },
-      injectionService: { ensureBundleInjected: jest.fn() },
-      normalizeUrl: jest.fn(url => url),
-      computeStableUrl: jest.fn(url => url),
-      getSavedPageData: jest.fn(async () => null),
-      isRestrictedUrl: jest.fn(() => false),
-      isRecoverableError: jest.fn(() => false),
-      checkPageExists: jest.fn(async () => true),
+      injectionService: { ensureBundleInjected: vi.fn() },
+      normalizeUrl: vi.fn(url => url),
+      computeStableUrl: vi.fn(url => url),
+      getSavedPageData: vi.fn(async () => null),
+      isRestrictedUrl: vi.fn(() => false),
+      isRecoverableError: vi.fn(() => false),
+      checkPageExists: vi.fn(async () => true),
       getApiKey: async () => 'token',
-      clearPageState: jest.fn(async () => ({})),
-      clearNotionState: jest.fn(async () => ({})),
-      clearNotionStateWithRetry: jest.fn(async () => ({})),
-      setSavedPageData: jest.fn(async () => ({})),
+      clearPageState: vi.fn(async () => ({})),
+      clearNotionState: vi.fn(async () => ({})),
+      clearNotionStateWithRetry: vi.fn(async () => ({})),
+      setSavedPageData: vi.fn(async () => ({})),
     });
 
     await service.updateTabStatus(123, 'https://example.com/unsaved');

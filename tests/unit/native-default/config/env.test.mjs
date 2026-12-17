@@ -1,5 +1,5 @@
 /**
- * @jest-environment node
+ * @vitest-environment node
  */
 
 /**
@@ -7,6 +7,7 @@
  */
 
 import * as envModule from '../../../../scripts/config/env/index.js';
+import { execFileSync } from 'node:child_process';
 
 const {
   isExtensionContext,
@@ -46,7 +47,7 @@ function installChromeRuntime(runtime = {}) {
 function installChromeManifest(manifest, runtime = {}) {
   return installChromeRuntime({
     ...runtime,
-    getManifest: jest.fn(() => manifest),
+    getManifest: vi.fn(() => manifest),
   });
 }
 
@@ -60,8 +61,8 @@ function installContentLikeContext({ runtime = {}, location } = {}) {
 
 describe('配置模組 - env/index.js', () => {
   afterEach(() => {
-    jest.restoreAllMocks();
-    jest.clearAllMocks();
+    vi.restoreAllMocks();
+    vi.clearAllMocks();
     delete globalThis.chrome;
     delete globalThis.window;
     delete globalThis.location;
@@ -158,9 +159,17 @@ describe('配置模組 - env/index.js', () => {
 
   describe('isCommonJSEnvironment', () => {
     test('native ESM runner 不應合成 CommonJS module.exports 語意', () => {
-      setWindow(undefined);
+      const result = execFileSync(
+        process.execPath,
+        [
+          '--input-type=module',
+          '-e',
+          "import { isCommonJSEnvironment } from './scripts/config/env/runtime.js'; console.log(isCommonJSEnvironment());",
+        ],
+        { cwd: process.cwd(), encoding: 'utf8' }
+      );
 
-      expect(isCommonJSEnvironment()).toBe(false);
+      expect(result.trim()).toBe('false');
     });
 
     test('當 window 存在時應返回 false', () => {
@@ -203,10 +212,10 @@ describe('配置模組 - env/index.js', () => {
     });
 
     test('getManifest 拋錯時應返回 false 並記錄錯誤', () => {
-      const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+      const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
       installChromeRuntime({
         id: 'extension-id-error-test',
-        getManifest: jest.fn(() => {
+        getManifest: vi.fn(() => {
           throw new Error('manifest unavailable');
         }),
       });
@@ -239,7 +248,7 @@ describe('配置模組 - env/index.js', () => {
 
       expect(selectByEnvironment('development', 'production')).toBe('development');
 
-      runtime.getManifest = jest.fn(() => ({ version_name: '2.0.0' }));
+      runtime.getManifest = vi.fn(() => ({ version_name: '2.0.0' }));
       expect(selectByEnvironment('development', 'production')).toBe('production');
     });
   });

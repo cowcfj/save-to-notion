@@ -1,16 +1,16 @@
 import os from 'node:os';
-import { afterEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, describe, expect, vi, test } from 'vitest';
 
 describe('performanceOptimizerTestHarness', () => {
   const originalCwd = process.cwd();
 
   afterEach(() => {
     process.chdir(originalCwd);
-    jest.resetModules();
+    vi.resetModules();
   });
 
   test('PERFORMANCE_HTML_FIXTURE should load independently of Jest cwd', async () => {
-    jest.resetModules();
+    vi.resetModules();
     process.chdir(os.tmpdir());
 
     const { PERFORMANCE_HTML_FIXTURE } =

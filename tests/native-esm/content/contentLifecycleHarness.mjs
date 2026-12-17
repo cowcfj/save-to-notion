@@ -1,47 +1,47 @@
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 
 function makeDefaultChrome() {
   return {
     runtime: {
-      onMessage: { addListener: jest.fn(), removeListener: jest.fn() },
-      sendMessage: jest.fn(),
-      getManifest: jest.fn(() => ({ version_name: 'native-esm', version: '2.8.1' })),
-      getURL: jest.fn(path => `chrome-extension://ext-id/${path}`),
+      onMessage: { addListener: vi.fn(), removeListener: vi.fn() },
+      sendMessage: vi.fn(),
+      getManifest: vi.fn(() => ({ version_name: 'native-esm', version: '2.8.1' })),
+      getURL: vi.fn(path => `chrome-extension://ext-id/${path}`),
       lastError: null,
     },
     action: {
-      setBadgeText: jest.fn(),
-      setBadgeBackgroundColor: jest.fn(),
+      setBadgeText: vi.fn(),
+      setBadgeBackgroundColor: vi.fn(),
     },
   };
 }
 
 function makeLoggerMock() {
   return {
-    debug: jest.fn(),
-    info: jest.fn(),
-    warn: jest.fn(),
-    error: jest.fn(),
-    log: jest.fn(),
-    success: jest.fn(),
-    ready: jest.fn(),
-    start: jest.fn(),
+    debug: vi.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    log: vi.fn(),
+    success: vi.fn(),
+    ready: vi.fn(),
+    start: vi.fn(),
   };
 }
 
 function installNoOpDOMParser() {
-  globalThis.DOMParser = jest.fn(() => ({
+  globalThis.DOMParser = vi.fn(() => ({
     parseFromString: (_input, _type) => ({
       body: {
-        querySelector: jest.fn(() => null),
-        querySelectorAll: jest.fn(() => []),
+        querySelector: vi.fn(() => null),
+        querySelectorAll: vi.fn(() => []),
       },
     }),
   }));
 }
 
 function cleanupGlobals() {
-  jest.clearAllMocks();
+  vi.clearAllMocks();
   delete globalThis.HighlighterV2;
   delete globalThis.__NOTION_PRELOADER_CACHE__;
   delete globalThis.__NOTION_BUNDLE_READY__;

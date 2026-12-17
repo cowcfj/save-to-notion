@@ -1,29 +1,29 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, vi, test } from 'vitest';
 import { cleanupHighlighterGlobals, loggerMock } from './highlighterLifecycleHarness.mjs';
 
 const managerInstances = [];
 const storageInstances = [];
 const constructorSpies = {
-  HighlightInteraction: jest.fn(),
-  HighlightManager: jest.fn(),
-  HighlightMigration: jest.fn(),
-  HighlightStorage: jest.fn(),
-  StyleManager: jest.fn(),
-  Toast: jest.fn(),
+  HighlightInteraction: vi.fn(),
+  HighlightManager: vi.fn(),
+  HighlightMigration: vi.fn(),
+  HighlightStorage: vi.fn(),
+  StyleManager: vi.fn(),
+  Toast: vi.fn(),
 };
 
 function createManager(options) {
   const manager = {
-    clearAll: jest.fn(),
-    collectHighlightsForNotion: jest.fn(() => []),
-    getCount: jest.fn(() => 0),
-    initialize: jest.fn().mockResolvedValue(undefined),
+    clearAll: vi.fn(),
+    collectHighlightsForNotion: vi.fn(() => []),
+    getCount: vi.fn(() => 0),
+    initialize: vi.fn().mockResolvedValue(undefined),
     options,
-    setDependencies: jest.fn(dependencies => {
+    setDependencies: vi.fn(dependencies => {
       Object.assign(manager, dependencies);
     }),
   };
@@ -34,33 +34,33 @@ function createManager(options) {
 function createStorage(manager) {
   const storage = {
     manager,
-    restore: jest.fn().mockResolvedValue(undefined),
-    save: jest.fn().mockResolvedValue(undefined),
+    restore: vi.fn().mockResolvedValue(undefined),
+    save: vi.fn().mockResolvedValue(undefined),
   };
   storageInstances.push(storage);
   return storage;
 }
 
 async function importIndexModule() {
-  await jest.unstable_mockModule('../../../scripts/utils/Logger.js', () => ({
+  await vi.doMock('../../../scripts/utils/Logger.js', () => ({
     default: loggerMock,
   }));
 
-  await jest.unstable_mockModule('../../../scripts/utils/urlUtils.js', () => ({
-    normalizeUrl: jest.fn(url => String(url || '').replace(/#.*$/, '')),
+  await vi.doMock('../../../scripts/utils/urlUtils.js', () => ({
+    normalizeUrl: vi.fn(url => String(url || '').replace(/#.*$/, '')),
   }));
 
-  await jest.unstable_mockModule('../../../scripts/highlighter/core/HighlightManager.js', () => ({
+  await vi.doMock('../../../scripts/highlighter/core/HighlightManager.js', () => ({
     HighlightManager: constructorSpies.HighlightManager.mockImplementation(createManager),
   }));
 
-  await jest.unstable_mockModule('../../../scripts/highlighter/core/StyleManager.js', () => ({
+  await vi.doMock('../../../scripts/highlighter/core/StyleManager.js', () => ({
     StyleManager: constructorSpies.StyleManager.mockImplementation(function StyleManager(options) {
       this.options = options;
     }),
   }));
 
-  await jest.unstable_mockModule('../../../scripts/highlighter/core/HighlightInteraction.js', () => ({
+  await vi.doMock('../../../scripts/highlighter/core/HighlightInteraction.js', () => ({
     HighlightInteraction: constructorSpies.HighlightInteraction.mockImplementation(
       function HighlightInteraction(manager) {
         this.manager = manager;
@@ -68,7 +68,7 @@ async function importIndexModule() {
     ),
   }));
 
-  await jest.unstable_mockModule('../../../scripts/highlighter/core/HighlightMigration.js', () => ({
+  await vi.doMock('../../../scripts/highlighter/core/HighlightMigration.js', () => ({
     HighlightMigration: constructorSpies.HighlightMigration.mockImplementation(
       function HighlightMigration(manager) {
         this.manager = manager;
@@ -76,14 +76,14 @@ async function importIndexModule() {
     ),
   }));
 
-  await jest.unstable_mockModule('../../../scripts/highlighter/core/HighlightStorage.js', () => ({
+  await vi.doMock('../../../scripts/highlighter/core/HighlightStorage.js', () => ({
     HighlightStorage: constructorSpies.HighlightStorage.mockImplementation(createStorage),
     RestoreManager: constructorSpies.HighlightStorage,
   }));
 
-  await jest.unstable_mockModule('../../../scripts/highlighter/ui/Toast.js', () => ({
+  await vi.doMock('../../../scripts/highlighter/ui/Toast.js', () => ({
     Toast: constructorSpies.Toast.mockImplementation(function Toast() {
-      this.cleanup = jest.fn();
+      this.cleanup = vi.fn();
     }),
   }));
 
@@ -91,16 +91,16 @@ async function importIndexModule() {
 }
 
 beforeEach(() => {
-  jest.resetModules();
+  vi.resetModules();
   cleanupHighlighterGlobals();
-  jest.clearAllMocks();
+  vi.clearAllMocks();
   managerInstances.length = 0;
   storageInstances.length = 0;
   globalThis.chrome = {
     runtime: {
       onMessage: {
-        addListener: jest.fn(),
-        removeListener: jest.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
       },
     },
   };
@@ -167,5 +167,4 @@ describe('highlighter index native ESM lifecycle coverage', () => {
     expect(managerInstances[1].initialize).toHaveBeenCalledWith(false);
     expect(globalThis.HighlighterV2.getInstance()).toBe(managerInstances[1]);
   });
-
 });

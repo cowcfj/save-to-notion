@@ -4,7 +4,7 @@
  * 測試 popup/popupUI.js 中的 UI 更新函數
  */
 
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   initializePopupStaticText,
   setStatus,
@@ -27,33 +27,33 @@ describe('popupUI.js', () => {
   beforeEach(() => {
     // 建立模擬 DOM 元素
     mockElements = {
-      saveButton: { style: { display: 'block' }, disabled: false, querySelector: jest.fn() },
-      highlightButton: { style: { display: 'block' }, disabled: false, querySelector: jest.fn() },
-      manageButton: { style: { display: 'block' }, disabled: false, querySelector: jest.fn() },
+      saveButton: { style: { display: 'block' }, disabled: false, querySelector: vi.fn() },
+      highlightButton: { style: { display: 'block' }, disabled: false, querySelector: vi.fn() },
+      manageButton: { style: { display: 'block' }, disabled: false, querySelector: vi.fn() },
       openNotionButton: {
         style: { display: 'none' },
         dataset: {},
-        querySelector: jest.fn(),
-        setAttribute: jest.fn(),
+        querySelector: vi.fn(),
+        setAttribute: vi.fn(),
       },
       status: {
         textContent: '',
         dataset: {},
         style: { color: '' },
-        replaceChildren: jest.fn(),
-        append: jest.fn(),
+        replaceChildren: vi.fn(),
+        append: vi.fn(),
       },
-      accountSection: { style: { display: 'none' }, classList: { toggle: jest.fn() } },
+      accountSection: { style: { display: 'none' }, classList: { toggle: vi.fn() } },
       accountStatus: {
         textContent: '',
         style: { color: '' },
-        classList: { add: jest.fn(), remove: jest.fn() },
-        replaceChildren: jest.fn(),
+        classList: { add: vi.fn(), remove: vi.fn() },
+        replaceChildren: vi.fn(),
       },
       accountButton: {
-        querySelector: jest.fn(),
-        setAttribute: jest.fn(),
-        classList: { toggle: jest.fn() },
+        querySelector: vi.fn(),
+        setAttribute: vi.fn(),
+        classList: { toggle: vi.fn() },
         style: {},
         disabled: false,
       },
@@ -62,18 +62,18 @@ describe('popupUI.js', () => {
       destinationCurrent: { textContent: '', style: {}, dataset: {} },
       destinationMenu: {
         innerHTML: '',
-        append: jest.fn(),
-        replaceChildren: jest.fn(),
+        append: vi.fn(),
+        replaceChildren: vi.fn(),
         style: { display: 'none' },
       },
       destinationToggle: {
         style: { display: 'none' },
         disabled: false,
-        setAttribute: jest.fn(),
+        setAttribute: vi.fn(),
         dataset: {},
       },
     };
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   describe('renderDestinationSelector', () => {
@@ -94,7 +94,7 @@ describe('popupUI.js', () => {
 
     it('兩個 profiles 時應渲染 selector 選項', () => {
       const menuItems = [];
-      const createElementSpy = jest.spyOn(document, 'createElement').mockImplementation(tagName => {
+      const createElementSpy = vi.spyOn(document, 'createElement').mockImplementation(tagName => {
         const element = {
           tagName,
           textContent: '',
@@ -102,9 +102,9 @@ describe('popupUI.js', () => {
           type: '',
           dataset: {},
           style: {},
-          setAttribute: jest.fn(),
-          addEventListener: jest.fn(),
-          append: jest.fn(),
+          setAttribute: vi.fn(),
+          addEventListener: vi.fn(),
+          append: vi.fn(),
         };
         if (tagName === 'button') {
           menuItems.push(element);
@@ -137,7 +137,7 @@ describe('popupUI.js', () => {
 
     it('selectedProfileId 不存在時應 fallback 到第一個 profile', () => {
       const menuItems = [];
-      const createElementSpy = jest.spyOn(document, 'createElement').mockImplementation(tagName => {
+      const createElementSpy = vi.spyOn(document, 'createElement').mockImplementation(tagName => {
         const element = {
           tagName,
           textContent: '',
@@ -145,8 +145,8 @@ describe('popupUI.js', () => {
           type: '',
           dataset: {},
           style: {},
-          setAttribute: jest.fn(),
-          append: jest.fn(),
+          setAttribute: vi.fn(),
+          append: vi.fn(),
         };
         if (tagName === 'button') {
           menuItems.push(element);

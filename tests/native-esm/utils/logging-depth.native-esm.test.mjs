@@ -1,18 +1,18 @@
 /**
- * @jest-environment node
+ * @vitest-environment node
  */
 
-import { afterEach, beforeAll, beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeAll, beforeEach, describe, expect, vi, test } from 'vitest';
 
 import { AppError, ErrorHandler, ErrorTypes, Errors } from '../../../scripts/utils/ErrorHandler.js';
 import { LogBuffer } from '../../../scripts/utils/LogBuffer.js';
 import { LogSanitizer, sanitizeUrlForLogging } from '../../../scripts/utils/LogSanitizer.js';
 
 const loggerMock = {
-  getBuffer: jest.fn(),
+  getBuffer: vi.fn(),
 };
 
-jest.unstable_mockModule('../../../scripts/utils/Logger.js', () => ({
+vi.doMock('../../../scripts/utils/Logger.js', () => ({
   __esModule: true,
   default: loggerMock,
   ...loggerMock,
@@ -28,7 +28,7 @@ beforeEach(() => {
   loggerMock.getBuffer.mockReset();
   globalThis.chrome = {
     runtime: {
-      getManifest: jest.fn().mockReturnValue({ version: '9.8.7' }),
+      getManifest: vi.fn().mockReturnValue({ version: '9.8.7' }),
     },
   };
   Object.defineProperty(globalThis, 'navigator', {
@@ -40,7 +40,7 @@ beforeEach(() => {
 afterEach(() => {
   delete globalThis.chrome;
   delete globalThis.navigator;
-  jest.restoreAllMocks();
+  vi.restoreAllMocks();
 });
 
 describe('LogBuffer native ESM depth coverage', () => {
@@ -252,9 +252,9 @@ describe('ErrorHandler native ESM depth coverage', () => {
 
   test('classifies log levels and sanitizes invalid or unsafe log inputs', () => {
     const logger = {
-      error: jest.fn(),
-      warn: jest.fn(),
-      info: jest.fn(),
+      error: vi.fn(),
+      warn: vi.fn(),
+      info: vi.fn(),
     };
     globalThis.Logger = logger;
 
@@ -286,7 +286,7 @@ describe('ErrorHandler native ESM depth coverage', () => {
 describe('LogExporter native ESM depth coverage', () => {
   test('exports JSON and plain text payloads from the current buffer', () => {
     loggerMock.getBuffer.mockReturnValue({
-      getAll: jest.fn().mockReturnValue([
+      getAll: vi.fn().mockReturnValue([
         { timestamp: 1, level: 'info', message: 'ready' },
         { level: 'warn', message: 'missing timestamp' },
       ]),
@@ -324,13 +324,13 @@ describe('LogExporter native ESM depth coverage', () => {
     loggerMock.getBuffer.mockReturnValue(null);
     expect(() => LogExporter.exportLogs()).toThrow('LogBuffer not initialized');
 
-    loggerMock.getBuffer.mockReturnValue({ getAll: jest.fn().mockReturnValue([]) });
+    loggerMock.getBuffer.mockReturnValue({ getAll: vi.fn().mockReturnValue([]) });
     expect(() => LogExporter.exportLogs({ format: 'yaml' })).toThrow('Unsupported format: yaml');
 
     const circular = { level: 'error' };
     circular.self = circular;
-    loggerMock.getBuffer.mockReturnValue({ getAll: jest.fn().mockReturnValue([circular]) });
-    const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    loggerMock.getBuffer.mockReturnValue({ getAll: vi.fn().mockReturnValue([circular]) });
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     const result = LogExporter.exportLogs();
     expect(consoleSpy).toHaveBeenCalledWith('Log serialization failed:', expect.any(Error));

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, vi, test } from 'vitest';
 import { installChromeRuntime, snapshotGlobals } from './rootUtilsHarness.mjs';
 
 let restoreGlobals;
@@ -18,7 +18,7 @@ describe('root utility runtime-surface native ESM siblings', () => {
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     restoreGlobals();
   });
 
@@ -26,7 +26,7 @@ describe('root utility runtime-surface native ESM siblings', () => {
     const { default: Logger } = await import('../../../scripts/utils/Logger.js');
     const { LogExporter } = await import('../../../scripts/utils/LogExporter.js');
     const buffer = {
-      getAll: jest.fn(() => [
+      getAll: vi.fn(() => [
         {
           timestamp: '2026-06-28T12:00:00.000Z',
           level: 'info',
@@ -35,7 +35,7 @@ describe('root utility runtime-surface native ESM siblings', () => {
       ]),
     };
 
-    jest.spyOn(Logger, 'getBuffer').mockReturnValue(buffer);
+    vi.spyOn(Logger, 'getBuffer').mockReturnValue(buffer);
 
     const jsonExport = LogExporter.exportLogs({ format: 'json' });
     const textExport = LogExporter.exportLogs({ format: 'txt' });
@@ -72,13 +72,13 @@ describe('root utility runtime-surface native ESM siblings', () => {
     await expect(ensureNotionApiKey()).resolves.toBe('oauth-token-native');
     await expect(getNextAuthEpoch()).resolves.toBe(1);
 
-    const storageArea = { set: jest.fn(async () => {}) };
+    const storageArea = { set: vi.fn(async () => {}) };
     await expect(
       migrateDataSourceKeys({
         localData: {},
         syncData: { notionDatabaseId: 'legacy-db' },
         storageArea,
-        logger: { success: jest.fn(), warn: jest.fn() },
+        logger: { success: vi.fn(), warn: vi.fn() },
         action: 'native-runtime-test',
         retryContext: 'native',
       })
@@ -101,7 +101,7 @@ describe('root utility runtime-surface native ESM siblings', () => {
       validateSafeSvg,
     } = await import('../../../scripts/utils/securityUtils.js');
     const { default: Logger } = await import('../../../scripts/utils/Logger.js');
-    jest.spyOn(Logger, 'warn').mockImplementation(() => {});
+    vi.spyOn(Logger, 'warn').mockImplementation(() => {});
 
     expect(isValidUrl('https://example.com')).toBe(true);
     expect(isValidUrl('javascript:alert(1)')).toBe(false);

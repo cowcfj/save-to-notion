@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, vi, test } from 'vitest';
 import {
   PERFORMANCE_HTML_FIXTURE,
   createPerformanceLoggerMock,
@@ -10,7 +10,7 @@ import loggerMock from '../../../helpers/loggerMock.cjs';
 const { createLoggerMock } = loggerMock;
 
 async function loadPerformanceOptimizerModule() {
-  await jest.unstable_mockModule('../../../../scripts/utils/Logger.js', () => ({
+  await vi.doMock('../../../../scripts/utils/Logger.js', () => ({
     default: createLoggerMock(),
   }));
   return import('../../../../scripts/performance/PerformanceOptimizer.js');
@@ -36,21 +36,21 @@ describe('PerformanceOptimizer - 全面測試', () => {
       bodyHtml: PERFORMANCE_HTML_FIXTURE,
       useFakeTimers: true,
       performance: {
-        now: jest.fn(() => Date.now()),
+        now: vi.fn(() => Date.now()),
         memory: {
           usedJSHeapSize: 10_000_000,
           totalJSHeapSize: 20_000_000,
           jsHeapSizeLimit: 100_000_000,
         },
       },
-      requestIdleCallback: jest.fn(callback => setTimeout(callback, 0)),
-      requestAnimationFrame: jest.fn(callback => setTimeout(callback, 16)),
+      requestIdleCallback: vi.fn(callback => setTimeout(callback, 0)),
+      requestAnimationFrame: vi.fn(callback => setTimeout(callback, 16)),
       logger: createPerformanceLoggerMock(),
     });
     mockDocument = document;
 
     // 重新加載模塊
-    jest.resetModules();
+    vi.resetModules();
     performanceOptimizerModule = await loadPerformanceOptimizerModule();
     PerformanceOptimizer = performanceOptimizerModule.PerformanceOptimizer;
 
@@ -64,9 +64,9 @@ describe('PerformanceOptimizer - 全面測試', () => {
   });
 
   afterEach(() => {
-    restorePerformanceGlobals(originalGlobals);
-    jest.useRealTimers();
-    jest.clearAllMocks();
+    if (originalGlobals) restorePerformanceGlobals(originalGlobals);
+    vi.useRealTimers();
+    vi.clearAllMocks();
   });
 
   describe('構造函數和初始化', () => {
@@ -229,7 +229,7 @@ describe('PerformanceOptimizer - 全面測試', () => {
       const firstTimestamp = firstResult.timestamp;
 
       // 稍微延遲以確保時間戳不同
-      jest.advanceTimersByTime(10);
+      vi.advanceTimersByTime(10);
 
       // 刷新緩存
       optimizer.refreshCache('img', mockDocument);
@@ -361,7 +361,7 @@ describe('PerformanceOptimizer - 全面測試', () => {
       const promise = optimizer.batchProcessImages(images, processor);
 
       // 執行批處理
-      jest.runAllTimers();
+      vi.runAllTimers();
 
       const results = await promise;
       expect(results).toHaveLength(3);
@@ -508,7 +508,7 @@ describe('PerformanceOptimizer - 全面測試', () => {
       const processor = item => ({ ...item, processed: true });
 
       const promise = performanceOptimizerModule.batchProcess(items, processor);
-      jest.runAllTimers();
+      vi.runAllTimers();
 
       const results = await promise;
       expect(results).toHaveLength(1);
@@ -533,7 +533,7 @@ describe('PerformanceOptimizer - 全面測試', () => {
         expectedAttempts: 1,
         options: {},
         createCustomBatchFn: () =>
-          jest.fn((items, processor) => Promise.resolve(items.map(item => processor(item)))),
+          vi.fn((items, processor) => Promise.resolve(items.map(item => processor(item)))),
       },
       {
         name: '失敗後重試並最終成功',
@@ -547,7 +547,7 @@ describe('PerformanceOptimizer - 全面測試', () => {
         },
         createCustomBatchFn: () => {
           let attempt = 0;
-          return jest.fn((items, processor) => {
+          return vi.fn((items, processor) => {
             attempt++;
             if (attempt === 1) {
               return Promise.reject(new Error('Batch boom'));
@@ -578,7 +578,7 @@ describe('PerformanceOptimizer - 全面測試', () => {
     });
 
     test('當達到最大嘗試次數仍失敗時應返回 null', async () => {
-      const customBatchFn = jest.fn(() => Promise.reject(new Error('permanent failure')));
+      const customBatchFn = vi.fn(() => Promise.reject(new Error('permanent failure')));
       const processor = value => ({ url: `img-${value}` });
 
       const { results, meta } = await performanceOptimizerModule.batchProcessWithRetry(
@@ -598,7 +598,7 @@ describe('PerformanceOptimizer - 全面測試', () => {
     });
 
     test('應該在 captureFailedResults 時回報失敗索引', async () => {
-      const customBatchFn = jest.fn((items, processor) =>
+      const customBatchFn = vi.fn((items, processor) =>
         Promise.resolve(items.map(item => processor(item)))
       );
       const processor = value => (value % 2 === 0 ? null : { url: `valid-${value}` });
@@ -617,7 +617,7 @@ describe('PerformanceOptimizer - 全面測試', () => {
     });
 
     test('當批次函數回傳非陣列時應標記全部索引為失敗', async () => {
-      const customBatchFn = jest.fn(() => Promise.resolve({ invalid: true }));
+      const customBatchFn = vi.fn(() => Promise.resolve({ invalid: true }));
       const processor = value => ({ url: `img-${value}` });
 
       const { results, meta } = await performanceOptimizerModule.batchProcessWithRetry(
@@ -641,7 +641,7 @@ describe('PerformanceOptimizer - 全面測試', () => {
       const batchError = Object.assign(new Error('partial failure'), {
         failedIndices: [0, 2],
       });
-      const customBatchFn = jest.fn(() => Promise.reject(batchError));
+      const customBatchFn = vi.fn(() => Promise.reject(batchError));
       const processor = value => ({ url: `img-${value}` });
 
       const { results, meta } = await performanceOptimizerModule.batchProcessWithRetry(

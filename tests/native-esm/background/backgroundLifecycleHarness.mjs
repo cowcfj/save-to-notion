@@ -38,8 +38,21 @@ function createSyntheticModule(moduleNamespace, identifier, context) {
   );
 }
 
-async function importSyntheticLinkedModule(absolutePath, context) {
-  const moduleNamespace = await import(toHarnessImportSpecifier(absolutePath));
+async function importSyntheticLinkedModule(absolutePath, context, moduleMocks) {
+  if (moduleMocks.has(absolutePath)) {
+    const moduleNamespace = moduleMocks.get(absolutePath);
+    return {
+      moduleNamespace,
+      syntheticModule: createSyntheticModule(
+        moduleNamespace,
+        `${pathToFileURL(absolutePath).href}?synthetic-native-esm`,
+        context
+      ),
+    };
+  }
+
+  const specifier = toHarnessImportSpecifier(absolutePath);
+  const moduleNamespace = await import(specifier);
   const syntheticModule = createSyntheticModule(
     moduleNamespace,
     `${pathToFileURL(absolutePath).href}?synthetic-native-esm`,
@@ -48,7 +61,7 @@ async function importSyntheticLinkedModule(absolutePath, context) {
   return { moduleNamespace, syntheticModule };
 }
 
-async function importLinkedModule(specifier, referencingModule) {
+async function importLinkedModule(specifier, referencingModule, moduleMocks) {
   if (!specifier.startsWith('.')) {
     const moduleNamespace = await import(specifier);
     return createSyntheticModule(
@@ -64,13 +77,14 @@ async function importLinkedModule(specifier, referencingModule) {
     await assertTrustedBackgroundLifecycleTestSurfacePath(absolutePath);
     const { moduleNamespace, syntheticModule } = await importSyntheticLinkedModule(
       absolutePath,
-      referencingModule.context
+      referencingModule.context,
+      moduleMocks
     );
     backgroundLifecycleTestSurfaceModule = moduleNamespace;
     return syntheticModule;
   }
 
-  return (await importSyntheticLinkedModule(absolutePath, referencingModule.context))
+  return (await importSyntheticLinkedModule(absolutePath, referencingModule.context, moduleMocks))
     .syntheticModule;
 }
 
@@ -119,7 +133,7 @@ async function readTrustedBackgroundEntrypointSource() {
   };
 }
 
-async function importBackgroundEntrypoint() {
+async function importBackgroundEntrypoint({ moduleMocks = new Map() } = {}) {
   if (typeof vm.SourceTextModule !== 'function' || typeof vm.SyntheticModule !== 'function') {
     throw new TypeError('Native ESM background import requires VM Modules support.');
   }
@@ -139,7 +153,9 @@ async function importBackgroundEntrypoint() {
   // prettier-ignore
   const backgroundModule = new vm.SourceTextModule(source, { context, identifier }); // NOSONAR - S1523: test-only realpath-verified repo-local background.js.
 
-  await backgroundModule.link(importLinkedModule);
+  await backgroundModule.link((specifier, referencingModule) =>
+    importLinkedModule(specifier, referencingModule, moduleMocks)
+  );
   await backgroundModule.evaluate();
 
   return backgroundModule.namespace;
@@ -330,9 +346,22 @@ function setupBackgroundEntrypointGlobals({
   chrome = makeDefaultChrome(),
   logger = makeLoggerMock(),
 } = {}) {
-  globalThis.module = { exports: {} };
+  const module = { exports: {} };
+  globalThis.module = module;
   globalThis.chrome = chrome;
   globalThis.Logger = logger;
+
+  const accessor = Object.getOwnPropertyDescriptor(
+    globalThis,
+    Symbol.for('notion-chrome.backgroundVmContext')
+  )?.value;
+  const context = typeof accessor === 'function' ? accessor() : null;
+  if (context && typeof context === 'object' && vm.isContext(context)) {
+    context.module = module;
+    context.chrome = chrome;
+    context.Logger = logger;
+  }
+
   return { chrome, logger };
 }
 

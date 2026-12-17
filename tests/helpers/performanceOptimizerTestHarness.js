@@ -18,37 +18,31 @@ export function createPerformanceLoggerMock(overrides = {}) {
 }
 
 export function capturePerformanceGlobals() {
-  return {
-    document: globalThis.document,
-    window: globalThis.window,
-    Image: globalThis.Image,
-    performance: globalThis.performance,
-    requestIdleCallback: globalThis.requestIdleCallback,
-    requestAnimationFrame: globalThis.requestAnimationFrame,
-    cancelIdleCallback: globalThis.cancelIdleCallback,
-    Logger: globalThis.Logger,
-    chrome: globalThis.chrome,
-  };
+  return Object.fromEntries(
+    [
+      'Image',
+      'performance',
+      'requestIdleCallback',
+      'requestAnimationFrame',
+      'cancelIdleCallback',
+      'Logger',
+      'chrome',
+    ].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)])
+  );
 }
 
 export function restorePerformanceGlobals(state) {
-  const restoreValue = (key, value) => {
-    if (value === undefined) {
+  const restoreDescriptor = (key, descriptor) => {
+    if (descriptor === undefined) {
       delete globalThis[key];
       return;
     }
-    globalThis[key] = value;
+    Object.defineProperty(globalThis, key, descriptor);
   };
 
-  restoreValue('document', state.document);
-  restoreValue('window', state.window);
-  restoreValue('Image', state.Image);
-  restoreValue('performance', state.performance);
-  restoreValue('requestIdleCallback', state.requestIdleCallback);
-  restoreValue('requestAnimationFrame', state.requestAnimationFrame);
-  restoreValue('cancelIdleCallback', state.cancelIdleCallback);
-  restoreValue('Logger', state.Logger);
-  restoreValue('chrome', state.chrome);
+  for (const [key, descriptor] of Object.entries(state)) {
+    restoreDescriptor(key, descriptor);
+  }
 }
 
 export function installPerformanceDom(bodyHtml = '') {

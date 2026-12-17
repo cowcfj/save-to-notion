@@ -1,4 +1,4 @@
-import { describe, expect, jest, test } from '@jest/globals';
+import { describe, expect, vi, test } from 'vitest';
 import { HIGHLIGHTER_MESSAGES } from '../../../scripts/config/messages/highlighterMessages.js';
 import { HIGHLIGHTER_ACTIONS } from '../../../scripts/config/runtimeActions/highlighterActions.js';
 import {
@@ -27,7 +27,10 @@ import {
 } from '../../../scripts/config/shared/storage.js';
 import { TOOLBAR_ICONS } from '../../../scripts/config/contentSafe/toolbarIcons.js';
 import * as SHARED_INDEX from '../../../scripts/config/shared/index.js';
-import { TECHNICAL_TERM_RULES, GROUP_PROGRAMMING } from '../../../scripts/config/shared/technicalTerms.js';
+import {
+  TECHNICAL_TERM_RULES,
+  GROUP_PROGRAMMING,
+} from '../../../scripts/config/shared/technicalTerms.js';
 
 describe('config native ESM diagnostics', () => {
   test('deepFreeze recursively freezes objects and function metadata', () => {
@@ -90,7 +93,7 @@ describe('config native ESM diagnostics', () => {
   test('save status helpers normalize state and preserve canonical fields', () => {
     const hadLogger = Object.hasOwn(globalThis, 'Logger');
     const originalLogger = globalThis.Logger;
-    const warn = jest.fn();
+    const warn = vi.fn();
     globalThis.Logger = { warn };
 
     try {
