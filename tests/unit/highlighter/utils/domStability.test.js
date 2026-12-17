@@ -5,6 +5,7 @@
 import { vi } from 'vitest';
 
 import { waitForDOMStability } from '../../../../scripts/highlighter/utils/domStability.js';
+import { resolveStableContainer } from './domStabilityTestHelpers.js';
 
 describe('utils/domStability', () => {
   beforeEach(() => {
@@ -42,14 +43,7 @@ describe('utils/domStability', () => {
       container.id = 'test-container';
       document.body.append(container);
 
-      const promise = waitForDOMStability({
-        containerSelector: '#test-container',
-        stabilityThresholdMs: 100,
-      });
-
-      vi.advanceTimersByTime(150);
-
-      const result = await promise;
+      const result = await resolveStableContainer('#test-container');
       expect(result).toBe(true);
     });
 

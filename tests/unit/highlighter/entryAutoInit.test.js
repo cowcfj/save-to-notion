@@ -110,6 +110,22 @@ describe('entryAutoInit', () => {
     await Promise.resolve();
   };
 
+  const loadWithDeferredInputs = async () => {
+    const pageStatusDeferred = createDeferred();
+    const settingsDeferred = createDeferred();
+    globalThis.chrome.runtime.sendMessage.mockReturnValueOnce(pageStatusDeferred.promise);
+    globalThis.chrome.storage.sync.get.mockReturnValueOnce(settingsDeferred.promise);
+
+    await loadEntryAutoInit({ flush: false });
+    const capturedPromise = globalThis.__NOTION_RAIL_READY__;
+    pageStatusDeferred.resolve(null);
+    settingsDeferred.resolve({});
+    await vi.runAllTimersAsync();
+    await flushAsyncSetup();
+
+    return { capturedPromise };
+  };
+
   const createPersistentListenersController = async ({
     onMessage,
     storage = {},
@@ -501,17 +517,7 @@ describe('entryAutoInit', () => {
     mockSetupHighlighter.mockImplementationOnce(() => {
       throw new Error('Initial fail');
     });
-    const pageStatusDeferred = createDeferred();
-    const settingsDeferred = createDeferred();
-    globalThis.chrome.runtime.sendMessage.mockReturnValueOnce(pageStatusDeferred.promise);
-    globalThis.chrome.storage.sync.get.mockReturnValueOnce(settingsDeferred.promise);
-
-    await loadEntryAutoInit({ flush: false });
-    const capturedPromise = globalThis.__NOTION_RAIL_READY__;
-    pageStatusDeferred.resolve(null);
-    settingsDeferred.resolve({});
-    await vi.runAllTimersAsync(); // clear timeout and promise chain
-    await flushAsyncSetup();
+    const { capturedPromise } = await loadWithDeferredInputs();
 
     // 應該調用兩次: 一次正常，一次 fallback
     expect(mockSetupHighlighter).toHaveBeenCalledTimes(2);
@@ -554,17 +560,7 @@ describe('entryAutoInit', () => {
     mockSetupHighlighter.mockImplementationOnce(() => {
       throw new Error('Initial fail');
     });
-    const pageStatusDeferred = createDeferred();
-    const settingsDeferred = createDeferred();
-    globalThis.chrome.runtime.sendMessage.mockReturnValueOnce(pageStatusDeferred.promise);
-    globalThis.chrome.storage.sync.get.mockReturnValueOnce(settingsDeferred.promise);
-
-    await loadEntryAutoInit({ flush: false });
-    const capturedPromise = globalThis.__NOTION_RAIL_READY__;
-    pageStatusDeferred.resolve(null);
-    settingsDeferred.resolve({});
-    await vi.runAllTimersAsync();
-    await flushAsyncSetup();
+    const { capturedPromise } = await loadWithDeferredInputs();
 
     expect(mockSetupHighlighter).toHaveBeenNthCalledWith(2, {
       skipRestore: true,
@@ -587,17 +583,7 @@ describe('entryAutoInit', () => {
       .mockImplementationOnce(() => {
         throw new Error('Fallback fail');
       });
-    const pageStatusDeferred = createDeferred();
-    const settingsDeferred = createDeferred();
-    globalThis.chrome.runtime.sendMessage.mockReturnValueOnce(pageStatusDeferred.promise);
-    globalThis.chrome.storage.sync.get.mockReturnValueOnce(settingsDeferred.promise);
-
-    await loadEntryAutoInit({ flush: false });
-    const capturedPromise = globalThis.__NOTION_RAIL_READY__;
-    pageStatusDeferred.resolve(null);
-    settingsDeferred.resolve({});
-    await vi.runAllTimersAsync();
-    await flushAsyncSetup();
+    const { capturedPromise } = await loadWithDeferredInputs();
 
     expect(mockLogger.error).toHaveBeenCalledWith(
       '回退初始化失敗',

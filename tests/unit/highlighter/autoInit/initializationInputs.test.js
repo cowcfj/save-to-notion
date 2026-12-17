@@ -1,18 +1,8 @@
 import { vi } from 'vitest';
 
-const mockLogger = {
-  debugEnabled: false,
-  success: vi.fn(),
-  start: vi.fn(),
-  ready: vi.fn(),
-  info: vi.fn(),
-  debug: vi.fn(),
-  log: vi.fn(),
-  warn: vi.fn(),
-  error: vi.fn(),
-  getBuffer: vi.fn(() => []),
-  addLogToBuffer: vi.fn(),
-};
+import { createAutoInitLoggerMock } from './autoInitTestMocks.js';
+
+const mockLogger = createAutoInitLoggerMock();
 const Logger = mockLogger;
 
 vi.doMock('../../../../scripts/utils/Logger.js', () => ({

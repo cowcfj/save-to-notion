@@ -80,6 +80,70 @@ describe('Highlighter HighlightStorageGateway', () => {
     };
 
     test.each([
+      {
+        scenario: '回傳失敗',
+        warning:
+          '[HighlightStorageGateway] sendMessage 回傳失敗（success !== true），交由上層重試/回退策略處理',
+        sendMessage: vi.fn().mockResolvedValue({ success: false }),
+      },
+      {
+        scenario: '拋出異常',
+        warning: '[HighlightStorageGateway] sendMessage 發送異常，交由上層重試/回退策略處理',
+        sendMessage: vi.fn().mockImplementation(async msg => {
+          if (msg?.action === 'UPDATE_HIGHLIGHTS') {
+            throw new Error('Background script not running');
+          }
+          return { success: true };
+        }),
+      },
+    ])(
+      '透過 sendMessage $scenario時應記錄警告並回退到直接保存',
+      async ({ scenario, sendMessage, warning }) => {
+        expect.hasAssertions();
+        vi.useFakeTimers();
+        let warnSpy;
+        try {
+          mockChrome.runtime.sendMessage = sendMessage;
+          warnSpy = vi.spyOn(console, 'warn').mockImplementation();
+
+          const testData = [{ text: 'test', color: 'yellow' }];
+          const savePromise = HighlightStorageGateway.saveHighlights(
+            'https://example.com',
+            testData
+          );
+          await vi.runAllTimersAsync();
+          await savePromise;
+
+          if (scenario === '回傳失敗') {
+            expect(mockChrome.runtime.sendMessage).toHaveBeenCalledWith({
+              action: 'UPDATE_HIGHLIGHTS',
+              url: 'https://example.com',
+              highlights: testData,
+            });
+          } else {
+            expect(mockChrome.runtime.sendMessage).toHaveBeenCalled();
+          }
+          expect(warnSpy).toHaveBeenCalled();
+          expect(warnSpy.mock.calls).toEqual(
+            expect.arrayContaining([
+              [expect.any(String), warning, expect.objectContaining({ action: 'saveHighlights' })],
+              [
+                expect.any(String),
+                '[HighlightStorageGateway] 所有重試均失敗，走 fallback 直接寫入。注意：此路徑繞過 _withLock，可能發生並發衝突。',
+                expect.objectContaining({ action: 'saveHighlights' }),
+              ],
+            ])
+          );
+          expect(mockChrome.storage.local.set).toHaveBeenCalled(); // 成功回退
+        } finally {
+          warnSpy?.mockRestore();
+          vi.runOnlyPendingTimers();
+          vi.useRealTimers();
+        }
+      }
+    );
+
+    test.each([
       ['空字串', ''],
       ['null', null],
     ])('無效的 pageUrl (%s) 應觸發錯誤', async (description, invalidUrl) => {
@@ -111,95 +175,6 @@ describe('Highlighter HighlightStorageGateway', () => {
       const testData = [{ text: 'test', color: 'yellow' }];
       await HighlightStorageGateway.saveHighlights('https://example.com', testData);
       expect(localStorage.setItem).toHaveBeenCalled();
-    });
-
-    test('透過 sendMessage 背景更新失敗時，應記錄警告並回退到直接保存', async () => {
-      vi.useFakeTimers();
-      let warnSpy;
-      try {
-        mockChrome.runtime.sendMessage = vi.fn().mockResolvedValue({ success: false });
-        warnSpy = vi.spyOn(console, 'warn').mockImplementation();
-
-        const testData = [{ text: 'test', color: 'yellow' }];
-        const savePromise = HighlightStorageGateway.saveHighlights('https://example.com', testData);
-        await vi.runAllTimersAsync();
-        await savePromise;
-
-        expect(mockChrome.runtime.sendMessage).toHaveBeenCalledWith({
-          action: 'UPDATE_HIGHLIGHTS',
-          url: 'https://example.com',
-          highlights: testData,
-        });
-        expect(warnSpy).toHaveBeenCalled();
-        expect(warnSpy.mock.calls).toEqual(
-          expect.arrayContaining([
-            [
-              expect.any(String),
-              '[HighlightStorageGateway] sendMessage 回傳失敗（success !== true），交由上層重試/回退策略處理',
-              expect.objectContaining({
-                action: 'saveHighlights',
-              }),
-            ],
-            [
-              expect.any(String),
-              '[HighlightStorageGateway] 所有重試均失敗，走 fallback 直接寫入。注意：此路徑繞過 _withLock，可能發生並發衝突。',
-              expect.objectContaining({
-                action: 'saveHighlights',
-              }),
-            ],
-          ])
-        );
-        expect(mockChrome.storage.local.set).toHaveBeenCalled(); // 成功回退
-      } finally {
-        warnSpy?.mockRestore();
-        vi.runOnlyPendingTimers();
-        vi.useRealTimers();
-      }
-    });
-
-    test('透過 sendMessage 拋出異常時，應記錄警告並回退到直接保存', async () => {
-      vi.useFakeTimers();
-      let warnSpy;
-      try {
-        mockChrome.runtime.sendMessage = vi.fn().mockImplementation(async msg => {
-          if (msg?.action === 'UPDATE_HIGHLIGHTS') {
-            throw new Error('Background script not running');
-          }
-          return { success: true };
-        });
-        warnSpy = vi.spyOn(console, 'warn').mockImplementation();
-
-        const testData = [{ text: 'test', color: 'yellow' }];
-        const savePromise = HighlightStorageGateway.saveHighlights('https://example.com', testData);
-        await vi.runAllTimersAsync();
-        await savePromise;
-
-        expect(mockChrome.runtime.sendMessage).toHaveBeenCalled();
-        expect(warnSpy).toHaveBeenCalled();
-        expect(warnSpy.mock.calls).toEqual(
-          expect.arrayContaining([
-            [
-              expect.any(String),
-              '[HighlightStorageGateway] sendMessage 發送異常，交由上層重試/回退策略處理',
-              expect.objectContaining({
-                action: 'saveHighlights',
-              }),
-            ],
-            [
-              expect.any(String),
-              '[HighlightStorageGateway] 所有重試均失敗，走 fallback 直接寫入。注意：此路徑繞過 _withLock，可能發生並發衝突。',
-              expect.objectContaining({
-                action: 'saveHighlights',
-              }),
-            ],
-          ])
-        );
-        expect(mockChrome.storage.local.set).toHaveBeenCalled(); // 成功回退
-      } finally {
-        warnSpy?.mockRestore();
-        vi.runOnlyPendingTimers();
-        vi.useRealTimers();
-      }
     });
 
     test('sendMessage 連續失敗時，應最多嘗試 3 次後回退儲存', async () => {
@@ -944,47 +919,31 @@ describe('Highlighter HighlightStorageGateway', () => {
       expect(mockChrome.storage.local.remove).not.toHaveBeenCalled();
     });
 
-    test('透過 sendMessage 回傳失敗 ({success: false}) 時，應記錄警告並執行回退清除', async () => {
+    test.each([
+      {
+        scenario: '回傳失敗 ({success: false})',
+        sendMessage: vi.fn().mockResolvedValue({ success: false }),
+      },
+      {
+        scenario: '拋出異常',
+        sendMessage: vi.fn().mockImplementation(async msg => {
+          if (msg?.action === 'CLEAR_HIGHLIGHTS') {
+            throw new Error('Extension context invalidated');
+          }
+          return { success: true };
+        }),
+      },
+    ])('透過 sendMessage $scenario 時應記錄警告並執行回退清除', async ({ sendMessage }) => {
+      expect.hasAssertions();
       vi.useFakeTimers();
       let warnSpy;
       try {
-        mockChrome.runtime.sendMessage = vi.fn().mockResolvedValue({ success: false });
+        mockChrome.runtime.sendMessage = sendMessage;
         warnSpy = vi.spyOn(console, 'warn').mockImplementation();
 
         // Phase 4：fallback 採 contract-driven cleanup，只清實際存在 key。
         // 透過 mock get 提供 legacy key 資料（注意 normalizeUrl 會補 trailing slash）
         // 讓 plan.remove 非空，便於驗證 fallback 觸發。
-        const norm = normalizeUrl('https://example.com');
-        mockChrome.storage.local.get = vi.fn().mockResolvedValue({
-          [`${HIGHLIGHTS_PREFIX}${norm}`]: ['seeded'],
-        });
-
-        const clearPromise = HighlightStorageGateway.clearHighlights('https://example.com');
-        await vi.runAllTimersAsync();
-        await clearPromise;
-
-        expect(mockChrome.runtime.sendMessage).toHaveBeenCalled();
-        expect(mockChrome.storage.local.remove).toHaveBeenCalled(); // 成功回退
-      } finally {
-        warnSpy?.mockRestore();
-        vi.runOnlyPendingTimers();
-        vi.useRealTimers();
-      }
-    });
-
-    test('透過 sendMessage 拋出異常時，應記錄警告並執行回退清除', async () => {
-      vi.useFakeTimers();
-      let warnSpy;
-      try {
-        mockChrome.runtime.sendMessage = vi.fn().mockImplementation(async msg => {
-          if (msg?.action === 'CLEAR_HIGHLIGHTS') {
-            throw new Error('Extension context invalidated');
-          }
-          return { success: true };
-        });
-        warnSpy = vi.spyOn(console, 'warn').mockImplementation();
-
-        // Phase 4：fallback 採 contract-driven cleanup，提供 seed 資料才能驗證 remove 觸發
         const norm = normalizeUrl('https://example.com');
         mockChrome.storage.local.get = vi.fn().mockResolvedValue({
           [`${HIGHLIGHTS_PREFIX}${norm}`]: ['seeded'],

@@ -8,33 +8,13 @@
  * 驗證 options.skipRestore 是否正確傳遞給 HighlightManager.initialize()
  */
 
-import { registerHighlighterMocks } from './helpers/highlighterIndexMocks.cjs';
+import {
+  createHighlighterGlobals,
+  registerHighlighterMocks,
+} from './helpers/highlighterIndexMocks.cjs';
 
-// Mock Logger
-const mockLogger = {
-  log: vi.fn(),
-  warn: vi.fn(),
-  error: vi.fn(),
-  info: vi.fn(),
-  debug: vi.fn(),
-};
+const { mockLogger, mockChrome } = createHighlighterGlobals(vi);
 globalThis.Logger = mockLogger;
-
-// Mock Chrome API
-const mockChrome = {
-  runtime: {
-    onMessage: {
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-    },
-    sendMessage: vi.fn((_msg, callback) => {
-      if (callback) {
-        callback({});
-      }
-    }),
-    lastError: null,
-  },
-};
 globalThis.chrome = mockChrome;
 
 // Mock HighlightManager with initialize spy

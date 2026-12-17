@@ -3,6 +3,7 @@
  */
 
 import { waitForDOMStability } from '../../../../scripts/highlighter/utils/domStability.js';
+import { resolveStableContainer } from './domStabilityTestHelpers.js';
 
 describe('DOM Stability Utils Coverage Tests', () => {
   beforeEach(() => {
@@ -59,14 +60,7 @@ describe('DOM Stability Utils Coverage Tests', () => {
       container.id = 'test-container';
       document.body.append(container);
 
-      const promise = waitForDOMStability({
-        containerSelector: '#test-container',
-        stabilityThresholdMs: 100,
-      });
-
-      vi.advanceTimersByTime(150);
-
-      const result = await promise;
+      const result = await resolveStableContainer('#test-container');
       expect(result).toBe(true);
     });
 

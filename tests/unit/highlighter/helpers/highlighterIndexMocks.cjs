@@ -1,5 +1,31 @@
 const path = require('node:path');
 
+function createHighlighterGlobals(vi) {
+  return {
+    mockLogger: {
+      log: vi.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
+      info: vi.fn(),
+      debug: vi.fn(),
+    },
+    mockChrome: {
+      runtime: {
+        onMessage: {
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+        },
+        sendMessage: vi.fn((_msg, callback) => {
+          if (callback) {
+            callback({});
+          }
+        }),
+        lastError: null,
+      },
+    },
+  };
+}
+
 function registerHighlighterMocks({ vi, mockManager, mockStorage }) {
   const managerModuleMock = {
     HighlightManager: vi.fn(
@@ -72,4 +98,4 @@ function registerHighlighterMocks({ vi, mockManager, mockStorage }) {
   );
 }
 
-module.exports = { registerHighlighterMocks };
+module.exports = { createHighlighterGlobals, registerHighlighterMocks };

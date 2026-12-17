@@ -61,6 +61,18 @@ describe('core/HighlightMigration', () => {
   let migration = null;
   let mockManager = null;
 
+  const setChromeStorage = getResult => {
+    globalThis.chrome = {
+      runtime: { id: 'test-id' },
+      storage: {
+        local: {
+          get: vi.fn().mockResolvedValue(getResult),
+          set: vi.fn().mockResolvedValue({}),
+        },
+      },
+    };
+  };
+
   beforeEach(() => {
     // 創建 mock manager
     mockManager = {
@@ -98,15 +110,7 @@ describe('core/HighlightMigration', () => {
       const legacyData = [{ text: 'test', color: 'yellow' }];
       localStorage.setItem('highlights_http://localhost/', JSON.stringify(legacyData));
 
-      globalThis.chrome = {
-        runtime: { id: 'test-id' },
-        storage: {
-          local: {
-            get: vi.fn().mockResolvedValue({}),
-            set: vi.fn().mockResolvedValue({}),
-          },
-        },
-      };
+      setChromeStorage({});
 
       const { findTextInPage } = mockTextSearchModule;
       findTextInPage.mockReturnValue(document.createRange());
@@ -119,15 +123,7 @@ describe('core/HighlightMigration', () => {
     });
 
     test('should skip when no legacy data exists', async () => {
-      globalThis.chrome = {
-        runtime: { id: 'test-id' },
-        storage: {
-          local: {
-            get: vi.fn().mockResolvedValue({}),
-            set: vi.fn().mockResolvedValue({}),
-          },
-        },
-      };
+      setChromeStorage({});
 
       await migration.checkAndMigrate();
 
@@ -167,15 +163,7 @@ describe('core/HighlightMigration', () => {
       const legacyData = [{ text: 'test', color: 'yellow' }];
       localStorage.setItem('highlights_http://localhost/', JSON.stringify(legacyData));
 
-      globalThis.chrome = {
-        runtime: { id: 'test-id' },
-        storage: {
-          local: {
-            get: vi.fn().mockResolvedValue({}),
-            set: vi.fn().mockResolvedValue({}),
-          },
-        },
-      };
+      setChromeStorage({});
 
       const { findTextInPage } = mockTextSearchModule;
       findTextInPage.mockReturnValue(document.createRange());

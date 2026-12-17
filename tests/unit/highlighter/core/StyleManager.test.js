@@ -5,6 +5,7 @@
 import { vi } from 'vitest';
 
 import { VALID_STYLES, COLORS, TEXT_COLORS } from '../../../../scripts/highlighter/utils/color.js';
+import { installHighlightApiMocks } from '../helpers/highlightApiMocks.js';
 
 // Mock dependencies
 const mockDomUtils = {
@@ -37,28 +38,7 @@ describe('core/StyleManager', () => {
   beforeEach(() => {
     document.body.innerHTML = '';
 
-    // 模擬 browser Highlight API
-    globalThis.CSS = {
-      highlights: {
-        set: vi.fn(),
-        get: vi.fn(),
-        delete: vi.fn(),
-        clear: vi.fn(),
-      },
-    };
-
-    // Mock Highlight constructor
-    globalThis.Highlight = vi.fn(
-      class {
-        constructor() {
-          this.add = vi.fn();
-          this.delete = vi.fn();
-          this.clear = vi.fn();
-        }
-      }
-    );
-    // Make it look like native code
-    globalThis.Highlight.toString = () => 'function Highlight() { [native code] }';
+    installHighlightApiMocks();
 
     styleManager = new StyleManager();
   });

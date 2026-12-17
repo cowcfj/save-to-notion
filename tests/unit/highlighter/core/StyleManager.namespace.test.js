@@ -15,6 +15,7 @@
 import { vi } from 'vitest';
 
 import { COLORS } from '../../../../scripts/highlighter/utils/color.js';
+import { installHighlightApiMocks } from '../helpers/highlightApiMocks.js';
 
 const mockDomUtils = {
   supportsHighlightAPI: vi.fn(() => true),
@@ -60,25 +61,7 @@ describe('core/StyleManager — chrome.runtime.id namespace', () => {
     document.head.innerHTML = '';
     document.body.innerHTML = '';
 
-    globalThis.CSS = {
-      highlights: {
-        set: vi.fn(),
-        get: vi.fn(),
-        delete: vi.fn(),
-        clear: vi.fn(),
-      },
-    };
-
-    globalThis.Highlight = vi.fn(
-      class {
-        constructor() {
-          this.add = vi.fn();
-          this.delete = vi.fn();
-          this.clear = vi.fn();
-        }
-      }
-    );
-    globalThis.Highlight.toString = () => 'function Highlight() { [native code] }';
+    installHighlightApiMocks();
   });
 
   afterEach(() => {
