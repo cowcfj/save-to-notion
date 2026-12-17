@@ -1,12 +1,12 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 import { createAccountAuthHandler } from '../../../../scripts/background/handlers/accountAuthHandler.js';
 
 globalThis.Logger = {
-  warn: jest.fn(),
+  warn: vi.fn(),
 };
 
 describe('accountAuthHandler', () => {
@@ -23,25 +23,25 @@ describe('accountAuthHandler', () => {
 
     runtime = {
       id: 'ext_id_123',
-      getURL: jest.fn(path => `chrome-extension://ext_id_123/${path}`),
+      getURL: vi.fn(path => `chrome-extension://ext_id_123/${path}`),
     };
 
     tabs = {
-      update: jest.fn().mockResolvedValue(undefined),
+      update: vi.fn().mockResolvedValue(undefined),
       onUpdated: {
-        addListener: jest.fn(listener => {
+        addListener: vi.fn(listener => {
           onUpdatedListener = listener;
         }),
       },
       onRemoved: {
-        addListener: jest.fn(listener => {
+        addListener: vi.fn(listener => {
           onRemovedListener = listener;
         }),
       },
     };
 
     logger = {
-      warn: jest.fn(),
+      warn: vi.fn(),
     };
 
     handler = createAccountAuthHandler({

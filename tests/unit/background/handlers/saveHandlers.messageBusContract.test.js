@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
 import {
@@ -135,7 +135,7 @@ describe('saveHandlers message_bus.json response contracts', () => {
     '$name',
     async ({ action, assertContract, notionPageId, notionUrl }) => {
       expect.hasAssertions();
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       context.mockServices.storageService.getSavedPageData.mockResolvedValue(null);
       context.mockServices.notionService.createPage.mockResolvedValue(
         buildCreatePageResult({
@@ -153,7 +153,7 @@ describe('saveHandlers message_bus.json response contracts', () => {
   );
 
   test('savePage destination failure keeps error envelope contract', async () => {
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
     context.mockServices.destinationProfileResolver.resolveProfileForSave.mockRejectedValue(
       new Error('找不到目的地：missing')
     );
@@ -169,7 +169,7 @@ describe('saveHandlers message_bus.json response contracts', () => {
 
   test('checkPageStatus saved response matches status contract fields', async () => {
     expect.hasAssertions();
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
     context.mockServices.storageService.getSavedPageData.mockResolvedValue(
       buildSavedPageData({
         notionPageId: 'saved-page-123',
@@ -190,7 +190,7 @@ describe('saveHandlers message_bus.json response contracts', () => {
   });
 
   test('SAVE_PAGE_FROM_RAIL validation failure keeps error envelope contract', async () => {
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
 
     await context.handlers.SAVE_PAGE_FROM_RAIL({}, { id: 'mock-extension-id' }, sendResponse);
 
@@ -203,7 +203,7 @@ describe('saveHandlers message_bus.json response contracts', () => {
 
   test('openNotionPage success response matches navigation contract fields', async () => {
     expect.hasAssertions();
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
     context.mockServices.storageService.getSavedPageData.mockResolvedValue(
       buildSavedPageData({
         notionPageId: 'open-page-123',
@@ -224,7 +224,7 @@ describe('saveHandlers message_bus.json response contracts', () => {
   });
 
   test('openNotionPage missing saved page keeps error envelope contract', async () => {
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
     context.mockServices.tabService.resolveTabUrl.mockResolvedValue({
       stableUrl: 'https://example.com/stable',
       originalUrl: 'https://example.com/original',

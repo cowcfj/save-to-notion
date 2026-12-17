@@ -1,5 +1,6 @@
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 
+import { createLoggerMock, setupHighlightHandlersMocks } from './highlightHandlers.shared.js';
 import {
   expectMessageBusResponseContract,
   getLastResponse,
@@ -26,73 +27,15 @@ const UPDATE_HIGHLIGHTS_CONTRACT_FIELDS = [
 const UPDATE_HIGHLIGHTS_SUCCESS_FIELDS = ['success', 'highlightsUpdated', 'highlightCount'];
 const UPDATE_HIGHLIGHTS_ERROR_FIELDS = ['success', 'error'];
 
-const mockInjectionService = {
-  __esModule: true,
-  isRestrictedInjectionUrl: jest.fn(),
-};
-
-const mockSecurityUtils = {
-  __esModule: true,
-  validateContentScriptRequest: jest.fn(),
-  validateInternalRequest: jest.fn(),
-};
-
-const mockApiErrorSanitizer = {
-  __esModule: true,
-  sanitizeApiError: jest.fn(),
-};
-
-const mockErrorHandler = {
-  __esModule: true,
-  ErrorHandler: {
-    formatUserMessage: jest.fn(),
-  },
-};
-
-const mockUrlUtils = {
-  __esModule: true,
-  normalizeUrl: jest.fn(url => url),
-  computeStableUrl: jest.fn(url => url),
-  resolveStorageUrl: jest.fn(url => url),
-};
-
-const mockNotionAuth = {
-  __esModule: true,
-  getActiveNotionToken: jest.fn(),
-  ensureNotionApiKey: jest.fn(),
-};
-
-const mockLogSanitizer = {
-  __esModule: true,
-  sanitizeUrlForLogging: jest.fn(url => url),
-};
-
-if (process.env.NODE_OPTIONS?.includes('--experimental-vm-modules')) {
-  jest.unstable_mockModule(
-    '../../../../scripts/background/services/InjectionService.js',
-    () => mockInjectionService
-  );
-  jest.unstable_mockModule('../../../../scripts/utils/securityUtils.js', () => mockSecurityUtils);
-  jest.unstable_mockModule(
-    '../../../../scripts/utils/ApiErrorSanitizer.js',
-    () => mockApiErrorSanitizer
-  );
-  jest.unstable_mockModule('../../../../scripts/utils/ErrorHandler.js', () => mockErrorHandler);
-  jest.unstable_mockModule('../../../../scripts/utils/urlUtils.js', () => mockUrlUtils);
-  jest.unstable_mockModule('../../../../scripts/utils/notionAuth.js', () => mockNotionAuth);
-  jest.unstable_mockModule('../../../../scripts/utils/LogSanitizer.js', () => mockLogSanitizer);
-} else {
-  jest.mock(
-    '../../../../scripts/background/services/InjectionService.js',
-    () => mockInjectionService
-  );
-  jest.mock('../../../../scripts/utils/securityUtils.js', () => mockSecurityUtils);
-  jest.mock('../../../../scripts/utils/ApiErrorSanitizer.js', () => mockApiErrorSanitizer);
-  jest.mock('../../../../scripts/utils/ErrorHandler.js', () => mockErrorHandler);
-  jest.mock('../../../../scripts/utils/urlUtils.js', () => mockUrlUtils);
-  jest.mock('../../../../scripts/utils/notionAuth.js', () => mockNotionAuth);
-  jest.mock('../../../../scripts/utils/LogSanitizer.js', () => mockLogSanitizer);
-}
+const {
+  mockInjectionService,
+  mockSecurityUtils,
+  mockApiErrorSanitizer,
+  mockErrorHandler,
+  mockUrlUtils,
+  mockNotionAuth,
+  mockLogSanitizer,
+} = setupHighlightHandlersMocks();
 
 beforeAll(async () => {
   ({ createHighlightHandlers } =
@@ -111,7 +54,7 @@ function createSender({
 }
 
 function resetHighlightContractMocks() {
-  jest.resetAllMocks();
+  vi.resetAllMocks();
 }
 
 function configureDefaultHighlightContractMocks() {
@@ -140,33 +83,33 @@ function configureDefaultHighlightContractMocks() {
 function createHighlightContractMockServices() {
   return {
     notionService: {
-      updateHighlightsSection: jest.fn(),
+      updateHighlightsSection: vi.fn(),
     },
     storageService: {
-      getSavedPageData: jest.fn(),
-      getConfig: jest.fn(),
-      clearNotionStateWithRetry: jest.fn().mockResolvedValue({ cleared: true, attempts: 1 }),
+      getSavedPageData: vi.fn(),
+      getConfig: vi.fn(),
+      clearNotionStateWithRetry: vi.fn().mockResolvedValue({ cleared: true, attempts: 1 }),
     },
     tabService: {
-      resolveTabUrl: jest.fn().mockImplementation((_tabId, url) =>
+      resolveTabUrl: vi.fn().mockImplementation((_tabId, url) =>
         Promise.resolve({
           stableUrl: url,
           originalUrl: url,
           migrated: false,
         })
       ),
-      confirmRemotePageMissing: jest
+      confirmRemotePageMissing: vi
         .fn()
         .mockReturnValue({ shouldDelete: false, deletionPending: true }),
-      resetRemotePageMissingState: jest
+      resetRemotePageMissingState: vi
         .fn()
         .mockReturnValue({ shouldDelete: false, deletionPending: false }),
     },
     migrationService: {
-      migrateStorageKey: jest.fn().mockResolvedValue(false),
+      migrateStorageKey: vi.fn().mockResolvedValue(false),
     },
     injectionService: {
-      collectHighlights: jest.fn().mockResolvedValue([{ text: 'hi' }]),
+      collectHighlights: vi.fn().mockResolvedValue([{ text: 'hi' }]),
     },
   };
 }
@@ -175,23 +118,14 @@ function installHighlightContractChromeMock() {
   globalThis.chrome = {
     runtime: { id: TEST_EXTENSION_ID, lastError: null },
     tabs: {
-      query: jest.fn().mockResolvedValue([{ id: TEST_TAB_ID, url: TEST_URL }]),
-      sendMessage: jest.fn(),
+      query: vi.fn().mockResolvedValue([{ id: TEST_TAB_ID, url: TEST_URL }]),
+      sendMessage: vi.fn(),
     },
   };
 }
 
 function installHighlightContractLoggerMock() {
-  globalThis.Logger = {
-    log: jest.fn(),
-    debug: jest.fn(),
-    info: jest.fn(),
-    warn: jest.fn(),
-    error: jest.fn(),
-    success: jest.fn(),
-    start: jest.fn(),
-    ready: jest.fn(),
-  };
+  globalThis.Logger = createLoggerMock();
 }
 
 function expectHighlightResponseContract(actionName, declaredFields, response, actualFields) {
@@ -290,13 +224,13 @@ describe('highlightHandlers message_bus.json response contracts', () => {
     request = { highlights: [{ text: 'test' }] },
     sender = createSender(),
   } = {}) {
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
     await handlers.syncHighlights(request, sender, sendResponse);
     return sendResponse;
   }
 
   async function executeUpdateHighlights() {
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
     await handlers[RUNTIME_ACTIONS.UPDATE_REMOTE_HIGHLIGHTS](
       {},
       { id: TEST_EXTENSION_ID },

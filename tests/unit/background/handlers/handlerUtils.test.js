@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
 import { getActiveTab } from '../../../../scripts/background/handlers/handlerUtils.js';
@@ -7,10 +7,10 @@ import { ERROR_MESSAGES } from '../../../../scripts/config/shared/messages.js';
 
 describe('handlerUtils.getActiveTab', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     globalThis.chrome = {
       tabs: {
-        query: jest.fn(),
+        query: vi.fn(),
       },
     };
   });

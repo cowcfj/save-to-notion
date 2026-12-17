@@ -4,7 +4,7 @@
  */
 
 // Mock Chrome APIs
-const mockChrome = require('../../mocks/chrome.cjs');
+import mockChrome from '../../mocks/chrome.mjs';
 
 let buildNotionPageResponse;
 let buildOpenPageRequest;
@@ -26,7 +26,7 @@ const NOTION_API_BASE_URL = 'https://api.notion.com/v1';
 const NOTION_VERSION = '2025-09-03';
 
 function createCheckNotionPageExists() {
-  return jest.fn(async (pageId, apiKey) => {
+  return vi.fn(async (pageId, apiKey) => {
     try {
       const response = await fetch(`${NOTION_API_BASE_URL}/pages/${pageId}`, {
         method: 'GET',
@@ -123,7 +123,7 @@ function createHandleCheckNotionPageExistsMessage(checkNotionPageExists) {
 }
 
 function createHandleOpenNotionPage() {
-  return jest.fn((request, sendResponse) => {
+  return vi.fn((request, sendResponse) => {
     try {
       const url = request.url;
 
@@ -164,14 +164,15 @@ globalThis.chrome = mockChrome;
 
 // Mock console methods
 globalThis.console = {
-  log: jest.fn(),
-  error: jest.fn(),
-  warn: jest.fn(),
-  info: jest.fn(),
+  ...console,
+  log: vi.fn(),
+  error: vi.fn(),
+  warn: vi.fn(),
+  info: vi.fn(),
 };
 
 // Mock fetch
-globalThis.fetch = jest.fn();
+globalThis.fetch = vi.fn();
 
 describe('Background Notion Page Operations', () => {
   let checkNotionPageExists = null;
@@ -179,7 +180,7 @@ describe('Background Notion Page Operations', () => {
   let handleOpenNotionPage = null;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     globalThis.fetch.mockClear();
     mockChrome.runtime.lastError = null;
 
@@ -312,7 +313,7 @@ describe('Background Notion Page Operations', () => {
     test('應該成功處理檢查頁面存在的消息', async () => {
       // Arrange
       const request = { pageId: 'test-page-id' };
-      const mockSendResponse = jest.fn();
+      const mockSendResponse = vi.fn();
 
       mockNotionApiToken(mockChrome.storage.sync.get, 'test-api-key');
 
@@ -340,7 +341,7 @@ describe('Background Notion Page Operations', () => {
     test('應該處理缺少 pageId 的請求', async () => {
       // Arrange
       const request = {};
-      const mockSendResponse = jest.fn();
+      const mockSendResponse = vi.fn();
 
       // Act
       await handleCheckNotionPageExistsMessage(request, mockSendResponse);
@@ -355,7 +356,7 @@ describe('Background Notion Page Operations', () => {
     test('應該處理缺少 API Token 的情況', async () => {
       // Arrange
       const request = { pageId: 'test-page-id' };
-      const mockSendResponse = jest.fn();
+      const mockSendResponse = vi.fn();
 
       mockNotionApiToken(mockChrome.storage.sync.get);
 
@@ -372,7 +373,7 @@ describe('Background Notion Page Operations', () => {
     test('應該處理檢查頁面時的異常', async () => {
       // Arrange
       const request = { pageId: 'test-page-id' };
-      const mockSendResponse = jest.fn();
+      const mockSendResponse = vi.fn();
 
       mockNotionApiToken(mockChrome.storage.sync.get, 'test-api-key');
 
@@ -398,7 +399,7 @@ describe('Background Notion Page Operations', () => {
     test('應該成功打開 Notion 頁面', () => {
       // Arrange
       const request = buildOpenPageRequest();
-      const mockSendResponse = jest.fn();
+      const mockSendResponse = vi.fn();
       const mockTab = { id: 123, url: request.url };
 
       mockTabCreationResult(mockChrome.tabs.create, mockTab);
@@ -420,7 +421,7 @@ describe('Background Notion Page Operations', () => {
     test('應該處理缺少 URL 的請求', () => {
       // Arrange
       const request = {};
-      const mockSendResponse = jest.fn();
+      const mockSendResponse = vi.fn();
 
       // Act
       handleOpenNotionPage(request, mockSendResponse);
@@ -435,7 +436,7 @@ describe('Background Notion Page Operations', () => {
     test('應該處理創建標籤頁失敗', () => {
       // Arrange
       const request = buildOpenPageRequest();
-      const mockSendResponse = jest.fn();
+      const mockSendResponse = vi.fn();
 
       mockChrome.runtime.lastError = { message: 'Tab creation failed' };
       mockTabCreationResult(mockChrome.tabs.create, null);
@@ -457,7 +458,7 @@ describe('Background Notion Page Operations', () => {
     test('應該處理異常錯誤', () => {
       // Arrange
       const request = { url: 'https://notion.so/test-page' };
-      const mockSendResponse = jest.fn();
+      const mockSendResponse = vi.fn();
 
       mockChrome.tabs.create.mockImplementation(() => {
         throw new Error('Unexpected error');
@@ -481,7 +482,7 @@ describe('Background Notion Page Operations', () => {
       const pageId = 'test-page-id';
       const apiKey = 'test-api-key';
       const request = { pageId };
-      const mockSendResponse = jest.fn();
+      const mockSendResponse = vi.fn();
       const mockPageData = { id: pageId, object: 'page' };
 
       mockNotionApiToken(mockChrome.storage.sync.get, apiKey);
@@ -515,7 +516,7 @@ describe('Background Notion Page Operations', () => {
       // Arrange
       const url = 'https://notion.so/test-page-123';
       const request = buildOpenPageRequest(url);
-      const mockSendResponse = jest.fn();
+      const mockSendResponse = vi.fn();
       const mockTab = { id: 456, url };
 
       mockChrome.tabs.create.mockImplementation((options, mockCb) => {
@@ -549,7 +550,7 @@ describe('Background Notion Page Operations', () => {
     test('handleOpenNotionPage 應該處理無效 URL', () => {
       // Arrange
       const request = { url: 'invalid-url' };
-      const mockSendResponse = jest.fn();
+      const mockSendResponse = vi.fn();
 
       // 重置 lastError
       mockChrome.runtime.lastError = null;
@@ -573,7 +574,7 @@ describe('Background Notion Page Operations', () => {
     test('應該處理 Chrome API 不可用的情況', () => {
       // Arrange
       const request = { url: 'https://notion.so/test' };
-      const mockSendResponse = jest.fn();
+      const mockSendResponse = vi.fn();
 
       // 模擬 Chrome API 錯誤
       mockChrome.tabs.create.mockImplementation(() => {

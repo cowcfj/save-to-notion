@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
 import {
@@ -53,7 +53,7 @@ describe('saveHandlers status and deletion', () => {
     });
 
     test('checkPageStatus: 緩存有效時應直接返回各個狀態', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const validCacheTime = Date.now();
       context.mockServices.storageService.getSavedPageData.mockResolvedValue({
         notionPageId: 'page-123',
@@ -71,7 +71,7 @@ describe('saveHandlers status and deletion', () => {
     });
 
     test('checkPageStatus: 緩存過期時應調用 API 檢查', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       context.mockServices.storageService.getSavedPageData.mockResolvedValue({
         notionPageId: 'page-123',
         lastVerifiedAt: 0, // Expired
@@ -87,7 +87,7 @@ describe('saveHandlers status and deletion', () => {
     });
 
     test('checkPageStatus: 應接受來自 Content Script (Toolbar) 的請求', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       context.mockServices.storageService.getSavedPageData.mockResolvedValue({
         notionPageId: 'page-123',
         lastVerifiedAt: Date.now(),
@@ -107,7 +107,7 @@ describe('saveHandlers status and deletion', () => {
     const legacyUrl = 'https://example.com/legacy';
     const originalTabUrl = 'https://example.com/legacy';
     const sender = { id: 'mock-extension-id', origin: 'chrome-extension://mock-extension-id' };
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
 
     beforeEach(() => {
       normalizeUrl.mockReturnValue(legacyUrl);
@@ -205,7 +205,7 @@ describe('saveHandlers status and deletion', () => {
     });
 
     it('checkPageStatus 第一次 false 應標記 deletionPending 並保留已保存狀態', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const sender = { id: 'mock-extension-id', tab: { id: 1 } };
       const rawUrl = 'https://example.com';
 
@@ -229,7 +229,7 @@ describe('saveHandlers status and deletion', () => {
     });
 
     it('checkPageStatus 連續第二次 false 才應清理本地狀態', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const sender = { id: 'mock-extension-id', tab: { id: 1 } };
       const rawUrl = 'https://example.com';
 
@@ -251,7 +251,7 @@ describe('saveHandlers status and deletion', () => {
     });
 
     it('checkPageStatus cleanup failure 不應外露，仍應維持 deleted state', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const sender = { id: 'mock-extension-id', tab: { id: 1 } };
       const rawUrl = 'https://example.com';
 
@@ -288,7 +288,7 @@ describe('saveHandlers status and deletion', () => {
     });
 
     it('checkPageStatus cleanup skipped 時不應回報 wasDeleted，應保留最新已保存狀態', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const rawUrl = 'https://www.rapbull.net/posts/2928/long-slug/';
       const stableUrl = 'https://www.rapbull.net/?p=2928';
       const sender = buildContentScriptSender({
@@ -340,7 +340,7 @@ describe('saveHandlers status and deletion', () => {
     });
 
     it('checkPageStatus 刪除確認時應保留原 cleanup key，並以重新解析的 stableUrl 回應', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const rawUrl = 'https://www.rapbull.net/posts/2928/long-slug/';
       const stableUrl = 'https://www.rapbull.net/?p=2928';
       const sender = {
@@ -390,7 +390,7 @@ describe('saveHandlers status and deletion', () => {
     });
 
     it('checkPageStatus 重新解析 cleanup URL 失敗時應記錄原始 Error 並回退既有路徑', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const rawUrl = 'https://www.rapbull.net/posts/2928/long-slug/';
       const refreshError = new Error('refresh stable url failed');
       const sender = {
@@ -444,7 +444,7 @@ describe('saveHandlers status and deletion', () => {
     });
 
     it('checkPageStatus 在 cleanup 後再次查詢，仍應保持未保存狀態', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const rawUrl = 'https://www.rapbull.net/posts/2928/long-slug/';
       const stableUrl = 'https://www.rapbull.net/?p=2928';
       const sender = {
@@ -522,7 +522,7 @@ describe('saveHandlers status and deletion', () => {
         .mockResolvedValueOnce(null)
         .mockResolvedValueOnce(true);
 
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const sender = { id: 'mock-extension-id' };
       await context.handlers.checkPageStatus({ url: 'https://example.com' }, sender, sendResponse);
 
@@ -534,7 +534,7 @@ describe('saveHandlers status and deletion', () => {
       context.mockServices.storageService.getSavedPageData.mockRejectedValue(
         new Error('Fatal Error')
       );
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const sender = { id: 'mock-extension-id' };
       await context.handlers.checkPageStatus({ url: 'https://example.com' }, sender, sendResponse);
       expect(sendResponse).toHaveBeenCalledWith(expect.objectContaining({ success: false }));
@@ -542,7 +542,7 @@ describe('saveHandlers status and deletion', () => {
 
     it('savePage 應在發生意外時返回錯誤', async () => {
       chrome.tabs.query.mockRejectedValue(new Error('Query failed'));
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const sender = { id: 'mock-extension-id' }; // Valid sender ensures validation passes
       await context.handlers.savePage({}, sender, sendResponse);
       expect(sendResponse).toHaveBeenCalledWith(expect.objectContaining({ success: false }));
@@ -556,7 +556,7 @@ describe('saveHandlers status and deletion', () => {
       getActiveNotionToken.mockResolvedValueOnce({ token: null, mode: null });
       chrome.tabs.query.mockResolvedValue([{ id: 1, url: 'https://example.com' }]);
 
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const sender = { id: 'mock-extension-id' };
       await context.handlers.checkPageStatus({ url: 'https://example.com' }, sender, sendResponse);
 
@@ -575,7 +575,7 @@ describe('saveHandlers status and deletion', () => {
       context.mockServices.notionService.checkPageExists.mockResolvedValue(true);
       chrome.tabs.query.mockResolvedValue([{ id: 1, url: 'https://example.com' }]);
 
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const sender = { id: 'mock-extension-id' };
       await context.handlers.checkPageStatus(
         { url: 'https://example.com', forceRefresh: true },

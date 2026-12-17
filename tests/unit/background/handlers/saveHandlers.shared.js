@@ -1,8 +1,8 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 
 const SECURITY_ERROR_MESSAGES = {
   INTERNAL_ONLY: '拒絕訪問：此操作僅限擴充功能內部調用',
@@ -12,7 +12,7 @@ const SECURITY_ERROR_MESSAGES = {
 
 const mockInjectionService = {
   __esModule: true,
-  isRestrictedInjectionUrl: jest.fn(),
+  isRestrictedInjectionUrl: vi.fn(),
 };
 
 function isExtensionSender(sender) {
@@ -60,40 +60,30 @@ function isValidNotionUrlDefault(url) {
 
 const mockSecurityUtils = {
   __esModule: true,
-  validateInternalRequest: jest.fn(validateInternalRequestDefault),
-  validateContentScriptRequest: jest.fn(validateContentScriptRequestDefault),
-  isValidNotionUrl: jest.fn(isValidNotionUrlDefault),
+  validateInternalRequest: vi.fn(validateInternalRequestDefault),
+  validateContentScriptRequest: vi.fn(validateContentScriptRequestDefault),
+  isValidNotionUrl: vi.fn(isValidNotionUrlDefault),
 };
 
 const mockUrlUtils = {
   __esModule: true,
-  normalizeUrl: jest.fn(url => url),
-  resolveStorageUrl: jest.fn(url => url),
+  normalizeUrl: vi.fn(url => url),
+  resolveStorageUrl: vi.fn(url => url),
 };
 
 const mockNotionAuth = {
   __esModule: true,
-  getActiveNotionToken: jest.fn(),
-  ensureNotionApiKey: jest.fn(),
+  getActiveNotionToken: vi.fn(),
+  ensureNotionApiKey: vi.fn(),
 };
 
-if (process.env.NODE_OPTIONS?.includes('--experimental-vm-modules')) {
-  jest.unstable_mockModule(
-    '../../../../scripts/background/services/InjectionService.js',
-    () => mockInjectionService
-  );
-  jest.unstable_mockModule('../../../../scripts/utils/securityUtils.js', () => mockSecurityUtils);
-  jest.unstable_mockModule('../../../../scripts/utils/urlUtils.js', () => mockUrlUtils);
-  jest.unstable_mockModule('../../../../scripts/utils/notionAuth.js', () => mockNotionAuth);
-} else {
-  jest.mock(
-    '../../../../scripts/background/services/InjectionService.js',
-    () => mockInjectionService
-  );
-  jest.mock('../../../../scripts/utils/securityUtils.js', () => mockSecurityUtils);
-  jest.mock('../../../../scripts/utils/urlUtils.js', () => mockUrlUtils);
-  jest.mock('../../../../scripts/utils/notionAuth.js', () => mockNotionAuth);
-}
+vi.doMock(
+  '../../../../scripts/background/services/InjectionService.js',
+  () => mockInjectionService
+);
+vi.doMock('../../../../scripts/utils/securityUtils.js', () => mockSecurityUtils);
+vi.doMock('../../../../scripts/utils/urlUtils.js', () => mockUrlUtils);
+vi.doMock('../../../../scripts/utils/notionAuth.js', () => mockNotionAuth);
 
 let createSaveHandlers;
 let createSaveHandlersHarness;
@@ -108,7 +98,7 @@ export const resolveStorageUrl = mockUrlUtils.resolveStorageUrl;
 export const validateInternalRequest = mockSecurityUtils.validateInternalRequest;
 
 beforeAll(async () => {
-  const chromeMockModule = await import('../../../mocks/chrome.cjs');
+  const chromeMockModule = await import('../../../mocks/chrome.mjs');
   sharedChromeMock = chromeMockModule.default ?? chromeMockModule;
   restoreChromeMock();
   restoreLoggerMock();
@@ -130,24 +120,24 @@ function restoreChromeMock() {
 function restoreLoggerMock() {
   globalThis.console = {
     ...console,
-    log: jest.fn(),
-    warn: jest.fn(),
-    error: jest.fn(),
-    info: jest.fn(),
-    debug: jest.fn(),
+    log: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    info: vi.fn(),
+    debug: vi.fn(),
   };
   globalThis.Logger = {
-    log: jest.fn(),
-    debug: jest.fn(),
-    info: jest.fn(),
-    warn: jest.fn(),
-    error: jest.fn((message, ...args) => {
+    log: vi.fn(),
+    debug: vi.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn((message, ...args) => {
       console.error(`[ERROR] ${message}`, ...args);
     }),
-    success: jest.fn(),
-    start: jest.fn(),
-    ready: jest.fn(),
-    addLogToBuffer: jest.fn(),
+    success: vi.fn(),
+    start: vi.fn(),
+    ready: vi.fn(),
+    addLogToBuffer: vi.fn(),
   };
 }
 
@@ -158,7 +148,7 @@ export function createSaveHandlersTestContext() {
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     restoreChromeMock();
     restoreLoggerMock();
     getActiveNotionToken.mockResolvedValue({ token: 'valid-key', mode: 'manual' });

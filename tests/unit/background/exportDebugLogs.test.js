@@ -13,20 +13,20 @@ beforeAll(async () => {
 
 // Mock Logger
 globalThis.Logger = {
-  debug: jest.fn(),
-  info: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
-  success: jest.fn(),
-  start: jest.fn(),
-  ready: jest.fn(),
+  debug: vi.fn(),
+  info: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+  success: vi.fn(),
+  start: vi.fn(),
+  ready: vi.fn(),
 };
 
 // Mock Chrome API
 globalThis.chrome = {
   runtime: {
     id: 'mock-extension-id',
-    getManifest: jest.fn(() => ({ version: '1.0.0' })),
+    getManifest: vi.fn(() => ({ version: '1.0.0' })),
   },
 };
 
@@ -36,13 +36,13 @@ describe('exportDebugLogs Handler - Error Handling', () => {
 
   beforeEach(() => {
     // 清除 mocks
-    jest.clearAllMocks();
+    vi.clearAllMocks();
 
     // 直接測試 handlers/logHandlers.js 中的 exportDebugLogs
     // 它已經包含 try/catch 區塊
     handler = exportDebugLogs;
 
-    mockSendResponse = jest.fn();
+    mockSendResponse = vi.fn();
   });
 
   describe('成功情況', () => {
@@ -55,7 +55,7 @@ describe('exportDebugLogs Handler - Error Handling', () => {
         count: 0,
       };
 
-      jest.spyOn(LogExporter, 'exportLogs').mockReturnValue(mockResult);
+      vi.spyOn(LogExporter, 'exportLogs').mockReturnValue(mockResult);
 
       const message = { format: 'json' };
       const sender = { id: 'mock-extension-id' };
@@ -76,7 +76,7 @@ describe('exportDebugLogs Handler - Error Handling', () => {
     test('應該捕獲錯誤並返回 success: false', async () => {
       // Arrange
       const errorMessage = 'LogBuffer not initialized';
-      jest.spyOn(LogExporter, 'exportLogs').mockImplementation(() => {
+      vi.spyOn(LogExporter, 'exportLogs').mockImplementation(() => {
         throw new Error(errorMessage);
       });
 
@@ -98,7 +98,7 @@ describe('exportDebugLogs Handler - Error Handling', () => {
 
     test('當錯誤沒有 message 時應使用預設錯誤訊息', async () => {
       // Arrange
-      jest.spyOn(LogExporter, 'exportLogs').mockImplementation(() => {
+      vi.spyOn(LogExporter, 'exportLogs').mockImplementation(() => {
         // 故意拋出缺乏 message 的 Error 對象來測試預設錯誤訊息處理
         const error = new Error('Test error');
         error.message = undefined;
@@ -124,7 +124,7 @@ describe('exportDebugLogs Handler - Error Handling', () => {
     test('應該處理不支援的格式錯誤', async () => {
       // Arrange
       const errorMessage = 'Unsupported format: xml';
-      jest.spyOn(LogExporter, 'exportLogs').mockImplementation(() => {
+      vi.spyOn(LogExporter, 'exportLogs').mockImplementation(() => {
         throw new Error(errorMessage);
       });
 
@@ -148,7 +148,7 @@ describe('exportDebugLogs Handler - Error Handling', () => {
   describe('訊息通道保證', () => {
     test('即使發生錯誤，sendResponse 仍應被調用一次', async () => {
       // Arrange
-      jest.spyOn(LogExporter, 'exportLogs').mockImplementation(() => {
+      vi.spyOn(LogExporter, 'exportLogs').mockImplementation(() => {
         throw new Error('Critical failure');
       });
 
@@ -164,7 +164,7 @@ describe('exportDebugLogs Handler - Error Handling', () => {
 
     test('成功時 sendResponse 應被調用一次', async () => {
       // Arrange
-      jest.spyOn(LogExporter, 'exportLogs').mockReturnValue({
+      vi.spyOn(LogExporter, 'exportLogs').mockReturnValue({
         filename: 'test.json',
         content: '{}',
         mimeType: 'application/json',

@@ -1,11 +1,11 @@
 /*
- * @jest-environment jsdom
- * @jest-environment-options {"url": "https://example.com/"}
+ * @vitest-environment jsdom
+ * @vitest-environment-options {"url": "https://example.com/"}
  *
  * TabService status update tests
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 import {
   buildHighlight,
   buildPageRecord,
@@ -35,14 +35,14 @@ describe('TabService status updates', () => {
     originalUrl = 'https://example.com/long-path',
     hasStableUrl = true,
   } = {}) => {
-    service.resolveTabUrl = jest.fn().mockResolvedValue({
+    service.resolveTabUrl = vi.fn().mockResolvedValue({
       stableUrl,
       originalUrl,
       hasStableUrl,
     });
-    service._verifyAndUpdateStatus = jest.fn().mockResolvedValue();
-    service._getHighlightsFromStorage = jest.fn().mockResolvedValue(null);
-    jest.spyOn(service, 'migrateLegacyHighlights').mockResolvedValue();
+    service._verifyAndUpdateStatus = vi.fn().mockResolvedValue();
+    service._getHighlightsFromStorage = vi.fn().mockResolvedValue(null);
+    vi.spyOn(service, 'migrateLegacyHighlights').mockResolvedValue();
   };
 
   const buildStablePageEvidence = (
@@ -77,7 +77,7 @@ describe('TabService status updates', () => {
     });
 
     it('should call restricted URL dependency with the service context', async () => {
-      service.isRestrictedUrl = jest.fn(function () {
+      service.isRestrictedUrl = vi.fn(function () {
         return this === service;
       });
 
@@ -89,7 +89,7 @@ describe('TabService status updates', () => {
     });
 
     it('should set badge for saved pages', async () => {
-      service.getSavedPageData = jest.fn().mockResolvedValue({
+      service.getSavedPageData = vi.fn().mockResolvedValue({
         pageId: '123',
         notionPageId: 'notion-123',
         lastVerifiedAt: Date.now(), // 確保在 TTL 內
@@ -106,7 +106,7 @@ describe('TabService status updates', () => {
     });
 
     it('should clear badge for unsaved pages', async () => {
-      service.getSavedPageData = jest.fn().mockResolvedValue(null);
+      service.getSavedPageData = vi.fn().mockResolvedValue(null);
       chrome.storage.local.get.mockImplementation(_keys => Promise.resolve({}));
 
       await service.updateTabStatus(1, 'https://example.com');
@@ -115,7 +115,7 @@ describe('TabService status updates', () => {
     });
 
     it('_verifyAndUpdateStatus clears badge when no saved data exists', async () => {
-      service.getSavedPageData = jest.fn().mockResolvedValue(null);
+      service.getSavedPageData = vi.fn().mockResolvedValue(null);
 
       await service._verifyAndUpdateStatus(1, 'https://example.com/missing');
 
@@ -129,7 +129,7 @@ describe('TabService status updates', () => {
         notionPageId: 'page-123',
         lastVerifiedAt: Date.now(),
       };
-      service.getSavedPageData = jest.fn().mockResolvedValue(savedData);
+      service.getSavedPageData = vi.fn().mockResolvedValue(savedData);
 
       await service._verifyAndUpdateStatus(1, 'https://example.com/cached');
 
@@ -140,7 +140,7 @@ describe('TabService status updates', () => {
 
     it('should inject bundle for auto-restore when highlights exist', async () => {
       // Mock highlights 存在
-      service.getSavedPageData = jest.fn().mockResolvedValue(null);
+      service.getSavedPageData = vi.fn().mockResolvedValue(null);
       chrome.storage.local.get.mockImplementation(_keys =>
         Promise.resolve({ 'highlights_https://example.com': [{ id: '1' }] })
       );
@@ -157,21 +157,21 @@ describe('TabService status updates', () => {
     });
 
     it('should normalize originalUrl when creating fallback url_alias key', async () => {
-      service.resolveTabUrl = jest.fn().mockResolvedValue({
+      service.resolveTabUrl = vi.fn().mockResolvedValue({
         stableUrl: 'https://example.com/stable',
         originalUrl: 'https://example.com/original/?utm_source=fb#frag',
         hasStableUrl: true,
       });
-      service._verifyAndUpdateStatus = jest.fn().mockResolvedValue();
-      service._getHighlightsFromStorage = jest
+      service._verifyAndUpdateStatus = vi.fn().mockResolvedValue();
+      service._getHighlightsFromStorage = vi
         .fn()
         .mockResolvedValueOnce(null)
         .mockResolvedValueOnce([{ id: '1' }]);
-      service._waitForTabCompilation = jest
+      service._waitForTabCompilation = vi
         .fn()
         .mockResolvedValue({ id: 1, status: 'complete', url: 'https://example.com/stable' });
-      service._sendStableUrl = jest.fn();
-      service.normalizeUrl = jest.fn(url => url.replace('/?utm_source=fb#frag', ''));
+      service._sendStableUrl = vi.fn();
+      service.normalizeUrl = vi.fn(url => url.replace('/?utm_source=fb#frag', ''));
 
       // Phase 4 (tighten)：alias 寫入需 stableUrl 已有有效 evidence；seed page_<stable> 含 highlights
       chrome.storage.local.get.mockResolvedValue({
@@ -280,7 +280,7 @@ describe('TabService status updates', () => {
 
       // Phase 4 follow-up（2026-05-03 plan §4）：顯式 mock chrome.storage.local.get,
       // 提供 stableUrl 的 page_* evidence,讓 _persistUrlAliasIfNeeded 真的走到 set 寫入路徑。
-      // 不再依賴前一 test 的 mockResolvedValue 殘留（jest.clearAllMocks 不清 implementation,
+      // 不再依賴前一 test 的 mockResolvedValue 殘留（vi.clearAllMocks 不清 implementation,
       // 順序變動會讓本 test 偷偷走到 throw catch 路徑而非真的等 set 完成）。
       chrome.storage.local.get.mockResolvedValue(buildStablePageEvidence());
 
@@ -350,7 +350,7 @@ describe('TabService status updates', () => {
       // 驗證 fallback 資料命中時確實回傳 highlights（功能正確性）
       const highlights = [{ id: 'fallback-highlight' }];
 
-      service._getHighlightsFromStorage = jest
+      service._getHighlightsFromStorage = vi
         .fn()
         .mockResolvedValueOnce(null)
         .mockResolvedValueOnce(highlights);
@@ -436,7 +436,7 @@ describe('TabService status updates', () => {
     it('[REGRESSION] fallback 命中 page_<originalUrl> 時，不應立即補寫 url_alias', async () => {
       const highlights = [{ id: 'regression-no-alias' }];
 
-      service._getHighlightsFromStorage = jest
+      service._getHighlightsFromStorage = vi
         .fn()
         .mockResolvedValueOnce(null) // stableUrl miss
         .mockResolvedValueOnce(highlights); // originalUrl hit
@@ -455,8 +455,8 @@ describe('TabService status updates', () => {
       const originalUrl = 'https://example.com/articles/slug';
       const stableUrl = 'https://example.com/?p=2928';
 
-      service.getSavedPageData = jest.fn().mockResolvedValue(null);
-      service.resolveTabUrl = jest
+      service.getSavedPageData = vi.fn().mockResolvedValue(null);
+      service.resolveTabUrl = vi
         .fn()
         .mockResolvedValueOnce({
           stableUrl: originalUrl,
@@ -500,7 +500,7 @@ describe('TabService status updates', () => {
       const originalUrl = 'https://example.com/posts/long-title';
       const stableUrl = 'https://example.com/?p=123';
 
-      service.resolveTabUrl = jest
+      service.resolveTabUrl = vi
         .fn()
         .mockResolvedValueOnce({
           stableUrl: originalUrl,
@@ -512,7 +512,7 @@ describe('TabService status updates', () => {
           originalUrl,
           hasStableUrl: true,
         });
-      service.getSavedPageData = jest.fn().mockImplementation(url => {
+      service.getSavedPageData = vi.fn().mockImplementation(url => {
         if (url === originalUrl || url === stableUrl) {
           return Promise.resolve(null);
         }
@@ -545,10 +545,10 @@ describe('TabService status updates', () => {
     });
 
     it('should call migrateLegacyHighlights when no highlights exist', async () => {
-      service.getSavedPageData = jest.fn().mockResolvedValue(null);
+      service.getSavedPageData = vi.fn().mockResolvedValue(null);
       chrome.storage.local.get.mockImplementation(_keys => Promise.resolve({}));
 
-      const migrateSpy = jest.spyOn(service, 'migrateLegacyHighlights').mockResolvedValue();
+      const migrateSpy = vi.spyOn(service, 'migrateLegacyHighlights').mockResolvedValue();
 
       await service.updateTabStatus(1, 'https://example.com');
 
@@ -563,15 +563,15 @@ describe('TabService status updates', () => {
       // Bug：v2.68.0 加入 Floating Rail 後，TabService 在 `if (!highlights)` 分支
       // 直接 return，導致全新網頁從未注入 content.bundle.js，rail 永遠不出現。
       // 修復：在無 highlights 分支內仍判斷 floatingRailEnabled，預設啟用即注入 bundle。
-      service.getSavedPageData = jest.fn().mockResolvedValue(null);
+      service.getSavedPageData = vi.fn().mockResolvedValue(null);
       chrome.storage.local.get.mockImplementation(_keys => Promise.resolve({}));
-      chrome.storage.sync.get = jest.fn().mockResolvedValue({}); // 未設定 = 預設啟用
+      chrome.storage.sync.get = vi.fn().mockResolvedValue({}); // 未設定 = 預設啟用
       chrome.tabs.get.mockResolvedValue({
         id: 1,
         status: 'complete',
         url: 'https://example.com',
       });
-      jest.spyOn(service, 'migrateLegacyHighlights').mockResolvedValue();
+      vi.spyOn(service, 'migrateLegacyHighlights').mockResolvedValue();
 
       await service.updateTabStatus(1, 'https://example.com');
 
@@ -579,10 +579,10 @@ describe('TabService status updates', () => {
     });
 
     it('[REGRESSION] floatingRailEnabled=false 時，無歷史標註頁面不應注入 bundle', async () => {
-      service.getSavedPageData = jest.fn().mockResolvedValue(null);
+      service.getSavedPageData = vi.fn().mockResolvedValue(null);
       chrome.storage.local.get.mockImplementation(_keys => Promise.resolve({}));
-      chrome.storage.sync.get = jest.fn().mockResolvedValue({ floatingRailEnabled: false });
-      jest.spyOn(service, 'migrateLegacyHighlights').mockResolvedValue();
+      chrome.storage.sync.get = vi.fn().mockResolvedValue({ floatingRailEnabled: false });
+      vi.spyOn(service, 'migrateLegacyHighlights').mockResolvedValue();
 
       await service.updateTabStatus(1, 'https://example.com');
 
@@ -591,7 +591,7 @@ describe('TabService status updates', () => {
 
     it('should handle ensureBundleInjected rejection gracefully', async () => {
       // Arrange: 模擬 highlights 存在
-      service.getSavedPageData = jest.fn().mockResolvedValue(null);
+      service.getSavedPageData = vi.fn().mockResolvedValue(null);
       chrome.storage.local.get.mockImplementation(_keys =>
         Promise.resolve({ 'highlights_https://example.com': [{ id: '1' }] })
       );
@@ -620,7 +620,7 @@ describe('TabService status updates', () => {
 
     it('should handle errors gracefully', async () => {
       // 確保 getSavedPageData 拋出錯誤
-      service.getSavedPageData = jest.fn().mockRejectedValue(new Error('Storage error'));
+      service.getSavedPageData = vi.fn().mockRejectedValue(new Error('Storage error'));
 
       await service.updateTabStatus(1, 'https://example.com');
 

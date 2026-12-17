@@ -1,11 +1,11 @@
 /*
- * @jest-environment jsdom
- * @jest-environment-options {"url": "https://example.com/"}
+ * @vitest-environment jsdom
+ * @vitest-environment-options {"url": "https://example.com/"}
  *
  * TabService verification and deletion confirmation tests
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 import { createTabService, mockLogger, resetTabServiceTestState } from './tabServiceTestHarness.js';
 
 describe('TabService verification and deletion confirmation', () => {
@@ -25,13 +25,13 @@ describe('TabService verification and deletion confirmation', () => {
         lastVerifiedAt: Date.now() - 70_000, // 超過 60s
         ...overrides,
       };
-      service.getSavedPageData = jest.fn().mockResolvedValue(expiredData);
+      service.getSavedPageData = vi.fn().mockResolvedValue(expiredData);
       return expiredData;
     };
 
     const mockExpiredPageVerification = pageExists => {
       mockExpiredPageData();
-      service.checkPageExists = jest.fn().mockResolvedValue(pageExists);
+      service.checkPageExists = vi.fn().mockResolvedValue(pageExists);
     };
 
     it('should verify with Notion when cache is expired', async () => {
@@ -63,7 +63,7 @@ describe('TabService verification and deletion confirmation', () => {
 
     it('should preserve saved badge and avoid re-arming deletion when cleanup is skipped', async () => {
       mockExpiredPageVerification(false);
-      service.clearNotionStateWithRetry = jest.fn().mockImplementation(async (_url, options) => {
+      service.clearNotionStateWithRetry = vi.fn().mockImplementation(async (_url, options) => {
         if (options?.expectedPageId === NOTION_PAGE_ID) {
           return {
             cleared: false,
@@ -106,7 +106,7 @@ describe('TabService verification and deletion confirmation', () => {
 
     it('should fallback to cached status if verification fails', async () => {
       mockExpiredPageData({ pageId: '123' });
-      service.checkPageExists = jest.fn().mockRejectedValue(new Error('Notion API Error'));
+      service.checkPageExists = vi.fn().mockRejectedValue(new Error('Notion API Error'));
 
       await service.updateTabStatus(1, TEST_URL);
 
@@ -118,7 +118,7 @@ describe('TabService verification and deletion confirmation', () => {
     it('failed cleanup re-arms pending deletion and keeps a clear failure', async () => {
       mockExpiredPageVerification(false);
       const cleanupError = new Error('cleanup failed');
-      service.clearNotionStateWithRetry = jest.fn().mockResolvedValue({
+      service.clearNotionStateWithRetry = vi.fn().mockResolvedValue({
         cleared: false,
         attempts: 2,
         recovered: false,
@@ -145,7 +145,7 @@ describe('TabService verification and deletion confirmation', () => {
 
     it('existing remote page refreshes verification timestamp and clears pending state', async () => {
       const now = 1_700_000_000_000;
-      jest.spyOn(Date, 'now').mockReturnValue(now);
+      vi.spyOn(Date, 'now').mockReturnValue(now);
       mockExpiredPageVerification(true);
       service.consumeDeletionConfirmation(NOTION_PAGE_ID, false);
 
@@ -166,7 +166,7 @@ describe('TabService verification and deletion confirmation', () => {
       // 情境：用戶使用 OAuth 模式，TabService.getApiKey 錯誤地返回 null
       // 預期行為：pending 狀態應被保留，不應被清除
       mockExpiredPageData();
-      service.getApiKey = jest.fn().mockResolvedValue(null); // 模擬 OAuth 用戶取不到 key
+      service.getApiKey = vi.fn().mockResolvedValue(null); // 模擬 OAuth 用戶取不到 key
 
       // 先模擬 checkPageStatus 已將此頁面標記為 pending
       service.consumeDeletionConfirmation(NOTION_PAGE_ID, false);
@@ -215,12 +215,11 @@ describe('TabService verification and deletion confirmation', () => {
     const WINDOW_MS = 5 * 60 * 1000;
 
     afterEach(() => {
-      jest.restoreAllMocks();
+      vi.restoreAllMocks();
     });
 
     it('confirmRemotePageMissing should treat expired pending deletion as a new first failure', () => {
-      jest
-        .spyOn(Date, 'now')
+      vi.spyOn(Date, 'now')
         .mockReturnValueOnce(1000)
         .mockReturnValueOnce(1000 + WINDOW_MS + 1); // 窗口過期 +1ms
 
@@ -253,7 +252,7 @@ describe('TabService verification and deletion confirmation', () => {
     });
 
     it('confirmRemotePageMissing should delete only on a second false within the confirmation window', () => {
-      jest.spyOn(Date, 'now').mockReturnValue(10_000);
+      vi.spyOn(Date, 'now').mockReturnValue(10_000);
 
       expect(service.confirmRemotePageMissing('page-1')).toEqual({
         shouldDelete: false,
@@ -267,7 +266,7 @@ describe('TabService verification and deletion confirmation', () => {
     });
 
     it('should treat pending deletion state as volatile after service re-instantiation', () => {
-      jest.spyOn(Date, 'now').mockReturnValue(30_000);
+      vi.spyOn(Date, 'now').mockReturnValue(30_000);
 
       expect(service.confirmRemotePageMissing('page-1')).toEqual({
         shouldDelete: false,
@@ -289,7 +288,7 @@ describe('TabService verification and deletion confirmation', () => {
     });
 
     it('consumeDeletionConfirmation should remain backward compatible', () => {
-      jest.spyOn(Date, 'now').mockReturnValue(20_000);
+      vi.spyOn(Date, 'now').mockReturnValue(20_000);
 
       expect(service.consumeDeletionConfirmation('page-1', false)).toEqual({
         shouldDelete: false,

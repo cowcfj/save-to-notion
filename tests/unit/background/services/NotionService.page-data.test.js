@@ -1,48 +1,9 @@
 // NotionService.page-data.test.js
 // 1. Mocks MUST be at the very top
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
+import { createTestLoggerMock, registerNotionServiceMocks } from './serviceTestSupport.js';
 
-const createTestLoggerMock = (overrides = {}) => ({
-  debugEnabled: false,
-  success: jest.fn(),
-  start: jest.fn(),
-  ready: jest.fn(),
-  info: jest.fn(),
-  debug: jest.fn(),
-  log: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
-  getBuffer: jest.fn(() => []),
-  addLogToBuffer: jest.fn(),
-  ...overrides,
-});
-
-const mockGetActiveNotionToken = jest.fn();
-const mockRefreshOAuthToken = jest.fn();
-
-jest.mock('../../../../scripts/utils/Logger.js', () => ({
-  __esModule: true,
-  default: createTestLoggerMock({
-    debugEnabled: true,
-  }),
-}));
-
-jest.mock('../../../../scripts/utils/notionAuth.js', () => ({
-  getActiveNotionToken: mockGetActiveNotionToken,
-  refreshOAuthToken: mockRefreshOAuthToken,
-}));
-
-if (typeof jest.unstable_mockModule === 'function') {
-  jest.unstable_mockModule('../../../../scripts/utils/Logger.js', () => ({
-    default: createTestLoggerMock({
-      debugEnabled: true,
-    }),
-  }));
-  jest.unstable_mockModule('../../../../scripts/utils/notionAuth.js', () => ({
-    getActiveNotionToken: mockGetActiveNotionToken,
-    refreshOAuthToken: mockRefreshOAuthToken,
-  }));
-}
+registerNotionServiceMocks({ includeNamedLoggerExports: false });
 
 let NotionService;
 let CONTENT_QUALITY;
@@ -85,14 +46,14 @@ describe('NotionService - Page Data and Request Body', () => {
   const originalFetch = globalThis.fetch;
 
   beforeEach(() => {
-    jest.useFakeTimers();
-    jest.clearAllMocks();
+    vi.useFakeTimers();
+    vi.clearAllMocks();
     getActiveNotionToken.mockResolvedValue({ token: 'test-api-key', mode: 'manual' });
     refreshOAuthToken.mockResolvedValue(null);
     mockLogger = createTestLoggerMock({
       debugEnabled: true,
     });
-    globalThis.fetch = jest.fn().mockResolvedValue(mockFetchResponse);
+    globalThis.fetch = vi.fn().mockResolvedValue(mockFetchResponse);
 
     service = new NotionService({
       apiKey: 'test-api-key',
@@ -102,7 +63,7 @@ describe('NotionService - Page Data and Request Body', () => {
 
   afterEach(() => {
     globalThis.fetch = originalFetch;
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   const buildPageData = (overrides = {}) => service.buildPageData(buildPageDataOptions(overrides));

@@ -114,10 +114,10 @@ describe('ImageService', () => {
   let mockLogger = null;
 
   beforeEach(() => {
-    mockValidator = jest.fn(url => url.endsWith('.jpg'));
+    mockValidator = vi.fn(url => url.endsWith('.jpg'));
     mockLogger = {
-      warn: jest.fn(),
-      error: jest.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
     };
     service = new ImageService({
       maxCacheSize: 10,
@@ -129,7 +129,7 @@ describe('ImageService', () => {
 
   afterEach(() => {
     service.stopCleanupTask();
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   describe('isValidImageUrl', () => {
@@ -159,17 +159,17 @@ describe('ImageService', () => {
 
       // 1. 初始添加 (T=0)
       const startTime = Date.now();
-      jest.spyOn(Date, 'now').mockReturnValue(startTime);
+      vi.spyOn(Date, 'now').mockReturnValue(startTime);
       service.isValidImageUrl(url);
 
       // 2. 模擬快過期時訪問 (T=900) - 這會更新 accessOrder 但不應更新 cache.timestamp
-      jest.spyOn(Date, 'now').mockReturnValue(startTime + 900);
+      vi.spyOn(Date, 'now').mockReturnValue(startTime + 900);
       service.isValidImageUrl(url);
 
       // 3. 模擬過期時間點 (T=1100)
       // 依據創建時間(T=0)，現在(T=1100)已過期 (>1000)
       // 但依據訪問時間(T=900)，現在還沒過期 (1100-900 = 200 < 1000)
-      jest.spyOn(Date, 'now').mockReturnValue(startTime + 1100);
+      vi.spyOn(Date, 'now').mockReturnValue(startTime + 1100);
       service.cache.cleanupExpired();
 
       // 如果邏輯錯誤（使用訪問時間），這裡會是 true
@@ -213,7 +213,7 @@ describe('ImageService', () => {
 
   describe('setValidator', () => {
     it('應該允許動態設置驗證器', () => {
-      const newValidator = jest.fn(() => true);
+      const newValidator = vi.fn(() => true);
       service.setValidator(newValidator);
 
       service.isValidImageUrl('https://example.com/new.png');
@@ -246,7 +246,7 @@ describe('ImageService', () => {
 
   describe('cleanup task', () => {
     it('應該啟動和停止清理任務', () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
 
       service.startCleanupTask(1000);
       expect(service.cleanupIntervalId).not.toBeNull();
@@ -254,7 +254,7 @@ describe('ImageService', () => {
       service.stopCleanupTask();
       expect(service.cleanupIntervalId).toBeNull();
 
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
 
     it('不應重複啟動清理任務', () => {

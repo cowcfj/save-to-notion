@@ -1,3 +1,35 @@
+import { vi } from 'vitest';
+import loggerMockHelpers from '../../../helpers/loggerMock.cjs';
+
+const { createLoggerMock } = loggerMockHelpers;
+
+export const createTestLoggerMock = createLoggerMock;
+
+export const registerNotionServiceMocks = ({
+  includeNotionAuth = true,
+  includeNamedLoggerExports = true,
+} = {}) => {
+  vi.doMock('../../../../scripts/utils/Logger.js', () => {
+    const loggerMock = createLoggerMock({ debugEnabled: true });
+    return includeNamedLoggerExports
+      ? { default: loggerMock, ...loggerMock }
+      : { default: loggerMock };
+  });
+
+  if (!includeNotionAuth) {
+    return {};
+  }
+
+  const mockGetActiveNotionToken = vi.fn();
+  const mockRefreshOAuthToken = vi.fn();
+  vi.doMock('../../../../scripts/utils/notionAuth.js', () => ({
+    getActiveNotionToken: mockGetActiveNotionToken,
+    refreshOAuthToken: mockRefreshOAuthToken,
+  }));
+
+  return { mockGetActiveNotionToken, mockRefreshOAuthToken };
+};
+
 export {
   buildSavedPageData,
   buildHighlight,

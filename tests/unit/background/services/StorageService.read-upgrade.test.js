@@ -44,8 +44,8 @@ describe('StorageService - Read Write Upgrade', () => {
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
-    jest.restoreAllMocks();
+    vi.clearAllMocks();
+    vi.restoreAllMocks();
   });
 
   describe('getSavedPageData', () => {
@@ -99,7 +99,7 @@ describe('StorageService - Read Write Upgrade', () => {
     };
 
     const mockNow = now => {
-      jest.spyOn(Date, 'now').mockReturnValue(now);
+      vi.spyOn(Date, 'now').mockReturnValue(now);
     };
 
     const mockUpgradeWriteFailure = message => {
@@ -133,7 +133,7 @@ describe('StorageService - Read Write Upgrade', () => {
         return;
       }
 
-      jest.spyOn(Math, 'random').mockReturnValue(random);
+      vi.spyOn(Math, 'random').mockReturnValue(random);
     };
 
     const seedOptionalFailedUpgradeAttempt = ({ normalizedUrl, now, retryState }) => {
@@ -642,7 +642,7 @@ describe('StorageService - Read Write Upgrade', () => {
     it('應該在刪除舊 saved_* key 失敗時記錄 debug 日誌', async () => {
       mockStorage.local.get.mockResolvedValue({});
       mockStorage.local.remove.mockRejectedValue(new Error('Remove failed'));
-      mockLogger.debug = jest.fn();
+      mockLogger.debug = vi.fn();
 
       const data = { title: 'Test Page', pageId: 'page-123' };
       await service.setSavedPageData('https://example.com/page', data);

@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 
 let buildContentScriptGuardMeta;
 let buildInternalGuardMeta;
@@ -13,30 +13,30 @@ let ERROR_MESSAGES;
 
 const mockSecurityUtils = {
   __esModule: true,
-  validateInternalRequest: jest.fn(),
-  isValidUrl: jest.fn(url => typeof url === 'string' && url.startsWith('https://')),
+  validateInternalRequest: vi.fn(),
+  isValidUrl: vi.fn(url => typeof url === 'string' && url.startsWith('https://')),
 };
 
 const mockApiErrorSanitizer = {
   __esModule: true,
-  sanitizeApiError: jest.fn(),
+  sanitizeApiError: vi.fn(),
 };
 
 const mockLogSanitizer = {
   __esModule: true,
-  sanitizeUrlForLogging: jest.fn(url => `safe:${url}`),
+  sanitizeUrlForLogging: vi.fn(url => `safe:${url}`),
 };
 
 const mockErrorHandler = {
   __esModule: true,
   ErrorHandler: {
-    formatUserMessage: jest.fn(),
+    formatUserMessage: vi.fn(),
   },
 };
 
 const mockUrlUtils = {
   __esModule: true,
-  computeStableUrl: jest.fn(),
+  computeStableUrl: vi.fn(),
 };
 
 const { isValidUrl, validateInternalRequest } = mockSecurityUtils;
@@ -45,22 +45,11 @@ const { sanitizeUrlForLogging } = mockLogSanitizer;
 const { ErrorHandler } = mockErrorHandler;
 const { computeStableUrl } = mockUrlUtils;
 
-if (process.env.NODE_OPTIONS?.includes('--experimental-vm-modules')) {
-  jest.unstable_mockModule('../../../../scripts/utils/securityUtils.js', () => mockSecurityUtils);
-  jest.unstable_mockModule(
-    '../../../../scripts/utils/ApiErrorSanitizer.js',
-    () => mockApiErrorSanitizer
-  );
-  jest.unstable_mockModule('../../../../scripts/utils/LogSanitizer.js', () => mockLogSanitizer);
-  jest.unstable_mockModule('../../../../scripts/utils/ErrorHandler.js', () => mockErrorHandler);
-  jest.unstable_mockModule('../../../../scripts/utils/urlUtils.js', () => mockUrlUtils);
-} else {
-  jest.mock('../../../../scripts/utils/securityUtils.js', () => mockSecurityUtils);
-  jest.mock('../../../../scripts/utils/ApiErrorSanitizer.js', () => mockApiErrorSanitizer);
-  jest.mock('../../../../scripts/utils/LogSanitizer.js', () => mockLogSanitizer);
-  jest.mock('../../../../scripts/utils/ErrorHandler.js', () => mockErrorHandler);
-  jest.mock('../../../../scripts/utils/urlUtils.js', () => mockUrlUtils);
-}
+vi.doMock('../../../../scripts/utils/securityUtils.js', () => mockSecurityUtils);
+vi.doMock('../../../../scripts/utils/ApiErrorSanitizer.js', () => mockApiErrorSanitizer);
+vi.doMock('../../../../scripts/utils/LogSanitizer.js', () => mockLogSanitizer);
+vi.doMock('../../../../scripts/utils/ErrorHandler.js', () => mockErrorHandler);
+vi.doMock('../../../../scripts/utils/urlUtils.js', () => mockUrlUtils);
 
 beforeAll(async () => {
   ({
@@ -79,10 +68,10 @@ beforeAll(async () => {
 
 describe('handlerGuard', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     globalThis.Logger = {
-      warn: jest.fn(),
-      error: jest.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
     };
     computeStableUrl.mockReturnValue(null);
   });
@@ -141,7 +130,7 @@ describe('handlerGuard', () => {
     it('記錄安全性阻擋並送出 validation error', () => {
       const validationError = { success: false, error: '拒絕訪問' };
       const logMeta = { action: 'migration_execute', error: validationError.error };
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       sendGuardFailure(validationError, sendResponse, logMeta);
 
@@ -234,7 +223,7 @@ describe('handlerGuard', () => {
   describe('sendStandardHandlerError', () => {
     it('沿用 migration family 標準錯誤處理流程', () => {
       const error = new Error('raw token leak');
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       sanitizeApiError.mockReturnValue('safe-message');
       ErrorHandler.formatUserMessage.mockReturnValue('formatted-message');
@@ -262,7 +251,7 @@ describe('handlerGuard', () => {
 
     it('不會把 raw error.message 寫進 log', () => {
       const error = new Error('Bearer secret-token-abc-xyz');
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       sanitizeApiError.mockReturnValue('Authentication Error');
       ErrorHandler.formatUserMessage.mockReturnValue('formatted');
@@ -310,7 +299,7 @@ describe('handlerGuard', () => {
 
   describe('clearLegacyKeysWithStable', () => {
     it('原 URL 等於 stable URL 時只清理一次', async () => {
-      const storageService = { clearLegacyKeys: jest.fn().mockResolvedValue() };
+      const storageService = { clearLegacyKeys: vi.fn().mockResolvedValue() };
       computeStableUrl.mockReturnValue('https://example.com/article');
 
       await clearLegacyKeysWithStable(storageService, 'https://example.com/article');
@@ -320,7 +309,7 @@ describe('handlerGuard', () => {
     });
 
     it('原 URL 不等於 stable URL 時清理兩個 key', async () => {
-      const storageService = { clearLegacyKeys: jest.fn().mockResolvedValue() };
+      const storageService = { clearLegacyKeys: vi.fn().mockResolvedValue() };
       computeStableUrl.mockReturnValue('https://example.com/stable');
 
       await clearLegacyKeysWithStable(storageService, 'https://example.com/original');
@@ -331,7 +320,7 @@ describe('handlerGuard', () => {
     });
 
     it('stable URL falsy 時只清理原 URL', async () => {
-      const storageService = { clearLegacyKeys: jest.fn().mockResolvedValue() };
+      const storageService = { clearLegacyKeys: vi.fn().mockResolvedValue() };
       computeStableUrl.mockReturnValue(null);
 
       await clearLegacyKeysWithStable(storageService, 'https://example.com/original');
