@@ -474,10 +474,49 @@ describe('Background Script Lifecycle', () => {
       expect(underlyingStorageMocks.setSavedPageData).toHaveBeenCalledWith('url5', { data: 1 });
     });
 
+    function resolveDirtyTrackedStorageMethod(methodName) {
+      switch (methodName) {
+        case 'savePageDataAndHighlights': {
+          return {
+            invoke: (...args) => storageServiceMock.savePageDataAndHighlights(...args),
+            underlyingMock: underlyingStorageMocks.savePageDataAndHighlights,
+          };
+        }
+        case 'updateHighlights': {
+          return {
+            invoke: (...args) => storageServiceMock.updateHighlights(...args),
+            underlyingMock: underlyingStorageMocks.updateHighlights,
+          };
+        }
+        case 'setSavedPageData': {
+          return {
+            invoke: (...args) => storageServiceMock.setSavedPageData(...args),
+            underlyingMock: underlyingStorageMocks.setSavedPageData,
+          };
+        }
+        case 'clearPageState': {
+          return {
+            invoke: (...args) => storageServiceMock.clearPageState(...args),
+            underlyingMock: underlyingStorageMocks.clearPageState,
+          };
+        }
+        case 'clearNotionState': {
+          return {
+            invoke: (...args) => storageServiceMock.clearNotionState(...args),
+            underlyingMock: underlyingStorageMocks.clearNotionState,
+          };
+        }
+        default: {
+          throw new Error(`Unsupported dirty-tracked storage method: ${methodName}`);
+        }
+      }
+    }
+
     async function expectDirtyTrackingForward({ methodName, args }) {
+      const { invoke, underlyingMock } = resolveDirtyTrackedStorageMethod(methodName);
       markDriveDirtyMock.mockClear();
-      await storageServiceMock[methodName](...args);
-      expect(underlyingStorageMocks[methodName]).toHaveBeenCalledWith(...args);
+      await invoke(...args);
+      expect(underlyingMock).toHaveBeenCalledWith(...args);
       expect(markDriveDirtyMock).toHaveBeenCalled();
     }
 
