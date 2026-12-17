@@ -18,17 +18,22 @@ export function createPerformanceLoggerMock(overrides = {}) {
 }
 
 export function capturePerformanceGlobals() {
-  return Object.fromEntries(
-    [
-      'Image',
-      'performance',
-      'requestIdleCallback',
-      'requestAnimationFrame',
-      'cancelIdleCallback',
-      'Logger',
-      'chrome',
-    ].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)])
-  );
+  return {
+    globals: Object.fromEntries(
+      [
+        'Image',
+        'performance',
+        'requestIdleCallback',
+        'requestAnimationFrame',
+        'cancelIdleCallback',
+        'Logger',
+        'chrome',
+        'window',
+        'document',
+      ].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)])
+    ),
+    documentBodyHtml: globalThis.document?.body?.innerHTML,
+  };
 }
 
 export function restorePerformanceGlobals(state) {
@@ -40,8 +45,11 @@ export function restorePerformanceGlobals(state) {
     Object.defineProperty(globalThis, key, descriptor);
   };
 
-  for (const [key, descriptor] of Object.entries(state)) {
+  for (const [key, descriptor] of Object.entries(state.globals)) {
     restoreDescriptor(key, descriptor);
+  }
+  if (globalThis.document?.body && state.documentBodyHtml !== undefined) {
+    globalThis.document.body.innerHTML = state.documentBodyHtml;
   }
 }
 

@@ -90,7 +90,30 @@ function normalizeKeys(keys) {
   if (Array.isArray(keys)) {
     return keys;
   }
+  if (typeof keys === 'object') {
+    return Object.keys(keys);
+  }
   return [keys];
+}
+
+function readStorageKeys(store, keys) {
+  if (keys === null || keys === undefined) {
+    return { ...store };
+  }
+  if (typeof keys === 'string') {
+    keys = [keys];
+  }
+  if (Array.isArray(keys)) {
+    return Object.fromEntries(
+      keys.filter(key => Object.hasOwn(store, key)).map(key => [key, store[key]])
+    );
+  }
+  return Object.fromEntries(
+    Object.entries(keys).map(([key, fallback]) => [
+      key,
+      Object.hasOwn(store, key) ? store[key] : fallback,
+    ])
+  );
 }
 
 function installChrome() {
@@ -111,12 +134,7 @@ function installChrome() {
     storage: {
       local: {
         get: vi.fn(async keys => {
-          const selectedKeys = normalizeKeys(keys);
-          return Object.fromEntries(
-            selectedKeys
-              .filter(key => Object.hasOwn(storageData, key))
-              .map(key => [key, storageData[key]])
-          );
+          return readStorageKeys(storageData, keys);
         }),
         remove: vi.fn(async keys => {
           for (const key of normalizeKeys(keys)) {
@@ -128,7 +146,7 @@ function installChrome() {
         }),
       },
       session: {
-        get: vi.fn(async key => ({ [key]: sessionData[key] })),
+        get: vi.fn(async keys => readStorageKeys(sessionData, keys)),
         set: vi.fn(async patch => {
           Object.assign(sessionData, patch);
         }),
@@ -204,6 +222,30 @@ afterEach(() => {
 });
 
 describe('auth native ESM diagnostics', () => {
+  test('Chrome storage mock supports default values for local and session storage', async () => {
+    await globalThis.chrome.storage.local.set({ existingLocal: 'local-value' });
+    await globalThis.chrome.storage.session.set({ existingSession: 'session-value' });
+
+    await expect(
+      globalThis.chrome.storage.local.get({
+        existingLocal: 'local-fallback',
+        missingLocal: 'local-default',
+      })
+    ).resolves.toEqual({ existingLocal: 'local-value', missingLocal: 'local-default' });
+    await expect(
+      globalThis.chrome.storage.session.get({
+        existingSession: 'session-fallback',
+        missingSession: 'session-default',
+      })
+    ).resolves.toEqual({ existingSession: 'session-value', missingSession: 'session-default' });
+    await expect(globalThis.chrome.storage.local.get(null)).resolves.toEqual({
+      existingLocal: 'local-value',
+    });
+    await expect(globalThis.chrome.storage.session.get(undefined)).resolves.toEqual({
+      existingSession: 'session-value',
+    });
+  });
+
   test('account login and session helpers execute account boundary contracts', async () => {
     expect(
       accountLogin.buildAccountApiUrl(

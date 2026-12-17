@@ -208,3 +208,29 @@ test('lifecycle: environment restores bridge descriptors and releases saved acce
     expect(vmTeardown).toHaveBeenCalledOnce();
   }
 });
+
+test('lifecycle: environment restores bridge and releases accessors when teardown rejects', async () => {
+  const key = Symbol.for('notion-chrome.backgroundVmContext');
+  const host = vm.createContext({});
+  const old = { configurable: true, enumerable: true, writable: true, value: () => 'old' };
+  Object.defineProperty(host, key, old);
+  const teardownError = new Error('VM teardown failed');
+  const vmTeardown = vi.fn(async () => {
+    throw teardownError;
+  });
+  const environment = createBackgroundVmEnvironment({
+    setupVM: async () => ({ getVmContext: () => host, teardown: vmTeardown }),
+    setup: async () => {},
+  });
+
+  const session = await environment.setupVM();
+  const accessor = host[key];
+  expect(accessor()).toBe(host);
+
+  await expect(session.teardown()).rejects.toBe(teardownError);
+
+  expect(Object.getOwnPropertyDescriptor(host, key)).toEqual(old);
+  expect(accessor()).toBeNull();
+  await session.teardown();
+  expect(vmTeardown).toHaveBeenCalledOnce();
+});

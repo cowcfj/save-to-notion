@@ -1,5 +1,10 @@
 import os from 'node:os';
 import { afterEach, describe, expect, vi, test } from 'vitest';
+import {
+  capturePerformanceGlobals,
+  installPerformanceDom,
+  restorePerformanceGlobals,
+} from '../../../helpers/performanceOptimizerTestHarness.js';
 
 describe('performanceOptimizerTestHarness', () => {
   const originalCwd = process.cwd();
@@ -18,5 +23,19 @@ describe('performanceOptimizerTestHarness', () => {
 
     expect(PERFORMANCE_HTML_FIXTURE).toContain('<h1>Article Title</h1>');
     expect(PERFORMANCE_HTML_FIXTURE).toContain('id="test-id"');
+  });
+
+  test('restores document and window descriptors and the original body markup', () => {
+    const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+    const originalDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+    document.body.innerHTML = '<main id="original-content"></main>';
+    const state = capturePerformanceGlobals();
+
+    installPerformanceDom('<section id="temporary-content"></section>');
+    restorePerformanceGlobals(state);
+
+    expect(document.body.innerHTML).toBe('<main id="original-content"></main>');
+    expect(Object.getOwnPropertyDescriptor(globalThis, 'window')).toEqual(originalWindow);
+    expect(Object.getOwnPropertyDescriptor(globalThis, 'document')).toEqual(originalDocument);
   });
 });

@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import { jest } from '@jest/globals';
 
 const require = createRequire(import.meta.url);
+globalThis.__testMockFunction ??= jest.fn;
 const sharedChromeMock = require('../mocks/chrome.cjs');
 const sharedRuntimeSendMessage = sharedChromeMock.runtime.sendMessage;
 

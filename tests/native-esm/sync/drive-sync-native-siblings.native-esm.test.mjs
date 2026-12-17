@@ -205,6 +205,7 @@ describe('drive and sync real helper native ESM siblings', () => {
 
 describe('drive handler native ESM siblings with mocked collaborators', () => {
   beforeEach(() => {
+    vi.resetModules();
     restoreGlobals = snapshotGlobals(['chrome']);
     installDriveChrome();
   });

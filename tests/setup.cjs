@@ -19,6 +19,7 @@ if (globalThis.structuredClone === undefined) {
 }
 
 // 導入 Chrome API mock
+globalThis.__testMockFunction ??= jest.fn;
 const sharedChromeMock = require('./mocks/chrome.cjs');
 const sharedRuntimeSendMessage = sharedChromeMock.runtime.sendMessage;
 
