@@ -224,7 +224,7 @@ test('lifecycle: environment restores bridge and releases accessors when teardow
   });
 
   const session = await environment.setupVM();
-  const accessor = host[key];
+  const accessor = Object.getOwnPropertyDescriptor(host, key).value;
   expect(accessor()).toBe(host);
 
   await expect(session.teardown()).rejects.toBe(teardownError);

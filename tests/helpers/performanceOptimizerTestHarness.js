@@ -32,7 +32,9 @@ export function capturePerformanceGlobals() {
         'document',
       ].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)])
     ),
-    documentBodyHtml: globalThis.document?.body?.innerHTML,
+    documentBodyChildren: globalThis.document?.body
+      ? [...globalThis.document.body.childNodes].map(node => node.cloneNode(true))
+      : undefined,
   };
 }
 
@@ -48,8 +50,10 @@ export function restorePerformanceGlobals(state) {
   for (const [key, descriptor] of Object.entries(state.globals)) {
     restoreDescriptor(key, descriptor);
   }
-  if (globalThis.document?.body && state.documentBodyHtml !== undefined) {
-    globalThis.document.body.innerHTML = state.documentBodyHtml;
+  if (globalThis.document?.body && state.documentBodyChildren !== undefined) {
+    globalThis.document.body.replaceChildren(
+      ...state.documentBodyChildren.map(node => node.cloneNode(true))
+    );
   }
 }
 

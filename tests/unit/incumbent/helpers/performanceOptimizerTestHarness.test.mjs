@@ -28,13 +28,16 @@ describe('performanceOptimizerTestHarness', () => {
   test('restores document and window descriptors and the original body markup', () => {
     const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
     const originalDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
-    document.body.innerHTML = '<main id="original-content"></main>';
+    const originalContent = document.createElement('main');
+    originalContent.id = 'original-content';
+    document.body.replaceChildren(originalContent);
     const state = capturePerformanceGlobals();
 
     installPerformanceDom('<section id="temporary-content"></section>');
     restorePerformanceGlobals(state);
 
-    expect(document.body.innerHTML).toBe('<main id="original-content"></main>');
+    expect(document.body.children).toHaveLength(1);
+    expect(document.body.firstElementChild).toMatchObject({ id: 'original-content' });
     expect(Object.getOwnPropertyDescriptor(globalThis, 'window')).toEqual(originalWindow);
     expect(Object.getOwnPropertyDescriptor(globalThis, 'document')).toEqual(originalDocument);
   });
