@@ -1,30 +1,22 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 
 import { CONTENT_BRIDGE_ACTIONS } from '../../../../scripts/config/runtimeActions/contentBridgeActions.js';
 import { HIGHLIGHTER_ACTIONS } from '../../../../scripts/config/runtimeActions/highlighterActions.js';
 
 const mockLogger = {
-  warn: jest.fn(),
+  warn: vi.fn(),
 };
 const Logger = mockLogger;
 
-jest.mock('../../../../scripts/utils/Logger.js', () => ({
+vi.doMock('../../../../scripts/utils/Logger.js', () => ({
   __esModule: true,
   default: mockLogger,
   ...mockLogger,
 }));
-
-if (typeof jest.unstable_mockModule === 'function') {
-  jest.unstable_mockModule('../../../../scripts/utils/Logger.js', () => ({
-    __esModule: true,
-    default: mockLogger,
-    ...mockLogger,
-  }));
-}
 
 let createPersistentListeners;
 
@@ -35,17 +27,17 @@ beforeAll(async () => {
 
 function createListenerTarget(overrides = {}) {
   return {
-    addListener: jest.fn(),
-    removeListener: jest.fn(),
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
     ...overrides,
   };
 }
 
 function createController({ globalScope = {}, overrides = {} } = {}) {
   const dependencies = {
-    getStableUrl: jest.fn(() => 'https://example.com/stable'),
-    onSetStableUrl: jest.fn(() => true),
-    onLegacyShowToolbar: jest.fn(),
+    getStableUrl: vi.fn(() => 'https://example.com/stable'),
+    onSetStableUrl: vi.fn(() => true),
+    onLegacyShowToolbar: vi.fn(),
     ...overrides,
   };
 
@@ -62,7 +54,7 @@ function createController({ globalScope = {}, overrides = {} } = {}) {
 
 describe('createPersistentListeners', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   test.each([null, undefined, 'SET_STABLE_URL', 42, true])(
@@ -76,7 +68,7 @@ describe('createPersistentListeners', () => {
           },
         },
       });
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       controller.register();
       const handler = runtimeTarget.addListener.mock.calls[0][0];
@@ -97,7 +89,7 @@ describe('createPersistentListeners', () => {
         },
       },
     });
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
 
     controller.register();
     const handler = runtimeTarget.addListener.mock.calls[0][0];
@@ -137,7 +129,7 @@ describe('createPersistentListeners', () => {
 
   test('addListener exception logs structured failure context', () => {
     const runtimeTarget = createListenerTarget({
-      addListener: jest.fn(() => {
+      addListener: vi.fn(() => {
         throw new Error('Extension context invalidated');
       }),
     });
@@ -164,7 +156,7 @@ describe('createPersistentListeners', () => {
 
   test('removeListener exception still clears registered handler state', () => {
     const runtimeTarget = createListenerTarget({
-      removeListener: jest.fn(() => {
+      removeListener: vi.fn(() => {
         throw new Error('Extension context invalidated during remove');
       }),
     });

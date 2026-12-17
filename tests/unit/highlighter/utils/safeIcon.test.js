@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
 import { sanitizeSvgIcon, createSafeIcon } from '../../../../scripts/highlighter/utils/safeIcon.js';
@@ -77,7 +77,7 @@ describe('highlighter safeIcon utility', () => {
 
     test('對於無效的 XML (parsererror)，應記錄警告並返回空 span 節點', () => {
       const originalParse = DOMParser.prototype.parseFromString;
-      const warnSpy = jest.spyOn(Logger, 'warn').mockImplementation(() => {});
+      const warnSpy = vi.spyOn(Logger, 'warn').mockImplementation(() => {});
       DOMParser.prototype.parseFromString = function (str, type) {
         if (type === 'image/svg+xml' && str.includes('parsererror-trigger')) {
           return {
@@ -111,7 +111,7 @@ describe('highlighter safeIcon utility', () => {
 
     test('解析結果不是 svg 時應記錄安全 metadata 而非原始 SVG', () => {
       const originalParse = DOMParser.prototype.parseFromString;
-      const warnSpy = jest.spyOn(Logger, 'warn').mockImplementation(() => {});
+      const warnSpy = vi.spyOn(Logger, 'warn').mockImplementation(() => {});
       let parseCount = 0;
       DOMParser.prototype.parseFromString = function () {
         parseCount += 1;

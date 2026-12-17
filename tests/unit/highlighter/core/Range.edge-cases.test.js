@@ -1,41 +1,29 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 
 // Mock dependencies
 const mockPathUtils = {
-  getNodePath: jest.fn(),
-  getNodeByPath: jest.fn(),
+  getNodePath: vi.fn(),
+  getNodeByPath: vi.fn(),
 };
 const mockTextSearchUtils = {
   HIGHLIGHT_ANCHORING: {
     CONTEXT_LENGTH: 32,
   },
-  findTextInPage: jest.fn(),
+  findTextInPage: vi.fn(),
 };
 const mockDomStabilityUtils = {
-  waitForDOMStability: jest.fn(),
+  waitForDOMStability: vi.fn(),
 };
 
-jest.mock('../../../../scripts/highlighter/utils/path.js', () => mockPathUtils);
+vi.doMock('../../../../scripts/highlighter/utils/path.js', () => mockPathUtils);
 
-jest.mock('../../../../scripts/highlighter/utils/textSearch.js', () => mockTextSearchUtils);
+vi.doMock('../../../../scripts/highlighter/utils/textSearch.js', () => mockTextSearchUtils);
 
-jest.mock('../../../../scripts/highlighter/utils/domStability.js', () => mockDomStabilityUtils);
-
-if (typeof jest.unstable_mockModule === 'function') {
-  jest.unstable_mockModule('../../../../scripts/highlighter/utils/path.js', () => mockPathUtils);
-  jest.unstable_mockModule(
-    '../../../../scripts/highlighter/utils/textSearch.js',
-    () => mockTextSearchUtils
-  );
-  jest.unstable_mockModule(
-    '../../../../scripts/highlighter/utils/domStability.js',
-    () => mockDomStabilityUtils
-  );
-}
+vi.doMock('../../../../scripts/highlighter/utils/domStability.js', () => mockDomStabilityUtils);
 
 let serializeRange;
 let deserializeRange;
@@ -117,7 +105,7 @@ describe('Range Module Coverage Tests', () => {
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   describe('serializeRange', () => {

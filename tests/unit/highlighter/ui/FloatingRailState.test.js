@@ -99,7 +99,7 @@ describe('FloatingRailStateManager', () => {
     });
 
     test('應該在狀態變更時通知監聽器', () => {
-      const listener = jest.fn();
+      const listener = vi.fn();
       stateManager.addListener(listener);
 
       stateManager.currentState = RailStates.EXPANDED;
@@ -111,7 +111,7 @@ describe('FloatingRailStateManager', () => {
     });
 
     test('相同狀態不應觸發通知', () => {
-      const listener = jest.fn();
+      const listener = vi.fn();
       stateManager.addListener(listener);
 
       stateManager.currentState = RailStates.COLLAPSED;
@@ -138,7 +138,7 @@ describe('FloatingRailStateManager', () => {
     });
 
     test('應該在顏色變更時通知監聽器', () => {
-      const listener = jest.fn();
+      const listener = vi.fn();
       stateManager.addListener(listener);
 
       stateManager.selectedColor = 'red';
@@ -150,7 +150,7 @@ describe('FloatingRailStateManager', () => {
     });
 
     test('相同顏色不應觸發通知', () => {
-      const listener = jest.fn();
+      const listener = vi.fn();
       stateManager.addListener(listener);
 
       stateManager.selectedColor = 'yellow';
@@ -179,7 +179,7 @@ describe('FloatingRailStateManager', () => {
 
   describe('listeners', () => {
     test('removeListener 應移除監聽器', () => {
-      const listener = jest.fn();
+      const listener = vi.fn();
       stateManager.addListener(listener);
       stateManager.removeListener(listener);
 
@@ -188,10 +188,10 @@ describe('FloatingRailStateManager', () => {
     });
 
     test('監聽器拋錯不應影響其他監聽器', () => {
-      const badListener = jest.fn(() => {
+      const badListener = vi.fn(() => {
         throw new Error('test error');
       });
-      const goodListener = jest.fn();
+      const goodListener = vi.fn();
 
       stateManager.addListener(badListener);
       stateManager.addListener(goodListener);

@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
 import { createFloatingRailContainer } from '../../../../../scripts/highlighter/ui/components/FloatingRailContainer.js';

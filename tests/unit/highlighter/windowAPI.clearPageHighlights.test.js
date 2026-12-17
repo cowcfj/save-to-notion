@@ -19,13 +19,13 @@ describe('windowAPI.clearPageHighlights — skipStorage contract', () => {
     delete globalThis.clearPageHighlights;
 
     mockStyleManager = {
-      clearAllHighlights: jest.fn(),
-      getHighlightObject: jest.fn(),
-      initialize: jest.fn(),
+      clearAllHighlights: vi.fn(),
+      getHighlightObject: vi.fn(),
+      initialize: vi.fn(),
     };
     mockStorage = {
-      save: jest.fn().mockResolvedValue(undefined),
-      restore: jest.fn().mockResolvedValue(undefined),
+      save: vi.fn().mockResolvedValue(undefined),
+      restore: vi.fn().mockResolvedValue(undefined),
     };
 
     manager = new HighlightManager();

@@ -1,73 +1,56 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 
 import { normalizeUrl } from '../../../../scripts/utils/urlUtils.js';
 
 // Mock dependencies
 const mockRangeModule = {
-  serializeRange: jest.fn(() => ({
+  serializeRange: vi.fn(() => ({
     startPath: 'mock',
     startOffset: 0,
     endPath: 'mock',
     endOffset: 5,
   })),
-  restoreRangeWithRetry: jest.fn(),
+  restoreRangeWithRetry: vi.fn(),
 };
 const mockTextSearchModule = {
-  findTextInPage: jest.fn(),
+  findTextInPage: vi.fn(),
 };
 const mockLogger = {
-  info: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
-  debug: jest.fn(),
-  success: jest.fn(),
-  start: jest.fn(),
-  ready: jest.fn(),
+  info: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+  debug: vi.fn(),
+  success: vi.fn(),
+  start: vi.fn(),
+  ready: vi.fn(),
 };
 const mockHighlightStorageGatewayModule = {
   HighlightStorageGateway: {
-    saveHighlights: jest.fn(),
-    clearHighlights: jest.fn(),
+    saveHighlights: vi.fn(),
+    clearHighlights: vi.fn(),
   },
 };
 let HighlightMigration;
 const Logger = mockLogger;
 const { HighlightStorageGateway } = mockHighlightStorageGatewayModule;
 
-jest.mock('../../../../scripts/highlighter/core/Range.js', () => mockRangeModule);
+vi.doMock('../../../../scripts/highlighter/core/Range.js', () => mockRangeModule);
 
-jest.mock('../../../../scripts/highlighter/utils/textSearch.js', () => mockTextSearchModule);
+vi.doMock('../../../../scripts/highlighter/utils/textSearch.js', () => mockTextSearchModule);
 
-jest.mock('../../../../scripts/utils/Logger.js', () => ({
+vi.doMock('../../../../scripts/utils/Logger.js', () => ({
   __esModule: true,
   default: mockLogger,
   ...mockLogger,
 }));
 
-jest.mock('../../../../scripts/highlighter/core/HighlightStorageGateway.js', () => ({
+vi.doMock('../../../../scripts/highlighter/core/HighlightStorageGateway.js', () => ({
   ...mockHighlightStorageGatewayModule,
 }));
-
-if (typeof jest.unstable_mockModule === 'function') {
-  jest.unstable_mockModule('../../../../scripts/highlighter/core/Range.js', () => mockRangeModule);
-  jest.unstable_mockModule(
-    '../../../../scripts/highlighter/utils/textSearch.js',
-    () => mockTextSearchModule
-  );
-  jest.unstable_mockModule('../../../../scripts/utils/Logger.js', () => ({
-    __esModule: true,
-    default: mockLogger,
-    ...mockLogger,
-  }));
-  jest.unstable_mockModule(
-    '../../../../scripts/highlighter/core/HighlightStorageGateway.js',
-    () => mockHighlightStorageGatewayModule
-  );
-}
 
 beforeAll(async () => {
   ({ HighlightMigration } =
@@ -77,6 +60,18 @@ beforeAll(async () => {
 describe('core/HighlightMigration', () => {
   let migration = null;
   let mockManager = null;
+
+  const setChromeStorage = getResult => {
+    globalThis.chrome = {
+      runtime: { id: 'test-id' },
+      storage: {
+        local: {
+          get: vi.fn().mockResolvedValue(getResult),
+          set: vi.fn().mockResolvedValue({}),
+        },
+      },
+    };
+  };
 
   beforeEach(() => {
     // 創建 mock manager
@@ -90,13 +85,13 @@ describe('core/HighlightMigration', () => {
     localStorage.clear();
 
     // Mock window objects
-    globalThis.normalizeUrl = jest.fn(url => url);
+    globalThis.normalizeUrl = vi.fn(url => url);
     // Reset mocks
     HighlightStorageGateway.saveHighlights.mockResolvedValue();
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     localStorage.clear();
     globalThis.chrome = undefined;
   });
@@ -115,15 +110,7 @@ describe('core/HighlightMigration', () => {
       const legacyData = [{ text: 'test', color: 'yellow' }];
       localStorage.setItem('highlights_http://localhost/', JSON.stringify(legacyData));
 
-      globalThis.chrome = {
-        runtime: { id: 'test-id' },
-        storage: {
-          local: {
-            get: jest.fn().mockResolvedValue({}),
-            set: jest.fn().mockResolvedValue({}),
-          },
-        },
-      };
+      setChromeStorage({});
 
       const { findTextInPage } = mockTextSearchModule;
       findTextInPage.mockReturnValue(document.createRange());
@@ -136,15 +123,7 @@ describe('core/HighlightMigration', () => {
     });
 
     test('should skip when no legacy data exists', async () => {
-      globalThis.chrome = {
-        runtime: { id: 'test-id' },
-        storage: {
-          local: {
-            get: jest.fn().mockResolvedValue({}),
-            set: jest.fn().mockResolvedValue({}),
-          },
-        },
-      };
+      setChromeStorage({});
 
       await migration.checkAndMigrate();
 
@@ -163,10 +142,10 @@ describe('core/HighlightMigration', () => {
         runtime: { id: 'test-id' },
         storage: {
           local: {
-            get: jest.fn().mockResolvedValue({
+            get: vi.fn().mockResolvedValue({
               [`migration_completed_${currentUrl}`]: true,
             }),
-            set: jest.fn().mockResolvedValue({}),
+            set: vi.fn().mockResolvedValue({}),
           },
         },
       };
@@ -184,15 +163,7 @@ describe('core/HighlightMigration', () => {
       const legacyData = [{ text: 'test', color: 'yellow' }];
       localStorage.setItem('highlights_http://localhost/', JSON.stringify(legacyData));
 
-      globalThis.chrome = {
-        runtime: { id: 'test-id' },
-        storage: {
-          local: {
-            get: jest.fn().mockResolvedValue({}),
-            set: jest.fn().mockResolvedValue({}),
-          },
-        },
-      };
+      setChromeStorage({});
 
       const { findTextInPage } = mockTextSearchModule;
       findTextInPage.mockReturnValue(document.createRange());
@@ -209,13 +180,13 @@ describe('core/HighlightMigration', () => {
       const legacyData = [{ text: 'test', color: 'yellow' }];
       localStorage.setItem(`highlights_${currentUrl}`, JSON.stringify(legacyData));
 
-      globalThis.normalizeUrl = jest.fn(() => 'javascript:alert(1)');
+      globalThis.normalizeUrl = vi.fn(() => 'javascript:alert(1)');
       globalThis.chrome = {
         runtime: { id: 'test-id' },
         storage: {
           local: {
-            get: jest.fn().mockResolvedValue({}),
-            set: jest.fn().mockResolvedValue({}),
+            get: vi.fn().mockResolvedValue({}),
+            set: vi.fn().mockResolvedValue({}),
           },
         },
       };
@@ -268,8 +239,8 @@ describe('core/HighlightMigration', () => {
         runtime: { id: 'test-id' },
         storage: {
           local: {
-            get: jest.fn().mockResolvedValue({}),
-            set: jest.fn().mockResolvedValue({}),
+            get: vi.fn().mockResolvedValue({}),
+            set: vi.fn().mockResolvedValue({}),
           },
         },
       };

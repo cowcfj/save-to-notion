@@ -1,22 +1,22 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 import { registerUiTokenConstantsMock } from './uiTokenConstantsMock.js';
 
 const mockLogger = {
-  info: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
-  log: jest.fn(),
-  debug: jest.fn(),
-  success: jest.fn(),
-  start: jest.fn(),
-  ready: jest.fn(),
+  info: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+  log: vi.fn(),
+  debug: vi.fn(),
+  success: vi.fn(),
+  start: vi.fn(),
+  ready: vi.fn(),
 };
 
-jest.mock('../../../../scripts/utils/Logger.js', () => {
+vi.doMock('../../../../scripts/utils/Logger.js', () => {
   return {
     __esModule: true,
     default: mockLogger,
@@ -24,15 +24,7 @@ jest.mock('../../../../scripts/utils/Logger.js', () => {
   };
 });
 
-if (typeof jest.unstable_mockModule === 'function') {
-  jest.unstable_mockModule('../../../../scripts/utils/Logger.js', () => ({
-    __esModule: true,
-    default: mockLogger,
-    ...mockLogger,
-  }));
-}
-
-registerUiTokenConstantsMock(jest, '../../../../styles/ui-token-constants.js');
+registerUiTokenConstantsMock(vi);
 
 let Toast;
 let Logger;
@@ -54,14 +46,14 @@ describe('Toast', () => {
 
   beforeEach(() => {
     document.body.innerHTML = '';
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     toast = new Toast();
   });
 
   afterEach(() => {
     toast.cleanup();
-    jest.useRealTimers();
-    jest.clearAllMocks();
+    vi.useRealTimers();
+    vi.clearAllMocks();
   });
 
   describe('show()', () => {
@@ -114,20 +106,20 @@ describe('Toast', () => {
       toast.show('HIGHLIGHT_DELETED', { level: 'success' });
 
       // 跨過任何 fade-in microtask / rAF
-      jest.advanceTimersByTime(50);
+      vi.advanceTimersByTime(50);
       expect(getShadow().querySelector('.toast-container.toast--visible')).not.toBeNull();
 
-      jest.advanceTimersByTime(3000);
+      vi.advanceTimersByTime(3000);
       expect(getShadow().querySelector('.toast-container.toast--visible')).toBeNull();
     });
 
     test('自訂 durationMs 應被尊重', () => {
       toast.show('HIGHLIGHT_DELETED', { level: 'success', durationMs: 1000 });
 
-      jest.advanceTimersByTime(50);
+      vi.advanceTimersByTime(50);
       expect(getShadow().querySelector('.toast-container.toast--visible')).not.toBeNull();
 
-      jest.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1000);
       expect(getShadow().querySelector('.toast-container.toast--visible')).toBeNull();
     });
 
@@ -144,7 +136,7 @@ describe('Toast', () => {
   describe('hide()', () => {
     test('應立即觸發隱藏（toast--visible 移除）', () => {
       toast.show('HIGHLIGHT_DELETED', { level: 'success' });
-      jest.advanceTimersByTime(50);
+      vi.advanceTimersByTime(50);
       expect(getShadow().querySelector('.toast-container.toast--visible')).not.toBeNull();
 
       toast.hide();
@@ -165,7 +157,7 @@ describe('Toast', () => {
       expect(document.querySelector(`#${HOST_ID}`)).toBeNull();
 
       // 不應有 pending timer 觸發 console error
-      jest.runAllTimers();
+      vi.runAllTimers();
     });
 
     test('未呼叫 show() 時 cleanup() 不應報錯', () => {

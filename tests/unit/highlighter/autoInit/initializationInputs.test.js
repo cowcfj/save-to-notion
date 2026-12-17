@@ -1,31 +1,14 @@
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 
-const mockLogger = {
-  debugEnabled: false,
-  success: jest.fn(),
-  start: jest.fn(),
-  ready: jest.fn(),
-  info: jest.fn(),
-  debug: jest.fn(),
-  log: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
-  getBuffer: jest.fn(() => []),
-  addLogToBuffer: jest.fn(),
-};
+import { createAutoInitLoggerMock } from './autoInitTestMocks.js';
+
+const mockLogger = createAutoInitLoggerMock();
 const Logger = mockLogger;
 
-jest.mock('../../../../scripts/utils/Logger.js', () => ({
+vi.doMock('../../../../scripts/utils/Logger.js', () => ({
   default: mockLogger,
   __esModule: true,
 }));
-
-if (typeof jest.unstable_mockModule === 'function') {
-  jest.unstable_mockModule('../../../../scripts/utils/Logger.js', () => ({
-    default: mockLogger,
-    __esModule: true,
-  }));
-}
 
 let fetchHighlighterSettings;
 let fetchPageStatus;
@@ -38,7 +21,7 @@ beforeAll(async () => {
 
 describe('autoInit/initializationInputs', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   test('resolveStyleMode 應接受有效 highlightStyle', () => {
@@ -60,7 +43,7 @@ describe('autoInit/initializationInputs', () => {
 
   test('fetchPageStatus 應用 check page status action 呼叫 runtime', async () => {
     const pageStatus = { isSaved: true, stableUrl: 'https://example.com' };
-    const sendMessage = jest.fn().mockResolvedValue(pageStatus);
+    const sendMessage = vi.fn().mockResolvedValue(pageStatus);
     const globalScope = {
       chrome: {
         runtime: { sendMessage },
@@ -78,7 +61,7 @@ describe('autoInit/initializationInputs', () => {
     const globalScope = {
       chrome: {
         runtime: {
-          sendMessage: jest.fn().mockRejectedValue(error),
+          sendMessage: vi.fn().mockRejectedValue(error),
         },
       },
     };
@@ -95,7 +78,7 @@ describe('autoInit/initializationInputs', () => {
 
   test('fetchHighlighterSettings 應讀取 style 與 rail 設定並在缺失時回傳空物件', async () => {
     const settings = { highlightStyle: 'background', floatingRailEnabled: false };
-    const get = jest.fn().mockResolvedValue(settings);
+    const get = vi.fn().mockResolvedValue(settings);
     const globalScope = {
       chrome: {
         storage: {
@@ -115,7 +98,7 @@ describe('autoInit/initializationInputs', () => {
       chrome: {
         storage: {
           sync: {
-            get: jest.fn().mockRejectedValue(error),
+            get: vi.fn().mockRejectedValue(error),
           },
         },
       },

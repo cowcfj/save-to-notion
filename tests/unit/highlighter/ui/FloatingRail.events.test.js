@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  *
  * FloatingRail events unit tests.
  */
@@ -54,7 +54,7 @@ describe('FloatingRail events', () => {
     test('save button click 應透過事件綁定呼叫 _handleSaveSync', async () => {
       const rail = new FloatingRail(manager);
       await rail.initialize();
-      const handleSaveSyncSpy = jest.spyOn(rail, '_handleSaveSync').mockResolvedValue();
+      const handleSaveSyncSpy = vi.spyOn(rail, '_handleSaveSync').mockResolvedValue();
 
       const saveBtn = rail.container.querySelector('[data-action="save"]');
       saveBtn.click();
@@ -65,7 +65,7 @@ describe('FloatingRail events', () => {
     test('manage button click 應透過事件綁定呼叫 _handleManage', async () => {
       const rail = new FloatingRail(manager);
       await rail.initialize();
-      const handleManageSpy = jest.spyOn(rail, '_handleManage').mockResolvedValue();
+      const handleManageSpy = vi.spyOn(rail, '_handleManage').mockResolvedValue();
 
       const manageBtn = rail.container.querySelector('[data-action="manage"]');
       manageBtn.click();
@@ -216,12 +216,12 @@ describe('FloatingRail events', () => {
         expectedStoredPosition: null,
       },
     ])('$name', async ({ holdMs, expectedTop, expectedStoredPosition }) => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       const rail = await createInitializedRail(manager);
 
       try {
         dispatchTriggerPointerDown(rail);
-        jest.advanceTimersByTime(holdMs);
+        vi.advanceTimersByTime(holdMs);
         document.dispatchEvent(new MouseEvent('pointermove', { clientX: 700, clientY: 180 }));
         document.dispatchEvent(new MouseEvent('pointerup', { clientX: 700, clientY: 180 }));
 
@@ -231,41 +231,41 @@ describe('FloatingRail events', () => {
           expect(rail.host.style.right).not.toBe('0px');
         }
       } finally {
-        jest.useRealTimers();
+        vi.useRealTimers();
       }
     });
 
     test('[REGRESSION] trigger 拖曳結束後的下一次 click 應被抑制', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       const rail = new FloatingRail(manager);
       await rail.initialize();
 
       try {
         const trigger = dispatchTriggerPointerDown(rail);
-        jest.advanceTimersByTime(300);
+        vi.advanceTimersByTime(300);
         document.dispatchEvent(new MouseEvent('pointerup', { clientX: 790, clientY: 300 }));
 
         trigger.click();
 
         expect(rail.stateManager.currentState).toBe(RailStates.COLLAPSED);
       } finally {
-        jest.useRealTimers();
+        vi.useRealTimers();
       }
     });
 
     test('[REGRESSION] trigger 拖曳應 capture pointer 並在結束時釋放', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       const rail = new FloatingRail(manager);
       await rail.initialize();
 
       try {
         const trigger = rail.container.querySelector('.rail-trigger');
-        trigger.setPointerCapture = jest.fn();
-        trigger.hasPointerCapture = jest.fn(() => true);
-        trigger.releasePointerCapture = jest.fn();
+        trigger.setPointerCapture = vi.fn();
+        trigger.hasPointerCapture = vi.fn(() => true);
+        trigger.releasePointerCapture = vi.fn();
 
         dispatchTriggerPointerDown(rail, { pointerId: 42 });
-        jest.advanceTimersByTime(300);
+        vi.advanceTimersByTime(300);
         document.dispatchEvent(
           createPointerMouseEvent('pointerup', { clientX: 790, clientY: 300, pointerId: 42 })
         );
@@ -274,7 +274,7 @@ describe('FloatingRail events', () => {
         expect(trigger.hasPointerCapture).toHaveBeenCalledWith(42);
         expect(trigger.releasePointerCapture).toHaveBeenCalledWith(42);
       } finally {
-        jest.useRealTimers();
+        vi.useRealTimers();
       }
     });
 
@@ -291,17 +291,17 @@ describe('FloatingRail events', () => {
         },
       },
     ])('$name', async ({ startDrag }) => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       const rail = await createInitializedRail(manager);
 
       try {
         startDrag(rail);
-        jest.advanceTimersByTime(300);
+        vi.advanceTimersByTime(300);
 
         expect(rail._dragState).toBeNull();
         expect(rail.host.dataset.dragging).toBeUndefined();
       } finally {
-        jest.useRealTimers();
+        vi.useRealTimers();
       }
     });
 
@@ -310,7 +310,7 @@ describe('FloatingRail events', () => {
       await rail.initialize();
 
       const trigger = rail.container.querySelector('.rail-trigger');
-      trigger.setPointerCapture = jest.fn(() => {
+      trigger.setPointerCapture = vi.fn(() => {
         throw new Error('capture failed');
       });
 
@@ -324,8 +324,8 @@ describe('FloatingRail events', () => {
       await rail.initialize();
 
       const trigger = rail.container.querySelector('.rail-trigger');
-      trigger.hasPointerCapture = jest.fn(() => false);
-      trigger.releasePointerCapture = jest.fn();
+      trigger.hasPointerCapture = vi.fn(() => false);
+      trigger.releasePointerCapture = vi.fn();
       rail._dragPointerCapture = { trigger, pointerId: 5 };
 
       rail._releaseDragPointerCapture();
@@ -358,7 +358,7 @@ describe('FloatingRail events', () => {
     test('從 bounding rect 讀取位置時應使用 viewport 與 rect 計算 right', async () => {
       const rail = new FloatingRail(manager);
       await rail.initialize();
-      rail.host.getBoundingClientRect = jest.fn(() => ({
+      rail.host.getBoundingClientRect = vi.fn(() => ({
         top: 120,
         right: 984,
         width: 48,

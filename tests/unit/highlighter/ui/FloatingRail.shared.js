@@ -1,10 +1,10 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  *
  * Shared FloatingRail test harness.
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 import { RAIL_INSTANCE_ID } from '../../../../scripts/highlighter/ui/floatingRailInstance.js';
 import { registerUiTokenConstantsMock } from './uiTokenConstantsMock.js';
 
@@ -12,18 +12,18 @@ export { RailStates } from '../../../../scripts/highlighter/ui/FloatingRailState
 export { UI_MESSAGES } from '../../../../scripts/config/shared/messages.js';
 
 const mockRuntime = {
-  checkPageStatus: jest.fn(),
-  savePageFromRail: jest.fn(),
-  syncHighlights: jest.fn(),
-  openSidePanel: jest.fn(),
+  checkPageStatus: vi.fn(),
+  savePageFromRail: vi.fn(),
+  syncHighlights: vi.fn(),
+  openSidePanel: vi.fn(),
 };
 
 const mockStyles = {
-  injectRailStylesIntoShadowRoot: jest.fn(),
+  injectRailStylesIntoShadowRoot: vi.fn(),
 };
 
 const mockContainer = {
-  createFloatingRailContainer: jest.fn(),
+  createFloatingRailContainer: vi.fn(),
   RAIL_ICONS: {
     NOTION:
       '<svg viewBox="0 0 24 24" fill="currentColor" data-rail-icon="save"><path d="M12 2.25v14.78"/></svg>',
@@ -32,139 +32,28 @@ const mockContainer = {
 };
 
 const mockAnimations = {
-  playLaunchAnimation: jest.fn(() => ({ cancel: jest.fn(), playState: 'running' })),
-  playFireworkAnimation: jest.fn(() => Promise.resolve()),
-  playFailAnimation: jest.fn(() => Promise.resolve()),
+  playLaunchAnimation: vi.fn(() => ({ cancel: vi.fn(), playState: 'running' })),
+  playFireworkAnimation: vi.fn(() => Promise.resolve()),
+  playFailAnimation: vi.fn(() => Promise.resolve()),
 };
 
-jest.mock('../../../../scripts/highlighter/ui/FloatingRailRuntime.js', () => mockRuntime);
+vi.doMock('../../../../scripts/highlighter/ui/FloatingRailRuntime.js', () => mockRuntime);
 
-jest.mock('../../../../scripts/highlighter/ui/styles/floatingRailStyles.js', () => mockStyles);
+vi.doMock('../../../../scripts/highlighter/ui/styles/floatingRailStyles.js', () => mockStyles);
 
-jest.mock(
+vi.doMock(
   '../../../../scripts/highlighter/ui/components/FloatingRailContainer.js',
   () => mockContainer
 );
 
-jest.mock('../../../../scripts/highlighter/ui/FloatingRailAnimations.js', () => mockAnimations);
+vi.doMock('../../../../scripts/highlighter/ui/FloatingRailAnimations.js', () => mockAnimations);
 
-if (typeof jest.unstable_mockModule === 'function') {
-  jest.unstable_mockModule(
-    '../../../../scripts/highlighter/ui/FloatingRailRuntime.js',
-    () => mockRuntime
-  );
-  jest.unstable_mockModule(
-    '../../../../scripts/highlighter/ui/styles/floatingRailStyles.js',
-    () => mockStyles
-  );
-  jest.unstable_mockModule(
-    '../../../../scripts/highlighter/ui/components/FloatingRailContainer.js',
-    () => mockContainer
-  );
-  jest.unstable_mockModule(
-    '../../../../scripts/highlighter/ui/FloatingRailAnimations.js',
-    () => mockAnimations
-  );
-}
+registerUiTokenConstantsMock(vi);
 
-registerUiTokenConstantsMock(jest, '../../../../styles/ui-token-constants.js');
-
-const moduleLoaders = {
-  '../../../../scripts/highlighter/ui/FloatingRail.js': () => {
-    if (typeof require === 'function') {
-      return require('../../../../scripts/highlighter/ui/FloatingRail.js');
-    }
-
-    return import('../../../../scripts/highlighter/ui/FloatingRail.js');
-  },
-  '../../../../scripts/utils/ErrorHandler.js': () => {
-    if (typeof require === 'function') {
-      return require('../../../../scripts/utils/ErrorHandler.js');
-    }
-
-    return import('../../../../scripts/utils/ErrorHandler.js');
-  },
-  '../../../../scripts/utils/ApiErrorSanitizer.js': () => {
-    if (typeof require === 'function') {
-      return require('../../../../scripts/utils/ApiErrorSanitizer.js');
-    }
-
-    return import('../../../../scripts/utils/ApiErrorSanitizer.js');
-  },
-  '../../../../scripts/utils/Logger.js': () => {
-    if (typeof require === 'function') {
-      return require('../../../../scripts/utils/Logger.js');
-    }
-
-    return import('../../../../scripts/utils/Logger.js');
-  },
-};
-
-const loadModule = async path => {
-  const load = moduleLoaders[path];
-  if (!load) {
-    throw new TypeError(`Unexpected module path: ${path}`);
-  }
-
-  return load();
-};
-
-const loadedExports = {
-  FloatingRail: null,
-  ErrorHandler: null,
-  sanitizeApiError: null,
-  Logger: null,
-};
-
-function getLoadedExport(exportName) {
-  const loadedExport = loadedExports[exportName];
-  if (!loadedExport) {
-    throw new TypeError(`${exportName} has not been loaded yet.`);
-  }
-  return loadedExport;
-}
-
-function getFloatingRailConstructor() {
-  return getLoadedExport('FloatingRail');
-}
-
-function FloatingRailProxy(...args) {
-  return Reflect.construct(getFloatingRailConstructor(), args);
-}
-
-export const FloatingRail = new Proxy(FloatingRailProxy, {
-  construct(_target, args) {
-    return Reflect.construct(getFloatingRailConstructor(), args);
-  },
-  get(_target, property) {
-    return getFloatingRailConstructor()[property];
-  },
-  set(_target, property, value) {
-    getFloatingRailConstructor()[property] = value;
-    return true;
-  },
-});
-
-function createLoadedObjectProxy(exportName) {
-  return new Proxy(
-    {},
-    {
-      get(_target, property) {
-        return getLoadedExport(exportName)[property];
-      },
-      set(_target, property, value) {
-        getLoadedExport(exportName)[property] = value;
-        return true;
-      },
-    }
-  );
-}
-
-export const ErrorHandler = createLoadedObjectProxy('ErrorHandler');
-export const Logger = createLoadedObjectProxy('Logger');
-export function sanitizeApiError(...args) {
-  return getLoadedExport('sanitizeApiError')(...args);
-}
+export const { FloatingRail } = await import('../../../../scripts/highlighter/ui/FloatingRail.js');
+export const { ErrorHandler } = await import('../../../../scripts/utils/ErrorHandler.js');
+export const { sanitizeApiError } = await import('../../../../scripts/utils/ApiErrorSanitizer.js');
+export const { default: Logger } = await import('../../../../scripts/utils/Logger.js');
 
 export const { checkPageStatus, savePageFromRail, syncHighlights, openSidePanel } = mockRuntime;
 export const { createFloatingRailContainer } = mockContainer;
@@ -179,29 +68,16 @@ export const TEST_RAIL_DISMISSED_KEY = `notion-floating-rail-dismissed-${RAIL_IN
 const activeRails = new Set();
 let originalInitialize;
 
-beforeAll(async () => {
-  const floatingRailModule = await loadModule('../../../../scripts/highlighter/ui/FloatingRail.js');
-  const errorHandlerModule = await loadModule('../../../../scripts/utils/ErrorHandler.js');
-  const apiErrorSanitizerModule = await loadModule(
-    '../../../../scripts/utils/ApiErrorSanitizer.js'
-  );
-  const LoggerModule = await loadModule('../../../../scripts/utils/Logger.js');
-  loadedExports.FloatingRail = floatingRailModule.FloatingRail;
-  loadedExports.ErrorHandler = errorHandlerModule.ErrorHandler;
-  loadedExports.sanitizeApiError = apiErrorSanitizerModule.sanitizeApiError;
-  loadedExports.Logger = LoggerModule.default || LoggerModule;
-
-  originalInitialize = loadedExports.FloatingRail.prototype.initialize;
-  loadedExports.FloatingRail.prototype.initialize = function trackInitializedRail(...args) {
+beforeAll(() => {
+  originalInitialize = FloatingRail.prototype.initialize;
+  FloatingRail.prototype.initialize = function trackInitializedRail(...args) {
     activeRails.add(this);
     return originalInitialize.apply(this, args);
   };
 });
 
 afterAll(() => {
-  if (loadedExports.FloatingRail && originalInitialize) {
-    loadedExports.FloatingRail.prototype.initialize = originalInitialize;
-  }
+  FloatingRail.prototype.initialize = originalInitialize;
 });
 
 export function createMockContainerElement() {
@@ -277,11 +153,11 @@ export function createMockContainerElement() {
 
 export function createMockManager() {
   return {
-    startHighlighting: jest.fn(),
-    stopHighlighting: jest.fn(),
-    setHighlightColor: jest.fn(),
-    handleDocumentClick: jest.fn().mockReturnValue(false),
-    collectHighlightsForNotion: jest.fn(() => []),
+    startHighlighting: vi.fn(),
+    stopHighlighting: vi.fn(),
+    setHighlightColor: vi.fn(),
+    handleDocumentClick: vi.fn().mockReturnValue(false),
+    collectHighlightsForNotion: vi.fn(() => []),
   };
 }
 
@@ -324,14 +200,14 @@ export function setupFloatingRailTestEnvironment() {
       ...globalThis.chrome?.storage,
       sync: {
         ...globalThis.chrome?.storage?.sync,
-        get: jest.fn().mockResolvedValue({}),
-        set: jest.fn().mockResolvedValue(undefined),
-        remove: jest.fn().mockResolvedValue(undefined),
+        get: vi.fn().mockResolvedValue({}),
+        set: vi.fn().mockResolvedValue(undefined),
+        remove: vi.fn().mockResolvedValue(undefined),
       },
       onChanged: {
         ...globalThis.chrome?.storage?.onChanged,
-        addListener: jest.fn(),
-        removeListener: jest.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
       },
     },
   };
@@ -351,6 +227,6 @@ export function teardownFloatingRailTestEnvironment() {
     }
   }
   activeRails.clear();
-  jest.restoreAllMocks();
-  jest.clearAllMocks();
+  vi.restoreAllMocks();
+  vi.clearAllMocks();
 }

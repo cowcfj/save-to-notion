@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
 import { createToastContainer } from '../../../../../scripts/highlighter/ui/components/ToastContainer.js';
@@ -55,8 +55,8 @@ describe('ToastContainer', () => {
   });
 
   test('建立 icon 時不應使用 innerHTML sink', () => {
-    const innerHtmlSetter = jest.fn();
-    const innerHtmlSpy = jest
+    const innerHtmlSetter = vi.fn();
+    const innerHtmlSpy = vi
       .spyOn(Element.prototype, 'innerHTML', 'set')
       .mockImplementation(innerHtmlSetter);
 
@@ -75,7 +75,7 @@ describe('ToastContainer', () => {
       'https://www.mozilla.org/newlayout/xml/parsererror.xml',
       'parsererror'
     );
-    const parseSpy = jest
+    const parseSpy = vi
       .spyOn(DOMParser.prototype, 'parseFromString')
       .mockReturnValue(parserErrorDoc);
 
