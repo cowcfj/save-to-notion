@@ -1,46 +1,47 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { beforeEach, describe, expect, vi, test } from 'vitest';
 
 const loggerMock = {
-  debug: jest.fn(),
-  error: jest.fn(),
-  info: jest.fn(),
-  log: jest.fn(),
-  warn: jest.fn(),
+  debug: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  log: vi.fn(),
+  warn: vi.fn(),
 };
 
-await jest.unstable_mockModule('../../../scripts/utils/Logger.js', () => ({
+await vi.doMock('../../../scripts/utils/Logger.js', () => ({
   default: loggerMock,
 }));
 
-await jest.unstable_mockModule('../../../scripts/utils/urlUtils.js', () => ({
-  normalizeUrl: jest.fn(url => String(url || '').replace(/#.*$/, '')),
+await vi.doMock('../../../scripts/utils/urlUtils.js', () => ({
+  normalizeUrl: vi.fn(url => String(url || '').replace(/#.*$/, '')),
 }));
 
 // Setup global chrome storage mock
 let storageData = {};
-globalThis.chrome = {
+const chromeMock = {
   storage: {
     local: {
-      get: jest.fn(async (key) => {
+      get: vi.fn(async key => {
         if (key === null) {
           return storageData;
         }
         return { [key]: storageData[key] };
       }),
-      set: jest.fn(async (obj) => {
+      set: vi.fn(async obj => {
         Object.assign(storageData, obj);
       }),
-      remove: jest.fn(async (keys) => {
+      remove: vi.fn(async keys => {
         const keysArr = Array.isArray(keys) ? keys : [keys];
         keysArr.forEach(k => delete storageData[k]);
       }),
     },
   },
 };
+globalThis.chrome = chromeMock;
 
 // Setup CSS Highlight API mock if missing in jsdom
 if (!globalThis.CSS) {
@@ -50,9 +51,8 @@ if (!('highlights' in globalThis.CSS)) {
   globalThis.CSS.highlights = new Map();
 }
 
-const { MigrationPhase, MigrationExecutor } = await import(
-  '../../../scripts/legacy/MigrationExecutor.js'
-);
+const { MigrationPhase, MigrationExecutor } =
+  await import('../../../scripts/legacy/MigrationExecutor.js');
 
 describe('MigrationExecutor native ESM diagnostics', () => {
   let executor;
@@ -61,12 +61,13 @@ describe('MigrationExecutor native ESM diagnostics', () => {
   beforeEach(() => {
     document.body.innerHTML = '';
     storageData = {};
-    jest.clearAllMocks();
+    vi.clearAllMocks();
+    globalThis.chrome = chromeMock;
 
     executor = new MigrationExecutor();
     highlightManagerMock = {
-      addHighlight: jest.fn(() => 'new-hl-id-123'),
-      getCount: jest.fn(() => 1),
+      addHighlight: vi.fn(() => 'new-hl-id-123'),
+      getCount: vi.fn(() => 1),
     };
 
     // Mock location using native history.pushState with relative path
@@ -119,7 +120,9 @@ describe('MigrationExecutor native ESM diagnostics', () => {
 
     // The span is completely removed, its text merged into parent node
     expect(document.querySelector('.simple-highlight')).toBeNull();
-    expect(document.body.textContent.trim().replace(/\s+/g, ' ')).toBe('Prefix migrated text Suffix');
+    expect(document.body.textContent.trim().replace(/\s+/g, ' ')).toBe(
+      'Prefix migrated text Suffix'
+    );
   });
 
   test('rollback restores opacity and datasets of old spans', async () => {

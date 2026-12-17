@@ -1,8 +1,8 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, vi, test } from 'vitest';
 import {
   cleanupHighlighterGlobals,
   createManagerMock,
@@ -11,21 +11,25 @@ import {
   loggerMock,
 } from './highlighterLifecycleHarness.mjs';
 
-await jest.unstable_mockModule('../../../scripts/utils/Logger.js', () => ({
+await vi.doMock('../../../scripts/utils/Logger.js', () => ({
   default: loggerMock,
 }));
 
 const { HighlightManager } = await import('../../../scripts/highlighter/core/HighlightManager.js');
 const { mountWindowAPI } = await import('../../../scripts/highlighter/windowAPI.js');
 
-function mountWithMocks({ manager = createManagerMock(), storage = createStorageMock(), fns } = {}) {
+function mountWithMocks({
+  manager = createManagerMock(),
+  storage = createStorageMock(),
+  fns,
+} = {}) {
   mountWindowAPI({ manager, storage, fns });
   return { manager, storage };
 }
 
 beforeEach(() => {
   cleanupHighlighterGlobals();
-  jest.clearAllMocks();
+  vi.clearAllMocks();
 });
 
 afterEach(() => {
@@ -34,7 +38,7 @@ afterEach(() => {
 
 describe('windowAPI native ESM lifecycle coverage', () => {
   test('mountWindowAPI installs HighlighterV2, notionHighlighter, and global aliases', () => {
-    const init = jest.fn(() => 'next-manager');
+    const init = vi.fn(() => 'next-manager');
     const { manager, storage } = mountWithMocks({ fns: { init } });
 
     expect(globalThis.HighlighterV2.getInstance()).toBe(manager);
@@ -83,9 +87,9 @@ describe('windowAPI native ESM lifecycle coverage', () => {
 
   test('clearPageHighlights uses skip-storage while clearAll keeps default save behavior', () => {
     const styleManager = {
-      clearAllHighlights: jest.fn(),
-      getHighlightObject: jest.fn(),
-      initialize: jest.fn(),
+      clearAllHighlights: vi.fn(),
+      getHighlightObject: vi.fn(),
+      initialize: vi.fn(),
     };
     const storage = createStorageMock();
     const manager = new HighlightManager();

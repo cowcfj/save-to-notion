@@ -1,84 +1,84 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, vi, test } from 'vitest';
 
 const loggerMock = {
-  debug: jest.fn(),
-  error: jest.fn(),
-  info: jest.fn(),
-  ready: jest.fn(),
-  start: jest.fn(),
-  success: jest.fn(),
-  warn: jest.fn(),
+  debug: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  ready: vi.fn(),
+  start: vi.fn(),
+  success: vi.fn(),
+  warn: vi.fn(),
 };
-const injectIconsMock = jest.fn();
-const migrateDataSourceKeysMock = jest.fn(async () => {});
-const getAccountAccessTokenMock = jest.fn(async () => 'account-token');
-const getAccountProfileMock = jest.fn(async () => ({ email: 'user@example.test' }));
-const getOptionsAdvancedUrlMock = jest.fn(
+const injectIconsMock = vi.fn();
+const migrateDataSourceKeysMock = vi.fn(async () => {});
+const getAccountAccessTokenMock = vi.fn(async () => 'account-token');
+const getAccountProfileMock = vi.fn(async () => ({ email: 'user@example.test' }));
+const getOptionsAdvancedUrlMock = vi.fn(
   () => 'chrome-extension://id/pages/options/options.html?section=advanced'
 );
 const profileManagerInstance = {
-  getActiveProfile: jest.fn(async () => ({ id: 'profile-1', notionDataSourceId: 'ds-profile' })),
-  getDestinationEntitlement: jest.fn(async () => ({ maxProfiles: 2 })),
-  listProfiles: jest.fn(async () => [
+  getActiveProfile: vi.fn(async () => ({ id: 'profile-1', notionDataSourceId: 'ds-profile' })),
+  getDestinationEntitlement: vi.fn(async () => ({ maxProfiles: 2 })),
+  listProfiles: vi.fn(async () => [
     { id: 'profile-1', name: 'Inbox', color: '#2563eb' },
     { id: 'profile-2', name: 'Research', color: '#16a34a' },
   ]),
 };
 
-await jest.unstable_mockModule('../../../../scripts/utils/Logger.js', () => ({
+await vi.doMock('../../../../scripts/utils/Logger.js', () => ({
   default: loggerMock,
 }));
 
-await jest.unstable_mockModule('../../../../scripts/utils/securityUtils.js', () => ({
-  isValidNotionUrl: jest.fn(url => String(url).startsWith('https://www.notion.so/')),
+await vi.doMock('../../../../scripts/utils/securityUtils.js', () => ({
+  isValidNotionUrl: vi.fn(url => String(url).startsWith('https://www.notion.so/')),
 }));
 
-await jest.unstable_mockModule('../../../../scripts/utils/ApiErrorSanitizer.js', () => ({
-  sanitizeApiError: jest.fn(error => error?.message || String(error || 'UNKNOWN_ERROR')),
+await vi.doMock('../../../../scripts/utils/ApiErrorSanitizer.js', () => ({
+  sanitizeApiError: vi.fn(error => error?.message || String(error || 'UNKNOWN_ERROR')),
 }));
 
-await jest.unstable_mockModule('../../../../scripts/utils/LogSanitizer.js', () => ({
-  sanitizeUrlForLogging: jest.fn(url => url),
+await vi.doMock('../../../../scripts/utils/LogSanitizer.js', () => ({
+  sanitizeUrlForLogging: vi.fn(url => url),
 }));
 
-await jest.unstable_mockModule('../../../../scripts/utils/accountDisplayUtils.js', () => ({
-  resolveAccountDisplayProfile: jest.fn(profile => ({
+await vi.doMock('../../../../scripts/utils/accountDisplayUtils.js', () => ({
+  resolveAccountDisplayProfile: vi.fn(profile => ({
     displayLabel: profile?.displayName || profile?.email || '',
   })),
 }));
 
-await jest.unstable_mockModule('../../../../scripts/utils/notionAuth.js', () => ({
+await vi.doMock('../../../../scripts/utils/notionAuth.js', () => ({
   migrateDataSourceKeys: migrateDataSourceKeysMock,
 }));
 
-await jest.unstable_mockModule('../../../../scripts/utils/uiUtils.js', () => ({
+await vi.doMock('../../../../scripts/utils/uiUtils.js', () => ({
   injectIcons: injectIconsMock,
 }));
 
-await jest.unstable_mockModule('../../../../scripts/utils/ErrorHandler.js', () => ({
+await vi.doMock('../../../../scripts/utils/ErrorHandler.js', () => ({
   ErrorHandler: {
-    formatUserMessage: jest.fn(error => String(error || 'UNKNOWN_ERROR')),
+    formatUserMessage: vi.fn(error => String(error || 'UNKNOWN_ERROR')),
   },
 }));
 
-await jest.unstable_mockModule('../../../../scripts/auth/accountSession.js', () => ({
+await vi.doMock('../../../../scripts/auth/accountSession.js', () => ({
   getAccountAccessToken: getAccountAccessTokenMock,
   getAccountProfile: getAccountProfileMock,
 }));
 
-await jest.unstable_mockModule('../../../../scripts/auth/accountLogin.js', () => ({
+await vi.doMock('../../../../scripts/auth/accountLogin.js', () => ({
   getOptionsAdvancedUrl: getOptionsAdvancedUrlMock,
 }));
 
-await jest.unstable_mockModule('../../../../scripts/auth/accountLoginInitiator.js', () => ({
-  startAccountLogin: jest.fn(async () => ({ success: true })),
+await vi.doMock('../../../../scripts/auth/accountLoginInitiator.js', () => ({
+  startAccountLogin: vi.fn(async () => ({ success: true })),
 }));
 
-await jest.unstable_mockModule('../../../../scripts/config/env/index.js', () => ({
+await vi.doMock('../../../../scripts/config/env/index.js', () => ({
   BUILD_ENV: {
     ENABLE_ACCOUNT: true,
     ENABLE_OAUTH: true,
@@ -88,13 +88,15 @@ await jest.unstable_mockModule('../../../../scripts/config/env/index.js', () => 
   },
 }));
 
-await jest.unstable_mockModule('../../../../scripts/destinations/ProfileStore.js', () => ({
-  AccountGatedDestinationEntitlementProvider: jest.fn(),
-  LocalDestinationProfileRepository: jest.fn(),
+await vi.doMock('../../../../scripts/destinations/ProfileStore.js', () => ({
+  AccountGatedDestinationEntitlementProvider: vi.fn(),
+  LocalDestinationProfileRepository: vi.fn(),
 }));
 
-await jest.unstable_mockModule('../../../../scripts/destinations/ProfileManager.js', () => ({
-  ProfileManager: jest.fn(() => profileManagerInstance),
+await vi.doMock('../../../../scripts/destinations/ProfileManager.js', () => ({
+  ProfileManager: vi.fn(function MockProfileManager() {
+    return profileManagerInstance;
+  }),
 }));
 
 const popupUI = await import('../../../../pages/popup/popupUI.js');
@@ -104,7 +106,7 @@ const popup = await import('../../../../pages/popup/popup.js');
 function installChrome() {
   globalThis.chrome = {
     runtime: {
-      sendMessage: jest.fn(async message => {
+      sendMessage: vi.fn(async message => {
         const action = String(message.action || '').toLowerCase();
         if (action.includes('save')) {
           return { success: true, created: true, blockCount: 2, imageCount: 1 };
@@ -124,13 +126,13 @@ function installChrome() {
     },
     storage: {
       sync: {
-        get: jest.fn(async () => ({
+        get: vi.fn(async () => ({
           notionApiKey: 'synthetic-manual-api-key',
           notionDataSourceId: 'ds-sync',
         })),
       },
       local: {
-        get: jest.fn(async keys => {
+        get: vi.fn(async keys => {
           if (Array.isArray(keys)) {
             return {
               notionAuthMode: null,
@@ -142,18 +144,18 @@ function installChrome() {
         }),
       },
       session: {
-        get: jest.fn(async () => ({ popupTempDestinationProfileId: 'profile-2' })),
-        set: jest.fn(async () => {}),
+        get: vi.fn(async () => ({ popupTempDestinationProfileId: 'profile-2' })),
+        set: vi.fn(async () => {}),
       },
     },
     tabs: {
-      create: jest.fn(async ({ url }) => ({ id: 9, url })),
-      onActivated: { addListener: jest.fn() },
-      query: jest.fn(async () => [{ id: 7, url: 'https://example.com/article' }]),
-      sendMessage: jest.fn(async () => ({ success: true })),
+      create: vi.fn(async ({ url }) => ({ id: 9, url })),
+      onActivated: { addListener: vi.fn() },
+      query: vi.fn(async () => [{ id: 7, url: 'https://example.com/article' }]),
+      sendMessage: vi.fn(async () => ({ success: true })),
     },
     sidePanel: {
-      open: jest.fn(async () => {}),
+      open: vi.fn(async () => {}),
     },
   };
 }
@@ -175,7 +177,7 @@ function renderPopupDom() {
 beforeEach(() => {
   document.body.innerHTML = '';
   installChrome();
-  jest.clearAllMocks();
+  vi.clearAllMocks();
 });
 
 afterEach(() => {

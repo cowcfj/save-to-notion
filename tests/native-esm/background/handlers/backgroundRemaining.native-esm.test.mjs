@@ -1,60 +1,60 @@
-import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, vi, test } from 'vitest';
 
 const loggerMock = {
-  addLogToBuffer: jest.fn(),
-  debug: jest.fn(),
-  error: jest.fn(),
-  info: jest.fn(),
-  log: jest.fn(),
-  ready: jest.fn(),
-  start: jest.fn(),
-  success: jest.fn(),
-  warn: jest.fn(),
+  addLogToBuffer: vi.fn(),
+  debug: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  log: vi.fn(),
+  ready: vi.fn(),
+  start: vi.fn(),
+  success: vi.fn(),
+  warn: vi.fn(),
 };
 
-const validateInternalRequestMock = jest.fn();
-const validateContentScriptRequestMock = jest.fn();
-const isValidUrlMock = jest.fn();
-const sanitizeApiErrorMock = jest.fn();
-const sanitizeUrlForLoggingMock = jest.fn();
-const formatUserMessageMock = jest.fn();
-const parseArgsToContextMock = jest.fn();
-const exportLogsMock = jest.fn();
-const computeStableUrlMock = jest.fn();
+const validateInternalRequestMock = vi.fn();
+const validateContentScriptRequestMock = vi.fn();
+const isValidUrlMock = vi.fn();
+const sanitizeApiErrorMock = vi.fn();
+const sanitizeUrlForLoggingMock = vi.fn();
+const formatUserMessageMock = vi.fn();
+const parseArgsToContextMock = vi.fn();
+const exportLogsMock = vi.fn();
+const computeStableUrlMock = vi.fn();
 
-const getDriveSyncMetadataMock = jest.fn();
-const ensureDriveSyncIdentityMock = jest.fn();
-const updateDriveSyncRunMetadataMock = jest.fn();
-const clearDriveDirtyMock = jest.fn();
-const uploadDriveSnapshotMock = jest.fn();
-const downloadDriveSnapshotMock = jest.fn();
-const setDriveFrequencyMock = jest.fn();
-const writeDriveAutoSyncTelemetryMock = jest.fn();
-const getAccountAccessTokenMock = jest.fn();
-const buildUnifiedPageStateFromLocalStorageMock = jest.fn();
-const buildDriveSnapshotMock = jest.fn();
-const applyDriveSnapshotToLocalStorageMock = jest.fn();
-const computeDriveSnapshotHashMock = jest.fn();
-const buildHighlightBlocksMock = jest.fn();
-const ensureNotionApiKeyMock = jest.fn();
-const isRestrictedInjectionUrlMock = jest.fn();
+const getDriveSyncMetadataMock = vi.fn();
+const ensureDriveSyncIdentityMock = vi.fn();
+const updateDriveSyncRunMetadataMock = vi.fn();
+const clearDriveDirtyMock = vi.fn();
+const uploadDriveSnapshotMock = vi.fn();
+const downloadDriveSnapshotMock = vi.fn();
+const setDriveFrequencyMock = vi.fn();
+const writeDriveAutoSyncTelemetryMock = vi.fn();
+const getAccountAccessTokenMock = vi.fn();
+const buildUnifiedPageStateFromLocalStorageMock = vi.fn();
+const buildDriveSnapshotMock = vi.fn();
+const applyDriveSnapshotToLocalStorageMock = vi.fn();
+const computeDriveSnapshotHashMock = vi.fn();
+const buildHighlightBlocksMock = vi.fn();
+const ensureNotionApiKeyMock = vi.fn();
+const isRestrictedInjectionUrlMock = vi.fn();
 
-await jest.unstable_mockModule('../../../../scripts/utils/securityUtils.js', () => ({
+await vi.doMock('../../../../scripts/utils/securityUtils.js', () => ({
   isValidUrl: isValidUrlMock,
   validateContentScriptRequest: validateContentScriptRequestMock,
   validateInternalRequest: validateInternalRequestMock,
 }));
 
-await jest.unstable_mockModule('../../../../scripts/utils/ApiErrorSanitizer.js', () => ({
+await vi.doMock('../../../../scripts/utils/ApiErrorSanitizer.js', () => ({
   sanitizeApiError: sanitizeApiErrorMock,
 }));
 
-await jest.unstable_mockModule('../../../../scripts/utils/LogSanitizer.js', () => ({
+await vi.doMock('../../../../scripts/utils/LogSanitizer.js', () => ({
   LogSanitizer: { sanitizeUrl: sanitizeUrlForLoggingMock },
   sanitizeUrlForLogging: sanitizeUrlForLoggingMock,
 }));
 
-await jest.unstable_mockModule('../../../../scripts/utils/ErrorHandler.js', () => ({
+await vi.doMock('../../../../scripts/utils/ErrorHandler.js', () => ({
   ErrorHandler: {
     formatUserMessage: formatUserMessageMock,
   },
@@ -63,27 +63,27 @@ await jest.unstable_mockModule('../../../../scripts/utils/ErrorHandler.js', () =
   },
 }));
 
-await jest.unstable_mockModule('../../../../scripts/utils/Logger.js', () => ({
+await vi.doMock('../../../../scripts/utils/Logger.js', () => ({
   default: loggerMock,
   parseArgsToContext: parseArgsToContextMock,
 }));
 
-await jest.unstable_mockModule('../../../../scripts/utils/LogExporter.js', () => ({
+await vi.doMock('../../../../scripts/utils/LogExporter.js', () => ({
   LogExporter: {
     exportLogs: exportLogsMock,
   },
 }));
 
-await jest.unstable_mockModule('../../../../scripts/utils/urlUtils.js', () => ({
+await vi.doMock('../../../../scripts/utils/urlUtils.js', () => ({
   computeStableUrl: computeStableUrlMock,
-  isRootUrl: jest.fn(url => url === 'https://example.com/'),
+  isRootUrl: vi.fn(url => url === 'https://example.com/'),
 }));
 
-await jest.unstable_mockModule('../../../../scripts/utils/concurrencyUtils.js', () => ({
+await vi.doMock('../../../../scripts/utils/concurrencyUtils.js', () => ({
   pMap: async (items, worker) => Promise.all(items.map(item => worker(item))),
 }));
 
-await jest.unstable_mockModule('../../../../scripts/auth/driveClient.js', () => ({
+await vi.doMock('../../../../scripts/auth/driveClient.js', () => ({
   applyDriveSnapshotToLocalStorage: applyDriveSnapshotToLocalStorageMock,
   clearDriveDirty: clearDriveDirtyMock,
   downloadDriveSnapshot: downloadDriveSnapshotMock,
@@ -95,34 +95,31 @@ await jest.unstable_mockModule('../../../../scripts/auth/driveClient.js', () => 
   writeDriveAutoSyncTelemetry: writeDriveAutoSyncTelemetryMock,
 }));
 
-await jest.unstable_mockModule('../../../../scripts/auth/accountSession.js', () => ({
+await vi.doMock('../../../../scripts/auth/accountSession.js', () => ({
   getAccountAccessToken: getAccountAccessTokenMock,
 }));
 
-await jest.unstable_mockModule('../../../../scripts/sync/driveSnapshot.js', () => ({
+await vi.doMock('../../../../scripts/sync/driveSnapshot.js', () => ({
   applyDriveSnapshotToLocalStorage: applyDriveSnapshotToLocalStorageMock,
   buildDriveSnapshot: buildDriveSnapshotMock,
   buildUnifiedPageStateFromLocalStorage: buildUnifiedPageStateFromLocalStorageMock,
 }));
 
-await jest.unstable_mockModule('../../../../scripts/sync/driveSnapshotHash.js', () => ({
+await vi.doMock('../../../../scripts/sync/driveSnapshotHash.js', () => ({
   computeDriveSnapshotHash: computeDriveSnapshotHashMock,
 }));
 
-await jest.unstable_mockModule('../../../../scripts/utils/notionAuth.js', () => ({
+await vi.doMock('../../../../scripts/utils/notionAuth.js', () => ({
   ensureNotionApiKey: ensureNotionApiKeyMock,
 }));
 
-await jest.unstable_mockModule('../../../../scripts/background/utils/BlockBuilder.js', () => ({
+await vi.doMock('../../../../scripts/background/utils/BlockBuilder.js', () => ({
   buildHighlightBlocks: buildHighlightBlocksMock,
 }));
 
-await jest.unstable_mockModule(
-  '../../../../scripts/background/services/InjectionService.js',
-  () => ({
-    isRestrictedInjectionUrl: isRestrictedInjectionUrlMock,
-  })
-);
+await vi.doMock('../../../../scripts/background/services/InjectionService.js', () => ({
+  isRestrictedInjectionUrl: isRestrictedInjectionUrlMock,
+}));
 
 const { RUNTIME_ACTIONS } = await import('../../../../scripts/config/shared/runtimeActions.js');
 const { CONTENT_BRIDGE_ACTIONS } =
@@ -211,31 +208,31 @@ function resetMockDefaults() {
 function installChromeMock() {
   globalThis.chrome = {
     alarms: {
-      clear: jest.fn(async () => true),
-      create: jest.fn(async () => {}),
+      clear: vi.fn(async () => true),
+      create: vi.fn(async () => {}),
     },
     runtime: {
       id: 'ext-1',
-      getURL: jest.fn(path => `chrome-extension://ext-1/${path}`),
-      sendMessage: jest.fn(async () => {}),
+      getURL: vi.fn(path => `chrome-extension://ext-1/${path}`),
+      sendMessage: vi.fn(async () => {}),
     },
     sidePanel: {
-      open: jest.fn(async () => {}),
+      open: vi.fn(async () => {}),
     },
     tabs: {
-      get: jest.fn(async tabId => ({ id: tabId, windowId: 44 })),
-      query: jest.fn(async () => [{ id: 7, url: 'https://example.com/article', windowId: 9 }]),
-      sendMessage: jest.fn(async () => ({ success: true })),
-      update: jest.fn(async () => {}),
+      get: vi.fn(async tabId => ({ id: tabId, windowId: 44 })),
+      query: vi.fn(async () => [{ id: 7, url: 'https://example.com/article', windowId: 9 }]),
+      sendMessage: vi.fn(async () => ({ success: true })),
+      update: vi.fn(async () => {}),
     },
     windows: {
-      getCurrent: jest.fn(async () => ({ id: 55 })),
+      getCurrent: vi.fn(async () => ({ id: 55 })),
     },
   };
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
+  vi.clearAllMocks();
   resetMockDefaults();
   installChromeMock();
   globalThis.Logger = loggerMock;
@@ -257,7 +254,7 @@ describe('remaining background handlers native ESM diagnostics', () => {
     expect(validateBatchUrls(['https://example.com/a', 'https://example.com/b'])).toBeNull();
 
     const validationError = { success: false, error: 'blocked' };
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
     sendGuardFailure(
       validationError,
       sendResponse,
@@ -274,7 +271,7 @@ describe('remaining background handlers native ESM diagnostics', () => {
     );
     expect(sendResponse).toHaveBeenCalledWith(validationError);
 
-    const storageService = { clearLegacyKeys: jest.fn(async () => {}) };
+    const storageService = { clearLegacyKeys: vi.fn(async () => {}) };
     await clearLegacyKeysWithStable(storageService, 'https://example.com/article?utm=1');
     expect(storageService.clearLegacyKeys).toHaveBeenCalledWith(
       'https://example.com/article?utm=1'
@@ -284,7 +281,7 @@ describe('remaining background handlers native ESM diagnostics', () => {
     );
 
     const logHandlers = createLogHandlers();
-    const logResponse = jest.fn();
+    const logResponse = vi.fn();
     logHandlers[RUNTIME_ACTIONS.EXPORT_DEBUG_LOGS](
       { format: 'json' },
       { id: 'options-page' },
@@ -292,7 +289,7 @@ describe('remaining background handlers native ESM diagnostics', () => {
     );
     expect(logResponse).toHaveBeenCalledWith({ success: true, data: { exported: true } });
 
-    const batchResponse = jest.fn();
+    const batchResponse = vi.fn();
     logHandlers[RUNTIME_ACTIONS.DEV_LOG_SINK_BATCH](
       {
         logs: Array.from({ length: 25 }, (_value, index) => ({
@@ -318,9 +315,9 @@ describe('remaining background handlers native ESM diagnostics', () => {
 
   test('account bridge, alarm setup, auto upload, and manual Drive sync handlers execute', async () => {
     const bridgeTabs = {
-      onRemoved: { addListener: jest.fn() },
-      onUpdated: { addListener: jest.fn() },
-      update: jest.fn(async () => {}),
+      onRemoved: { addListener: vi.fn() },
+      onUpdated: { addListener: vi.fn() },
+      update: vi.fn(async () => {}),
     };
     const accountHandler = createAccountAuthHandler({
       bridgePath: '/account/callback',
@@ -411,7 +408,7 @@ describe('remaining background handlers native ESM diagnostics', () => {
   test('migration, highlight, and sidepanel factories execute representative handlers', async () => {
     const migrationHandlers = createMigrationHandlers({
       migrationScanner: {
-        getAllHighlights: jest.fn(async () => ({
+        getAllHighlights: vi.fn(async () => ({
           'https://example.com/a': {
             highlights: [
               { id: 'pending', needsRangeInfo: true },
@@ -422,20 +419,20 @@ describe('remaining background handlers native ESM diagnostics', () => {
         })),
       },
       migrationService: {
-        executeContentMigration: jest.fn(async () => ({ success: true })),
-        migrateBatchUrl: jest.fn(async url => ({ status: 'success', url })),
+        executeContentMigration: vi.fn(async () => ({ success: true })),
+        migrateBatchUrl: vi.fn(async url => ({ status: 'success', url })),
       },
       storageService: {
-        clearLegacyKeys: jest.fn(async () => {}),
-        getHighlights: jest.fn(async () => ({
+        clearLegacyKeys: vi.fn(async () => {}),
+        getHighlights: vi.fn(async () => ({
           highlights: [{ id: 'failed', migrationFailed: true }],
         })),
-        getSavedPageData: jest.fn(async () => null),
-        updateHighlights: jest.fn(async () => {}),
+        getSavedPageData: vi.fn(async () => null),
+        updateHighlights: vi.fn(async () => {}),
       },
     });
 
-    const pendingResponse = jest.fn();
+    const pendingResponse = vi.fn();
     await migrationHandlers[RUNTIME_ACTIONS.MIGRATION_GET_PENDING](
       {},
       { id: 'options-page' },
@@ -450,14 +447,14 @@ describe('remaining background handlers native ESM diagnostics', () => {
     );
 
     const highlightHandlers = createHighlightHandlers({
-      injectionService: { clearPageHighlights: jest.fn(async () => true) },
+      injectionService: { clearPageHighlights: vi.fn(async () => true) },
       storageService: {
-        getHighlights: jest.fn(async () => [{ id: 'h1' }]),
-        updateHighlights: jest.fn(async () => {}),
+        getHighlights: vi.fn(async () => [{ id: 'h1' }]),
+        updateHighlights: vi.fn(async () => {}),
       },
     });
 
-    const updateResponse = jest.fn();
+    const updateResponse = vi.fn();
     await highlightHandlers.UPDATE_HIGHLIGHTS(
       { highlights: [{ id: 'h2' }], url: 'https://example.com/article' },
       { tab: { id: 7, url: 'https://example.com/article' } },
@@ -465,7 +462,7 @@ describe('remaining background handlers native ESM diagnostics', () => {
     );
     expect(updateResponse).toHaveBeenCalledWith({ success: true });
 
-    const clearResponse = jest.fn();
+    const clearResponse = vi.fn();
     await highlightHandlers[RUNTIME_ACTIONS.CLEAR_HIGHLIGHTS](
       { url: 'https://example.com/article' },
       { tab: { id: 7, url: 'https://example.com/article' } },

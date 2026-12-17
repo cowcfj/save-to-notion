@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  *
  * 驗證 scripts/content/index.js 在 __UNIT_TESTING__ 模式下的 IIFE 自動執行行為：
  * - 載入時應透過 IIFE 將 extractPageContent() 的結果寫入 globalThis.__notion_extraction_result
@@ -10,35 +10,35 @@
  * 還原為直接 require source，bundle 層的整合驗證交由 tests/integration/content/ 處理。
  */
 
-import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, vi, test } from 'vitest';
 
 const contentExtractorMock = {
   ContentExtractor: {
-    extractAsync: jest.fn(),
+    extractAsync: vi.fn(),
   },
 };
 const converterFactoryMock = {
   ConverterFactory: {
-    getConverter: jest.fn(),
+    getConverter: vi.fn(),
   },
 };
 const imageCollectorMock = {
   ImageCollector: {
-    collectAdditionalImages: jest.fn(),
+    collectAdditionalImages: vi.fn(),
   },
 };
 const imageUtilsMock = {
-  mergeUniqueImages: jest.fn(),
+  mergeUniqueImages: vi.fn(),
 };
 const loggerMock = {
-  log: jest.fn(),
-  info: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
-  debug: jest.fn(),
-  success: jest.fn(),
-  start: jest.fn(),
-  ready: jest.fn(),
+  log: vi.fn(),
+  info: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+  debug: vi.fn(),
+  success: vi.fn(),
+  start: vi.fn(),
+  ready: vi.fn(),
 };
 const loggerMockModule = {
   __esModule: true,
@@ -73,7 +73,7 @@ async function registerContentScriptMocks() {
   ];
 
   for (const [specifier, moduleFactory] of mocks) {
-    await jest.unstable_mockModule(specifier, () => moduleFactory);
+    await vi.doMock(specifier, () => moduleFactory);
   }
 }
 
@@ -102,7 +102,7 @@ function setupExtractionMocks(deps, title) {
   });
 
   deps.ConverterFactory.getConverter.mockReturnValue({
-    convert: jest.fn().mockReturnValue([{ object: 'block', type: 'paragraph' }]),
+    convert: vi.fn().mockReturnValue([{ object: 'block', type: 'paragraph' }]),
     imageCount: 0,
   });
 
@@ -117,12 +117,12 @@ function setupExtractionMocks(deps, title) {
 
 describe('content script source IIFE auto-execution', () => {
   beforeEach(() => {
-    jest.resetModules();
+    vi.resetModules();
 
     globalThis.chrome = {
       runtime: {
-        onMessage: { addListener: jest.fn(), removeListener: jest.fn() },
-        sendMessage: jest.fn(),
+        onMessage: { addListener: vi.fn(), removeListener: vi.fn() },
+        sendMessage: vi.fn(),
         lastError: null,
         getManifest: () => ({ version_name: 'dev' }),
       },

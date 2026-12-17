@@ -1,36 +1,34 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, vi, test } from 'vitest';
 import {
   cleanupHighlighterGlobals,
   loggerMock,
   flushAsyncLifecycle,
 } from './highlighterLifecycleHarness.mjs';
 
-await jest.unstable_mockModule('../../../scripts/utils/Logger.js', () => ({
+await vi.doMock('../../../scripts/utils/Logger.js', () => ({
   default: loggerMock,
 }));
 
 const { waitForDOMStability } = await import('../../../scripts/highlighter/utils/domStability.js');
-const { deserializeRange, findRangeByTextContent, serializeRange } = await import(
-  '../../../scripts/highlighter/core/Range.js'
-);
-const { getNodeByPath, getNodePath, parsePathFromString } = await import(
-  '../../../scripts/highlighter/utils/path.js'
-);
+const { deserializeRange, findRangeByTextContent, serializeRange } =
+  await import('../../../scripts/highlighter/core/Range.js');
+const { getNodeByPath, getNodePath, parsePathFromString } =
+  await import('../../../scripts/highlighter/utils/path.js');
 
 beforeEach(() => {
   cleanupHighlighterGlobals();
-  jest.clearAllMocks();
+  vi.clearAllMocks();
   document.body.innerHTML = '';
   localStorage.clear();
   sessionStorage.clear();
 });
 
 afterEach(() => {
-  jest.useRealTimers();
+  vi.useRealTimers();
   cleanupHighlighterGlobals();
   document.body.innerHTML = '';
 });
@@ -39,14 +37,14 @@ describe('highlighter root support native ESM coverage', () => {
   test('waitForDOMStability 在容器可見、穩定時回傳 true；找不到容器回傳 false', async () => {
     document.body.innerHTML = '<div id="container"><p>Root support test</p></div>';
 
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     const stable = waitForDOMStability({
       containerSelector: '#container',
       initialGracePeriodMs: 0,
       stabilityThresholdMs: 25,
       maxWaitMs: 200,
     });
-    jest.advanceTimersByTime(30);
+    vi.advanceTimersByTime(30);
 
     await expect(stable).resolves.toBe(true);
 
@@ -57,7 +55,7 @@ describe('highlighter root support native ESM coverage', () => {
       })
     ).resolves.toBe(false);
     await flushAsyncLifecycle();
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   test('DOM path 工具可回傳節點路徑並還原節點', () => {

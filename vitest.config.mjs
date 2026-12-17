@@ -1,10 +1,15 @@
 import { configDefaults, defineConfig } from 'vitest/config';
 
-// 整合分支 feat/vitest-cutover 逐波擴張探索範圍（目前：Wave 1 基礎設施 4 檔 + Wave 2A 63 檔 + Wave 2B 67 檔 + Wave 2C 60 檔 + Wave 2D 55 檔 = 249 檔）。
+// 整合分支 feat/vitest-cutover 逐波擴張探索範圍（目前加入 Wave 3 native / incumbent suites）。
 const vmBackgroundTests = [
   'tests/vitest-infra/backgroundVmEnv.vitest.test.mjs',
   'tests/unit/background.test.cjs',
   'tests/unit/background/extension-lifecycle.test.cjs',
+  'tests/native-esm/background/background-extension-lifecycle.native-esm.test.mjs',
+  'tests/native-esm/background/background-lifecycle-depth.native-esm.test.mjs',
+  'tests/native-esm/background/background-lifecycle.native-esm.test.mjs',
+  'tests/native-esm/background/background-tab-listeners.native-esm.test.mjs',
+  'tests/native-esm/background/background-vm-context.native-esm.test.mjs',
 ];
 
 const wave2aTests = [
@@ -41,6 +46,14 @@ const wave2cTests = [
 ];
 
 const wave2dTests = ['tests/unit/highlighter/**/*.test.js'];
+
+const wave3Tests = [
+  'tests/native-esm/**/*.native-esm.test.mjs',
+  'tests/unit/native-default/**/*.{test,spec}.{js,mjs,cjs}',
+  'tests/integration/native-default/**/*.{test,spec}.{js,mjs,cjs}',
+  'tests/unit/incumbent/**/*.{test,spec}.{js,mjs,cjs}',
+  'tests/integration/incumbent/**/*.{test,spec}.{js,mjs,cjs}',
+];
 
 const coverageExclude = [
   'scripts/config/index.js', // 純 re-export barrel file
@@ -106,6 +119,7 @@ export default defineConfig({
             ...wave2bTests,
             ...wave2cTests,
             ...wave2dTests,
+            ...wave3Tests,
           ],
           exclude: [
             ...configDefaults.exclude,

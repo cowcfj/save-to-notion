@@ -1,38 +1,38 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, vi, test } from 'vitest';
 
 const loggerMock = {
-  debug: jest.fn(),
-  error: jest.fn(),
-  info: jest.fn(),
-  ready: jest.fn(),
-  start: jest.fn(),
-  success: jest.fn(),
-  warn: jest.fn(),
+  debug: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  ready: vi.fn(),
+  start: vi.fn(),
+  success: vi.fn(),
+  warn: vi.fn(),
 };
-const sanitizeApiErrorMock = jest.fn(error => error?.message || String(error || 'UNKNOWN_ERROR'));
-const getNextAuthEpochMock = jest.fn(async () => 7);
+const sanitizeApiErrorMock = vi.fn(error => error?.message || String(error || 'UNKNOWN_ERROR'));
+const getNextAuthEpochMock = vi.fn(async () => 7);
 const buildEnvMock = {
   OAUTH_CLIENT_ID: 'notion-client-id',
   OAUTH_SERVER_URL: 'https://worker.example.test/base',
 };
 
-await jest.unstable_mockModule('../../../scripts/config/env/index.js', () => ({
+await vi.doMock('../../../scripts/config/env/index.js', () => ({
   BUILD_ENV: buildEnvMock,
 }));
 
-await jest.unstable_mockModule('../../../scripts/utils/Logger.js', () => ({
+await vi.doMock('../../../scripts/utils/Logger.js', () => ({
   default: loggerMock,
 }));
 
-await jest.unstable_mockModule('../../../scripts/utils/ApiErrorSanitizer.js', () => ({
+await vi.doMock('../../../scripts/utils/ApiErrorSanitizer.js', () => ({
   sanitizeApiError: sanitizeApiErrorMock,
 }));
 
-await jest.unstable_mockModule('../../../scripts/utils/notionAuth.js', () => ({
+await vi.doMock('../../../scripts/utils/notionAuth.js', () => ({
   getNextAuthEpoch: getNextAuthEpochMock,
   isNonEmptyString: value => typeof value === 'string' && value.trim().length > 0,
 }));
@@ -60,18 +60,19 @@ const VALID_ACCOUNT_SESSION = {
 let storageData;
 let originalCryptoDescriptor;
 let originalClose;
+let originalCompressionStream;
 
 function createJsonResponse(body, { ok = true, status = 200, jsonError = null } = {}) {
   return {
     ok,
     status,
-    json: jest.fn(async () => {
+    json: vi.fn(async () => {
       if (jsonError) {
         throw jsonError;
       }
       return body;
     }),
-    text: jest.fn(async () => JSON.stringify(body)),
+    text: vi.fn(async () => JSON.stringify(body)),
   };
 }
 
@@ -89,52 +90,70 @@ function normalizeKeys(keys) {
   if (Array.isArray(keys)) {
     return keys;
   }
+  if (typeof keys === 'object') {
+    return Object.keys(keys);
+  }
   return [keys];
+}
+
+function readStorageKeys(store, keys) {
+  if (keys === null || keys === undefined) {
+    return { ...store };
+  }
+  if (typeof keys === 'string') {
+    keys = [keys];
+  }
+  if (Array.isArray(keys)) {
+    return Object.fromEntries(
+      keys.filter(key => Object.hasOwn(store, key)).map(key => [key, store[key]])
+    );
+  }
+  return Object.fromEntries(
+    Object.entries(keys).map(([key, fallback]) => [
+      key,
+      Object.hasOwn(store, key) ? store[key] : fallback,
+    ])
+  );
 }
 
 function installChrome() {
   const sessionData = {};
   globalThis.chrome = {
     identity: {
-      getRedirectURL: jest.fn(() => 'https://extension.example.test/oauth-callback'),
-      launchWebAuthFlow: jest.fn(async ({ url }) => {
+      getRedirectURL: vi.fn(() => 'https://extension.example.test/oauth-callback'),
+      launchWebAuthFlow: vi.fn(async ({ url }) => {
         const state = new URL(url).searchParams.get('state');
         return `https://extension.example.test/oauth-callback?code=notion-code&state=${state}`;
       }),
     },
     runtime: {
       id: 'native-esm-ext',
-      getURL: jest.fn(path => `chrome-extension://native-esm-ext/${path}`),
-      sendMessage: jest.fn(async () => ({ success: true })),
+      getURL: vi.fn(path => `chrome-extension://native-esm-ext/${path}`),
+      sendMessage: vi.fn(async () => ({ success: true })),
     },
     storage: {
       local: {
-        get: jest.fn(async keys => {
-          const selectedKeys = normalizeKeys(keys);
-          return Object.fromEntries(
-            selectedKeys
-              .filter(key => Object.hasOwn(storageData, key))
-              .map(key => [key, storageData[key]])
-          );
+        get: vi.fn(async keys => {
+          return readStorageKeys(storageData, keys);
         }),
-        remove: jest.fn(async keys => {
+        remove: vi.fn(async keys => {
           for (const key of normalizeKeys(keys)) {
             delete storageData[key];
           }
         }),
-        set: jest.fn(async patch => {
+        set: vi.fn(async patch => {
           Object.assign(storageData, patch);
         }),
       },
       session: {
-        get: jest.fn(async key => ({ [key]: sessionData[key] })),
-        set: jest.fn(async patch => {
+        get: vi.fn(async keys => readStorageKeys(sessionData, keys)),
+        set: vi.fn(async patch => {
           Object.assign(sessionData, patch);
         }),
       },
     },
     tabs: {
-      create: jest.fn(async ({ url }) => ({ id: 41, url })),
+      create: vi.fn(async ({ url }) => ({ id: 41, url })),
     },
   };
 }
@@ -144,11 +163,11 @@ function installCrypto() {
   Object.defineProperty(globalThis, 'crypto', {
     configurable: true,
     value: {
-      getRandomValues: jest.fn(array => {
+      getRandomValues: vi.fn(array => {
         array.fill(7);
         return array;
       }),
-      randomUUID: jest.fn(() => 'native-esm-uuid'),
+      randomUUID: vi.fn(() => 'native-esm-uuid'),
     },
   });
 }
@@ -176,26 +195,57 @@ async function flushMicrotasks(times = 8) {
 
 beforeEach(() => {
   storageData = {};
+  originalCompressionStream = globalThis.CompressionStream;
+  globalThis.CompressionStream = undefined;
   buildEnvMock.OAUTH_CLIENT_ID = 'notion-client-id';
   buildEnvMock.OAUTH_SERVER_URL = 'https://worker.example.test/base';
   document.body.innerHTML = '';
   installChrome();
   installCrypto();
-  globalThis.fetch = jest.fn();
+  globalThis.fetch = vi.fn();
   originalClose = globalThis.close;
-  globalThis.close = jest.fn();
-  jest.clearAllMocks();
+  globalThis.close = vi.fn();
+  vi.clearAllMocks();
 });
 
 afterEach(() => {
-  jest.useRealTimers();
+  vi.useRealTimers();
   delete globalThis.chrome;
   delete globalThis.fetch;
   globalThis.close = originalClose;
+  if (originalCompressionStream) {
+    globalThis.CompressionStream = originalCompressionStream;
+  } else {
+    delete globalThis.CompressionStream;
+  }
   restoreCrypto();
 });
 
 describe('auth native ESM diagnostics', () => {
+  test('Chrome storage mock supports default values for local and session storage', async () => {
+    await globalThis.chrome.storage.local.set({ existingLocal: 'local-value' });
+    await globalThis.chrome.storage.session.set({ existingSession: 'session-value' });
+
+    await expect(
+      globalThis.chrome.storage.local.get({
+        existingLocal: 'local-fallback',
+        missingLocal: 'local-default',
+      })
+    ).resolves.toEqual({ existingLocal: 'local-value', missingLocal: 'local-default' });
+    await expect(
+      globalThis.chrome.storage.session.get({
+        existingSession: 'session-fallback',
+        missingSession: 'session-default',
+      })
+    ).resolves.toEqual({ existingSession: 'session-value', missingSession: 'session-default' });
+    await expect(globalThis.chrome.storage.local.get(null)).resolves.toEqual({
+      existingLocal: 'local-value',
+    });
+    await expect(globalThis.chrome.storage.session.get(undefined)).resolves.toEqual({
+      existingSession: 'session-value',
+    });
+  });
+
   test('account login and session helpers execute account boundary contracts', async () => {
     expect(
       accountLogin.buildAccountApiUrl(
@@ -463,7 +513,7 @@ describe('auth native ESM diagnostics', () => {
   });
 
   test('callback status view and auth entry execute account ticket bridge flow', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     renderCallbackDom();
     callbackStatusView.showLoading('驗證中');
     expect(document.querySelector('#status-text').textContent).toBe('驗證中');
@@ -502,7 +552,7 @@ describe('auth native ESM diagnostics', () => {
     );
     expect(document.querySelector('#status-area').className).toContain('status-success');
 
-    await jest.advanceTimersByTimeAsync(1500);
+    await vi.advanceTimersByTimeAsync(1500);
     expect(globalThis.close).toHaveBeenCalled();
 
     callbackStatusView.showError('登入失敗', 'account/me failed');
@@ -583,7 +633,10 @@ describe('auth native ESM diagnostics', () => {
     });
 
     globalThis.fetch.mockResolvedValueOnce(
-      createJsonResponse({ code: 'REMOTE_SNAPSHOT_NEWER', remote_updated_at: 'newer' }, { status: 409 })
+      createJsonResponse(
+        { code: 'REMOTE_SNAPSHOT_NEWER', remote_updated_at: 'newer' },
+        { status: 409 }
+      )
     );
     await expect(driveClient.uploadDriveSnapshot({ pages: [] })).resolves.toMatchObject({
       success: false,

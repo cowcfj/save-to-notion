@@ -3,6 +3,8 @@ import { TextDecoder, TextEncoder } from 'node:util';
 import { deserialize, serialize } from 'node:v8';
 import cssEscapePolyfill from './helpers/cssEscapePolyfill.cjs';
 
+globalThis.__testMockFunction ??= vi.fn;
+
 const IS_DOM_ENV = typeof window !== 'undefined' && typeof document !== 'undefined';
 
 if (globalThis.TextEncoder === undefined) {

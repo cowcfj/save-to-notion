@@ -19,36 +19,42 @@ export function createPerformanceLoggerMock(overrides = {}) {
 
 export function capturePerformanceGlobals() {
   return {
-    document: globalThis.document,
-    window: globalThis.window,
-    Image: globalThis.Image,
-    performance: globalThis.performance,
-    requestIdleCallback: globalThis.requestIdleCallback,
-    requestAnimationFrame: globalThis.requestAnimationFrame,
-    cancelIdleCallback: globalThis.cancelIdleCallback,
-    Logger: globalThis.Logger,
-    chrome: globalThis.chrome,
+    globals: Object.fromEntries(
+      [
+        'Image',
+        'performance',
+        'requestIdleCallback',
+        'requestAnimationFrame',
+        'cancelIdleCallback',
+        'Logger',
+        'chrome',
+        'window',
+        'document',
+      ].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)])
+    ),
+    documentBodyChildren: globalThis.document?.body
+      ? [...globalThis.document.body.childNodes].map(node => node.cloneNode(true))
+      : undefined,
   };
 }
 
 export function restorePerformanceGlobals(state) {
-  const restoreValue = (key, value) => {
-    if (value === undefined) {
+  const restoreDescriptor = (key, descriptor) => {
+    if (descriptor === undefined) {
       delete globalThis[key];
       return;
     }
-    globalThis[key] = value;
+    Object.defineProperty(globalThis, key, descriptor);
   };
 
-  restoreValue('document', state.document);
-  restoreValue('window', state.window);
-  restoreValue('Image', state.Image);
-  restoreValue('performance', state.performance);
-  restoreValue('requestIdleCallback', state.requestIdleCallback);
-  restoreValue('requestAnimationFrame', state.requestAnimationFrame);
-  restoreValue('cancelIdleCallback', state.cancelIdleCallback);
-  restoreValue('Logger', state.Logger);
-  restoreValue('chrome', state.chrome);
+  for (const [key, descriptor] of Object.entries(state.globals)) {
+    restoreDescriptor(key, descriptor);
+  }
+  if (globalThis.document?.body && state.documentBodyChildren !== undefined) {
+    globalThis.document.body.replaceChildren(
+      ...state.documentBodyChildren.map(node => node.cloneNode(true))
+    );
+  }
 }
 
 export function installPerformanceDom(bodyHtml = '') {

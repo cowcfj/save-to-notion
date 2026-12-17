@@ -1,8 +1,8 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, vi, test } from 'vitest';
 
 import { CONTENT_BRIDGE_ACTIONS } from '../../../scripts/config/runtimeActions/contentBridgeActions.js';
 import { HIGHLIGHTER_ACTIONS } from '../../../scripts/config/runtimeActions/highlighterActions.js';
@@ -19,30 +19,30 @@ describe('content runtime message handler native ESM depth coverage', () => {
       await import('../../../scripts/content/runtimeMessageHandlers.js'));
     stableUrl = undefined;
     logger = {
-      debug: jest.fn(),
-      warn: jest.fn(),
-      error: jest.fn(),
+      debug: vi.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
     };
     dependencies = {
-      getPreloaderCache: jest.fn(() => ({
+      getPreloaderCache: vi.fn(() => ({
         nextRouteInfo: { page: '/posts/[slug]' },
         shortlink: 'https://example.com/?p=1',
       })),
-      isBundleReady: jest.fn(() => true),
-      getStableUrl: jest.fn(() => stableUrl),
-      setStableUrl: jest.fn(value => {
+      isBundleReady: vi.fn(() => true),
+      getStableUrl: vi.fn(() => stableUrl),
+      setStableUrl: vi.fn(value => {
         stableUrl = value;
       }),
-      getHighlighterRuntime: jest.fn(() => ({
-        toast: { show: jest.fn() },
-        manager: { removeHighlight: jest.fn(() => true) },
+      getHighlighterRuntime: vi.fn(() => ({
+        toast: { show: vi.fn() },
+        manager: { removeHighlight: vi.fn(() => true) },
       })),
       logger,
-      withAvailableFloatingRail: jest.fn((sendResponse, action, options) => {
-        action?.({ activateHighlighting: jest.fn() });
+      withAvailableFloatingRail: vi.fn((sendResponse, action, options) => {
+        action?.({ activateHighlighting: vi.fn() });
         sendResponse({ success: true, options });
       }),
-      revealFloatingRail: jest.fn(),
+      revealFloatingRail: vi.fn(),
     };
   });
 
@@ -54,7 +54,7 @@ describe('content runtime message handler native ESM depth coverage', () => {
     { action: ['PING'] },
   ])('rejects inherited or non-string action $action', ({ action }) => {
     const handler = createContentRuntimeMessageHandler(dependencies);
-    const response = jest.fn();
+    const response = vi.fn();
 
     expect(handler({ action }, {}, response)).toBe(false);
     expect(response).not.toHaveBeenCalled();
@@ -66,7 +66,7 @@ describe('content runtime message handler native ESM depth coverage', () => {
 
   test('dispatches known actions and ignores malformed or unknown messages', () => {
     const handler = createContentRuntimeMessageHandler(dependencies);
-    const response = jest.fn();
+    const response = vi.fn();
 
     expect(handler(null, {}, response)).toBe(false);
     expect(handler({ action: 'UNKNOWN' }, {}, response)).toBe(false);
@@ -86,12 +86,12 @@ describe('content runtime message handler native ESM depth coverage', () => {
 
   test('handles floating rail, toast, remove highlight, and stable URL actions', () => {
     const runtime = {
-      toast: { show: jest.fn() },
-      manager: { removeHighlight: jest.fn(() => false) },
+      toast: { show: vi.fn() },
+      manager: { removeHighlight: vi.fn(() => false) },
     };
     dependencies.getHighlighterRuntime.mockReturnValue(runtime);
     const handler = createContentRuntimeMessageHandler(dependencies);
-    const response = jest.fn();
+    const response = vi.fn();
 
     expect(
       handler(
@@ -136,7 +136,7 @@ describe('content runtime message handler native ESM depth coverage', () => {
 
   test('returns guarded responses for unavailable highlighter, removal failures, and invalid stable URLs', () => {
     const handler = createContentRuntimeMessageHandler(dependencies);
-    const response = jest.fn();
+    const response = vi.fn();
 
     dependencies.getHighlighterRuntime.mockReturnValueOnce(null);
     expect(
@@ -157,7 +157,7 @@ describe('content runtime message handler native ESM depth coverage', () => {
 
     dependencies.getHighlighterRuntime.mockReturnValueOnce({
       manager: {
-        removeHighlight: jest.fn(() => {
+        removeHighlight: vi.fn(() => {
           throw new Error('remove failed');
         }),
       },
@@ -195,14 +195,14 @@ describe('content runtime message handler native ESM depth coverage', () => {
   });
 
   test('activates floating rail after sync or async reveal and rejects missing activation method', async () => {
-    const rail = { activateHighlighting: jest.fn() };
-    const revealFloatingRail = jest.fn();
+    const rail = { activateHighlighting: vi.fn() };
+    const revealFloatingRail = vi.fn();
     activateFloatingRailHighlighting(rail, { revealFloatingRail });
     expect(revealFloatingRail).toHaveBeenCalledWith(rail);
     expect(rail.activateHighlighting).toHaveBeenCalledTimes(1);
 
-    const asyncRail = { activateHighlighting: jest.fn() };
-    const asyncReveal = jest.fn(() => Promise.resolve());
+    const asyncRail = { activateHighlighting: vi.fn() };
+    const asyncReveal = vi.fn(() => Promise.resolve());
     await activateFloatingRailHighlighting(asyncRail, { revealFloatingRail: asyncReveal });
     expect(asyncRail.activateHighlighting).toHaveBeenCalledTimes(1);
 
@@ -214,28 +214,28 @@ describe('content runtime message handler native ESM depth coverage', () => {
 
 describe('content index listener native ESM depth coverage', () => {
   const loggerMock = {
-    debug: jest.fn(),
-    log: jest.fn(),
-    info: jest.fn(),
-    warn: jest.fn(),
-    error: jest.fn(),
+    debug: vi.fn(),
+    log: vi.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
   };
-  const runtimeHandlerMock = jest.fn((_request, _sender, sendResponse) => {
+  const runtimeHandlerMock = vi.fn((_request, _sender, sendResponse) => {
     sendResponse({ status: 'bundle_ready' });
     return true;
   });
-  const createRuntimeHandlerMock = jest.fn(() => runtimeHandlerMock);
-  const entryAutoInitMock = jest.fn();
-  const activateFloatingRailHighlightingMock = jest.fn();
-  const contentExtractorMock = { extractAsync: jest.fn() };
-  const converterMock = { convert: jest.fn(), imageCount: 0 };
-  const converterFactoryMock = { getConverter: jest.fn(() => converterMock) };
-  const imageCollectorMock = { collectAdditionalImages: jest.fn() };
-  const mergeUniqueImagesMock = jest.fn(() => []);
+  const createRuntimeHandlerMock = vi.fn(() => runtimeHandlerMock);
+  const entryAutoInitMock = vi.fn();
+  const activateFloatingRailHighlightingMock = vi.fn();
+  const contentExtractorMock = { extractAsync: vi.fn() };
+  const converterMock = { convert: vi.fn(), imageCount: 0 };
+  const converterFactoryMock = { getConverter: vi.fn(() => converterMock) };
+  const imageCollectorMock = { collectAdditionalImages: vi.fn() };
+  const mergeUniqueImagesMock = vi.fn(() => []);
 
   beforeEach(() => {
-    jest.resetModules();
-    jest.clearAllMocks();
+    vi.resetModules();
+    vi.clearAllMocks();
     contentExtractorMock.extractAsync.mockReset();
     converterMock.convert.mockReset();
     converterMock.imageCount = 0;
@@ -245,14 +245,14 @@ describe('content index listener native ESM depth coverage', () => {
     activateFloatingRailHighlightingMock.mockReset();
     globalThis.chrome = {
       runtime: {
-        onMessage: { addListener: jest.fn() },
-        sendMessage: jest.fn((_message, callback) => callback?.({ events: [] })),
+        onMessage: { addListener: vi.fn() },
+        sendMessage: vi.fn((_message, callback) => callback?.({ events: [] })),
         lastError: null,
       },
     };
     globalThis.chrome.sendMessage = globalThis.chrome.runtime.sendMessage;
     document.body.innerHTML = '';
-    jest.spyOn(document, 'dispatchEvent');
+    vi.spyOn(document, 'dispatchEvent');
   });
 
   afterEach(() => {
@@ -261,38 +261,32 @@ describe('content index listener native ESM depth coverage', () => {
     delete globalThis.__NOTION_BUNDLE_READY__;
     delete globalThis.__NOTION_PRELOADER_CACHE__;
     delete globalThis.__NOTION_STABLE_URL__;
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   async function mockContentIndexDependencies() {
-    await jest.unstable_mockModule('../../../scripts/utils/Logger.js', () => ({
+    await vi.doMock('../../../scripts/utils/Logger.js', () => ({
       __esModule: true,
       default: loggerMock,
       ...loggerMock,
     }));
-    await jest.unstable_mockModule('../../../scripts/highlighter/entryAutoInit.js', () => ({
+    await vi.doMock('../../../scripts/highlighter/entryAutoInit.js', () => ({
       __esModule: true,
       default: entryAutoInitMock,
     }));
-    await jest.unstable_mockModule(
-      '../../../scripts/content/extractors/ContentExtractor.js',
-      () => ({
-        ContentExtractor: contentExtractorMock,
-      })
-    );
-    await jest.unstable_mockModule(
-      '../../../scripts/content/converters/ConverterFactory.js',
-      () => ({
-        ConverterFactory: converterFactoryMock,
-      })
-    );
-    await jest.unstable_mockModule('../../../scripts/content/extractors/ImageCollector.js', () => ({
+    await vi.doMock('../../../scripts/content/extractors/ContentExtractor.js', () => ({
+      ContentExtractor: contentExtractorMock,
+    }));
+    await vi.doMock('../../../scripts/content/converters/ConverterFactory.js', () => ({
+      ConverterFactory: converterFactoryMock,
+    }));
+    await vi.doMock('../../../scripts/content/extractors/ImageCollector.js', () => ({
       ImageCollector: imageCollectorMock,
     }));
-    await jest.unstable_mockModule('../../../scripts/utils/imageUtils.js', () => ({
+    await vi.doMock('../../../scripts/utils/imageUtils.js', () => ({
       mergeUniqueImages: mergeUniqueImagesMock,
     }));
-    await jest.unstable_mockModule('../../../scripts/content/runtimeMessageHandlers.js', () => ({
+    await vi.doMock('../../../scripts/content/runtimeMessageHandlers.js', () => ({
       createContentRuntimeMessageHandler: createRuntimeHandlerMock,
       activateFloatingRailHighlighting: activateFloatingRailHighlightingMock,
     }));
@@ -359,7 +353,7 @@ describe('content index listener native ESM depth coverage', () => {
   });
 
   test('replays shortcut buffered events through the floating rail and logs replay failures', async () => {
-    const rail = { activateHighlighting: jest.fn() };
+    const rail = { activateHighlighting: vi.fn() };
     globalThis.HighlighterV2 = { rail };
     chrome.runtime.sendMessage
       .mockImplementationOnce((_message, callback) => {
@@ -381,7 +375,7 @@ describe('content index listener native ESM depth coverage', () => {
       expect.objectContaining({ action: 'replayEvents', result: 'started' })
     );
 
-    jest.resetModules();
+    vi.resetModules();
     await importContentIndex();
     await Promise.resolve();
 
@@ -400,7 +394,7 @@ describe('content index listener native ESM depth coverage', () => {
     chrome.runtime.sendMessage.mockImplementationOnce((_message, callback) => {
       callback?.({ events: [{ type: 'shortcut' }] });
     });
-    globalThis.HighlighterV2 = { rail: { activateHighlighting: jest.fn() } };
+    globalThis.HighlighterV2 = { rail: { activateHighlighting: vi.fn() } };
 
     await importContentIndex();
     await Promise.resolve();
@@ -439,7 +433,7 @@ describe('content index listener native ESM depth coverage', () => {
       })
     );
 
-    jest.resetModules();
+    vi.resetModules();
     contentExtractorMock.extractAsync.mockRejectedValueOnce(new Error('extract failed'));
     ({ extractPageContent } = await importContentIndex());
 
@@ -493,7 +487,7 @@ describe('content index listener native ESM depth coverage', () => {
       expect.objectContaining({ hasLeadImage: true })
     );
 
-    jest.resetModules();
+    vi.resetModules();
     contentExtractorMock.extractAsync.mockResolvedValueOnce({
       content: '<article><p>Hello</p></article>',
       type: 'html',

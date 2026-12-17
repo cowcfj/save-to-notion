@@ -1,45 +1,45 @@
 /**
- * @jest-environment node
+ * @vitest-environment node
  */
 
-import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, vi, test } from 'vitest';
 import { snapshotGlobals } from './rootUtilsHarness.mjs';
 
 function makeChromeMock({ versionName = '1.0.0-dev', storageDebugValue, sendMessageImpl } = {}) {
   return {
     runtime: {
       id: 'native-logger-test',
-      getManifest: jest.fn().mockReturnValue({
+      getManifest: vi.fn().mockReturnValue({
         version: '1.0.0',
         version_name: versionName,
       }),
       sendMessage:
         sendMessageImpl ??
-        jest.fn((_message, callback) => {
+        vi.fn((_message, callback) => {
           callback?.();
         }),
       lastError: null,
     },
     storage: {
       sync: {
-        get: jest.fn((_keys, callback) => {
+        get: vi.fn((_keys, callback) => {
           callback(storageDebugValue === undefined ? {} : { enableDebugLogs: storageDebugValue });
         }),
       },
       session: {
-        get: jest.fn().mockResolvedValue({}),
-        set: jest.fn().mockResolvedValue(undefined),
+        get: vi.fn().mockResolvedValue({}),
+        set: vi.fn().mockResolvedValue(undefined),
       },
       onChanged: {
-        addListener: jest.fn(),
+        addListener: vi.fn(),
       },
     },
     alarms: {
-      create: jest.fn(),
-      clear: jest.fn(),
+      create: vi.fn(),
+      clear: vi.fn(),
       onAlarm: {
-        addListener: jest.fn(),
-        removeListener: jest.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
       },
     },
   };
@@ -47,14 +47,14 @@ function makeChromeMock({ versionName = '1.0.0-dev', storageDebugValue, sendMess
 
 function installBackgroundRuntime(options) {
   globalThis.self = {
-    addEventListener: jest.fn(),
+    addEventListener: vi.fn(),
   };
   globalThis.chrome = makeChromeMock(options);
 }
 
 function installContentScriptRuntime(options) {
   const runtimeGlobal = {
-    addEventListener: jest.fn(),
+    addEventListener: vi.fn(),
   };
   globalThis.self = runtimeGlobal;
   globalThis.window = runtimeGlobal;
@@ -62,11 +62,8 @@ function installContentScriptRuntime(options) {
 }
 
 async function importFreshLogger() {
-  let loggerModule;
-  await jest.isolateModulesAsync(async () => {
-    loggerModule = await import('../../../scripts/utils/Logger.js');
-  });
-  return loggerModule;
+  vi.resetModules();
+  return import('../../../scripts/utils/Logger.js');
 }
 
 let consoleSpies;
@@ -82,17 +79,17 @@ beforeEach(() => {
     '__CONTENT_SCRIPT_BUILD__',
   ]);
   consoleSpies = {
-    debug: jest.spyOn(console, 'debug').mockImplementation(() => {}),
-    log: jest.spyOn(console, 'log').mockImplementation(() => {}),
-    info: jest.spyOn(console, 'info').mockImplementation(() => {}),
-    warn: jest.spyOn(console, 'warn').mockImplementation(() => {}),
-    error: jest.spyOn(console, 'error').mockImplementation(() => {}),
+    debug: vi.spyOn(console, 'debug').mockImplementation(() => {}),
+    log: vi.spyOn(console, 'log').mockImplementation(() => {}),
+    info: vi.spyOn(console, 'info').mockImplementation(() => {}),
+    warn: vi.spyOn(console, 'warn').mockImplementation(() => {}),
+    error: vi.spyOn(console, 'error').mockImplementation(() => {}),
   };
 });
 
 afterEach(() => {
-  jest.useRealTimers();
-  jest.restoreAllMocks();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
   restoreGlobals();
 });
 
@@ -243,9 +240,9 @@ describe('Logger native ESM depth coverage', () => {
   });
 
   test('content-script bridge batches debug logs and serializes IPC payloads safely', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     globalThis.self = {
-      addEventListener: jest.fn(),
+      addEventListener: vi.fn(),
     };
     globalThis.window = globalThis.self;
     globalThis.chrome = makeChromeMock({ versionName: '1.0.0-dev' });
@@ -257,7 +254,7 @@ describe('Logger native ESM depth coverage', () => {
     Logger.info('queued info', circular, () => {}, Symbol('flag'));
     expect(chrome.runtime.sendMessage).not.toHaveBeenCalled();
 
-    jest.advanceTimersByTime(500);
+    vi.advanceTimersByTime(500);
 
     expect(chrome.runtime.sendMessage).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -336,12 +333,12 @@ describe('Logger native ESM depth coverage', () => {
   });
 
   test('ready formats the shortcut and flushes it through the content-script bridge', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     installContentScriptRuntime({ versionName: '1.0.0-dev' });
     const { default: Logger } = await importFreshLogger();
 
     Logger.ready('extension loaded', { stage: 'native-esm' });
-    jest.advanceTimersByTime(500);
+    vi.advanceTimersByTime(500);
 
     expect(consoleSpies.info).toHaveBeenCalledWith(
       expect.stringContaining('[INFO]'),
@@ -365,7 +362,7 @@ describe('Logger native ESM depth coverage', () => {
 
   test('runtime lastError callbacks after bridge sends are safe no-ops', async () => {
     installContentScriptRuntime({
-      sendMessageImpl: jest.fn((_message, callback) => {
+      sendMessageImpl: vi.fn((_message, callback) => {
         chrome.runtime.lastError = { message: 'context invalidated' };
         callback?.();
         chrome.runtime.lastError = null;
@@ -386,7 +383,7 @@ describe('Logger native ESM depth coverage', () => {
 
   test('runtime send failures and frame-removal errors are safe no-ops', async () => {
     installBackgroundRuntime({
-      sendMessageImpl: jest.fn(() => {
+      sendMessageImpl: vi.fn(() => {
         throw new Error('runtime disconnected');
       }),
     });

@@ -1,29 +1,29 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, vi, test } from 'vitest';
 
 const loggerMock = {
-  debug: jest.fn(),
-  error: jest.fn(),
-  info: jest.fn(),
-  log: jest.fn(),
-  warn: jest.fn(),
+  debug: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  log: vi.fn(),
+  warn: vi.fn(),
 };
 
 const errorHandlerMock = {
-  handleError: jest.fn(),
-  captureException: jest.fn(),
-  formatUserMessage: jest.fn(String),
-  logError: jest.fn(),
+  handleError: vi.fn(),
+  captureException: vi.fn(),
+  formatUserMessage: vi.fn(String),
+  logError: vi.fn(),
 };
 
-await jest.unstable_mockModule('../../../scripts/utils/Logger.js', () => ({
+await vi.doMock('../../../scripts/utils/Logger.js', () => ({
   default: loggerMock,
 }));
 
-await jest.unstable_mockModule('../../../scripts/utils/ErrorHandler.js', () => ({
+await vi.doMock('../../../scripts/utils/ErrorHandler.js', () => ({
   ErrorHandler: errorHandlerMock,
 }));
 
@@ -31,12 +31,12 @@ await jest.unstable_mockModule('../../../scripts/utils/ErrorHandler.js', () => (
 const chromeMock = {
   runtime: {
     id: 'test',
-    sendMessage: jest.fn((msg, cb) => {
+    sendMessage: vi.fn((msg, cb) => {
       if (cb) cb({ success: true });
     }),
     onMessage: {
-      addListener: jest.fn(),
-      removeListener: jest.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
     },
     lastError: null,
   },
@@ -56,12 +56,12 @@ const {
 describe('Performance native ESM diagnostics', () => {
   beforeEach(() => {
     document.body.innerHTML = '';
-    jest.clearAllMocks();
-    jest.useFakeTimers();
+    vi.clearAllMocks();
+    vi.useFakeTimers();
   });
 
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   test('PerformanceOptimizer instantiation and config options', () => {
@@ -102,27 +102,27 @@ describe('Performance native ESM diagnostics', () => {
     optimizer.cachedQuery('div', document, { single: true });
 
     // Advance time to test TTL expiration
-    jest.advanceTimersByTime(200);
+    vi.advanceTimersByTime(200);
     optimizer.cachedQuery(selector, document, { single: true });
     expect(optimizer.getStats().cache.misses).toBeGreaterThan(1);
   });
 
   test('batchProcessImages queues and processes items with RAF/IdleCallback fallback', async () => {
     // Mock requestAnimationFrame and cancelIdleCallback/requestIdleCallback to make sure they run deterministically in JSDOM
-    globalThis.requestIdleCallback = jest.fn(cb => setTimeout(cb, 0));
-    globalThis.cancelIdleCallback = jest.fn(id => clearTimeout(id));
+    globalThis.requestIdleCallback = vi.fn(cb => setTimeout(cb, 0));
+    globalThis.cancelIdleCallback = vi.fn(id => clearTimeout(id));
 
     const optimizer = new PerformanceOptimizer({
       enableBatching: true,
       batchDelay: 10,
     });
 
-    const mockProcessor = jest.fn(img => img.src + '_processed');
+    const mockProcessor = vi.fn(img => img.src + '_processed');
     const img1 = { src: 'img1.png' };
     const img2 = { src: 'img2.png' };
 
     const batchPromise = optimizer.batchProcessImages([img1, img2], mockProcessor);
-    jest.advanceTimersByTime(20);
+    vi.advanceTimersByTime(20);
 
     const results = await batchPromise;
     expect(results).toEqual(['img1.png_processed', 'img2.png_processed']);
@@ -132,7 +132,7 @@ describe('Performance native ESM diagnostics', () => {
   });
 
   test('batchProcessWithRetry wraps batch functions, retry on failures', async () => {
-    const mockProcessor = jest.fn(x => x * 2);
+    const mockProcessor = vi.fn(x => x * 2);
     const items = [1, 2];
 
     const { results, meta } = await batchProcessWithRetry(items, mockProcessor, {
@@ -168,21 +168,28 @@ describe('Performance native ESM diagnostics', () => {
     };
 
     // Listen to dispatch event request
-    document.addEventListener(PRELOADER_EVENTS.REQUEST, () => {
-      document.dispatchEvent(
-        new CustomEvent(PRELOADER_EVENTS.RESPONSE, {
-          detail: mockPreloaderCache,
-        })
-      );
-    }, { once: true });
+    document.addEventListener(
+      PRELOADER_EVENTS.REQUEST,
+      () => {
+        document.dispatchEvent(
+          new CustomEvent(PRELOADER_EVENTS.RESPONSE, {
+            detail: mockPreloaderCache,
+          })
+        );
+      },
+      { once: true }
+    );
 
     const result = optimizer.takeoverPreloaderCache({ maxAge: 5000 });
     expect(result.taken).toBe(1);
   });
 
   test('preloader.js side effect execution and IIFE keydown shortcuts', async () => {
-    const addListenerMock = jest.fn();
+    const addListenerMock = vi.fn();
+    globalThis.chrome = chromeMock;
     chromeMock.runtime.onMessage.addListener = addListenerMock;
+    delete globalThis.__NOTION_PRELOADER_INITIALIZED__;
+    vi.resetModules();
 
     // Load preloader.js side effect module
     await import('../../../scripts/performance/preloader.js');

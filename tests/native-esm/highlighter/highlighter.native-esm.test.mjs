@@ -1,55 +1,55 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, vi, test } from 'vitest';
 
 const loggerMock = {
-  debug: jest.fn(),
-  error: jest.fn(),
-  info: jest.fn(),
-  log: jest.fn(),
-  success: jest.fn(),
-  warn: jest.fn(),
+  debug: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  log: vi.fn(),
+  success: vi.fn(),
+  warn: vi.fn(),
 };
 
-const normalizeUrlMock = jest.fn(url => String(url || '').replace(/#.*$/, ''));
-const sendMessageMock = jest.fn();
-const storageGetMock = jest.fn();
-const storageSetMock = jest.fn();
-const storageRemoveMock = jest.fn();
+const normalizeUrlMock = vi.fn(url => String(url || '').replace(/#.*$/, ''));
+const sendMessageMock = vi.fn();
+const storageGetMock = vi.fn();
+const storageSetMock = vi.fn();
+const storageRemoveMock = vi.fn();
 
-await jest.unstable_mockModule('../../../scripts/utils/Logger.js', () => ({
+await vi.doMock('../../../scripts/utils/Logger.js', () => ({
   default: loggerMock,
 }));
 
-await jest.unstable_mockModule('../../../scripts/utils/LogSanitizer.js', () => ({
-  sanitizeUrlForLogging: jest.fn(url => url),
+await vi.doMock('../../../scripts/utils/LogSanitizer.js', () => ({
+  sanitizeUrlForLogging: vi.fn(url => url),
 }));
 
-await jest.unstable_mockModule('../../../scripts/utils/urlUtils.js', () => ({
-  isSafeStableUrl: jest.fn(url => typeof url === 'string' && url.startsWith('https://')),
+await vi.doMock('../../../scripts/utils/urlUtils.js', () => ({
+  isSafeStableUrl: vi.fn(url => typeof url === 'string' && url.startsWith('https://')),
   normalizeUrl: normalizeUrlMock,
 }));
 
-await jest.unstable_mockModule('../../../scripts/utils/keyOrdering.js', () => ({
+await vi.doMock('../../../scripts/utils/keyOrdering.js', () => ({
   compareKeysAlphabetically: (left, right) => String(left).localeCompare(String(right)),
 }));
 
-await jest.unstable_mockModule('../../../scripts/highlighter/core/Range.js', () => ({
-  restoreRangeWithRetry: jest.fn(),
-  serializeRange: jest.fn(() => ({ startContainer: [], endContainer: [] })),
+await vi.doMock('../../../scripts/highlighter/core/Range.js', () => ({
+  restoreRangeWithRetry: vi.fn(),
+  serializeRange: vi.fn(() => ({ startContainer: [], endContainer: [] })),
 }));
 
-await jest.unstable_mockModule('../../../scripts/highlighter/core/HighlightInteraction.js', () => ({
-  HighlightInteraction: jest.fn(),
+await vi.doMock('../../../scripts/highlighter/core/HighlightInteraction.js', () => ({
+  HighlightInteraction: vi.fn(),
 }));
 
-await jest.unstable_mockModule('../../../styles/ui-token-constants.js', () => ({
+await vi.doMock('../../../styles/ui-token-constants.js', () => ({
   hexToRgba: (hex, alpha) => `${hex}/${alpha}`,
 }));
 
-await jest.unstable_mockModule('../../../scripts/highlighter/utils/safeIcon.js', () => ({
+await vi.doMock('../../../scripts/highlighter/utils/safeIcon.js', () => ({
   createSafeIcon: svgString => {
     const wrapper = document.createElement('span');
     wrapper.className = 'icon';
@@ -63,21 +63,17 @@ await jest.unstable_mockModule('../../../scripts/highlighter/utils/safeIcon.js',
   },
 }));
 
-await jest.unstable_mockModule(
-  '../../../scripts/highlighter/ui/components/FloatingRailContainer.js',
-  () => ({
-    RAIL_ICONS: {
-      NOTION: '<svg data-rail-icon="save"></svg>',
-      SYNC: '<svg data-rail-icon="sync"></svg>',
-    },
-  })
-);
+await vi.doMock('../../../scripts/highlighter/ui/components/FloatingRailContainer.js', () => ({
+  RAIL_ICONS: {
+    NOTION: '<svg data-rail-icon="save"></svg>',
+    SYNC: '<svg data-rail-icon="sync"></svg>',
+  },
+}));
 
 const { HighlightManager } = await import('../../../scripts/highlighter/core/HighlightManager.js');
 const { HIGHLIGHTS_PREFIX } = await import('../../../scripts/config/shared/storage.js');
-const { HighlightStorageGateway, STORAGE_GATEWAY_RETRY } = await import(
-  '../../../scripts/highlighter/core/HighlightStorageGateway.js'
-);
+const { HighlightStorageGateway, STORAGE_GATEWAY_RETRY } =
+  await import('../../../scripts/highlighter/core/HighlightStorageGateway.js');
 const {
   applyHighlightActive,
   applyRailState,
@@ -88,9 +84,8 @@ const {
   showColorPalette,
 } = await import('../../../scripts/highlighter/ui/FloatingRailUI.js');
 const { waitForDOMStability } = await import('../../../scripts/highlighter/utils/domStability.js');
-const { findTextFuzzy, findTextInPage, findTextWithTreeWalker } = await import(
-  '../../../scripts/highlighter/utils/textSearch.js'
-);
+const { findTextFuzzy, findTextInPage, findTextWithTreeWalker } =
+  await import('../../../scripts/highlighter/utils/textSearch.js');
 
 function installChromeStorage({ runtimeResponse = { success: true }, storedData = {} } = {}) {
   sendMessageMock.mockResolvedValue(runtimeResponse);
@@ -140,8 +135,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  jest.useRealTimers();
-  jest.clearAllMocks();
+  vi.useRealTimers();
+  vi.clearAllMocks();
   delete globalThis.chrome;
 });
 
@@ -149,16 +144,16 @@ describe('highlighter native ESM diagnostics', () => {
   test('HighlightManager manages injected dependencies, color, count, and clearAll', () => {
     const manager = new HighlightManager({ defaultColor: 'green' });
     const styleManager = {
-      cleanup: jest.fn(),
-      clearAllHighlights: jest.fn(),
+      cleanup: vi.fn(),
+      clearAllHighlights: vi.fn(),
     };
     const storage = {
-      save: jest.fn(),
+      save: vi.fn(),
     };
 
     manager.setDependencies({
-      interaction: { getHighlightAtPoint: jest.fn(), handleClick: jest.fn() },
-      migration: { checkAndMigrate: jest.fn() },
+      interaction: { getHighlightAtPoint: vi.fn(), handleClick: vi.fn() },
+      migration: { checkAndMigrate: vi.fn() },
       storage,
       styleManager,
       toast: null,
@@ -230,7 +225,7 @@ describe('highlighter native ESM diagnostics', () => {
   });
 
   test('domStability and textSearch utilities run under native ESM jsdom', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     document.body.innerHTML = '<main id="article">Native    ESM text search</main>';
 
     const stabilityPromise = waitForDOMStability({
@@ -239,7 +234,7 @@ describe('highlighter native ESM diagnostics', () => {
       maxWaitMs: 500,
       stabilityThresholdMs: 50,
     });
-    jest.runOnlyPendingTimers();
+    vi.runOnlyPendingTimers();
     await expect(stabilityPromise).resolves.toBe(true);
 
     const treeWalkerRange = findTextWithTreeWalker('Native');

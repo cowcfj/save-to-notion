@@ -1,4 +1,4 @@
-import { describe, expect, test } from '@jest/globals';
+import { describe, expect, test } from 'vitest';
 import {
   hasNotionData,
   isSameNotionPage,
@@ -59,7 +59,9 @@ describe('background utility native ESM diagnostics', () => {
     expect(mergeHighlightsWithStyle(blocks, highlights, HIGHLIGHT_STYLE_OPTIONS.NONE)).toBe(blocks);
     expect(mergeHighlightsWithStyle(blocks, [], HIGHLIGHT_STYLE_OPTIONS.COLOR_SYNC)).toBe(blocks);
     expect(mergeHighlightsWithStyle(blocks, null, HIGHLIGHT_STYLE_OPTIONS.COLOR_SYNC)).toBe(blocks);
-    expect(mergeHighlightsWithStyle([], highlights, HIGHLIGHT_STYLE_OPTIONS.COLOR_SYNC)).toEqual([]);
+    expect(mergeHighlightsWithStyle([], highlights, HIGHLIGHT_STYLE_OPTIONS.COLOR_SYNC)).toEqual(
+      []
+    );
   });
 
   test('mergeHighlightsWithStyle applies text color and bold styles through public options', () => {
@@ -94,11 +96,7 @@ describe('background utility native ESM diagnostics', () => {
     ];
     const highlights = [{ id: 'same-highlight', text: '重複標註', color: 'blue' }];
 
-    const result = mergeHighlightsWithStyle(
-      blocks,
-      highlights,
-      HIGHLIGHT_STYLE_OPTIONS.COLOR_SYNC
-    );
+    const result = mergeHighlightsWithStyle(blocks, highlights, HIGHLIGHT_STYLE_OPTIONS.COLOR_SYNC);
 
     expect(getStyledText(result[0], annotations => annotations.color === 'blue_background')).toBe(
       '重複標註'
@@ -180,7 +178,9 @@ describe('background utility native ESM diagnostics', () => {
   });
 
   test('findHighlightPosition handles defensive input branches', () => {
-    const richTextArray = [makeRichText('At the event, a uniquely long highlighted passage keeps matching.')];
+    const richTextArray = [
+      makeRichText('At the event, a uniquely long highlighted passage keeps matching.'),
+    ];
     const fullText = richTextArray.map(part => part.text.content).join('');
     const longText = 'a uniquely long highlighted passage keeps matching';
 

@@ -1,20 +1,20 @@
-import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, vi, test } from 'vitest';
 import { createSaveHandlerServices, installSavePageChrome } from './securityHarness.mjs';
 import { installLoggerGlobal, snapshotGlobals } from '../utils/rootUtilsHarness.mjs';
 
-const validateInternalRequest = jest.fn();
-const validateContentScriptRequest = jest.fn();
-const isValidNotionUrl = jest.fn(() => true);
-const getActiveNotionToken = jest.fn();
-const ensureNotionApiKey = jest.fn();
+const validateInternalRequest = vi.fn();
+const validateContentScriptRequest = vi.fn();
+const isValidNotionUrl = vi.fn(() => true);
+const getActiveNotionToken = vi.fn();
+const ensureNotionApiKey = vi.fn();
 
-await jest.unstable_mockModule('../../../scripts/utils/securityUtils.js', () => ({
+await vi.doMock('../../../scripts/utils/securityUtils.js', () => ({
   validateInternalRequest,
   validateContentScriptRequest,
   isValidNotionUrl,
 }));
 
-await jest.unstable_mockModule('../../../scripts/utils/notionAuth.js', () => ({
+await vi.doMock('../../../scripts/utils/notionAuth.js', () => ({
   getActiveNotionToken,
   ensureNotionApiKey,
 }));
@@ -36,7 +36,7 @@ describe('saveHandlers security native ESM sibling', () => {
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     restoreGlobals();
   });
 
@@ -49,7 +49,7 @@ describe('saveHandlers security native ESM sibling', () => {
       await import('../../../scripts/background/handlers/saveHandlers.js');
     const services = createSaveHandlerServices();
     const handlers = createSaveHandlers(services);
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
 
     await handlers.savePage({ action: 'savePage' }, { id: 'untrusted-extension' }, sendResponse);
 
@@ -66,7 +66,7 @@ describe('saveHandlers security native ESM sibling', () => {
       await import('../../../scripts/background/handlers/saveHandlers.js');
     const services = createSaveHandlerServices();
     const handlers = createSaveHandlers(services);
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
 
     await handlers.savePage(
       {

@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 import { installChromeRuntime } from '../../utils/rootUtilsHarness.mjs';
 
 export function installBackgroundSupportChrome(options = {}) {
@@ -12,8 +12,8 @@ export function installBackgroundSupportChrome(options = {}) {
 export function createMockLogBuffer(entries = []) {
   return {
     entries: [...entries],
-    getAll: jest.fn(() => [...entries]),
-    push: jest.fn(entry => {
+    getAll: vi.fn(() => [...entries]),
+    push: vi.fn(entry => {
       entries.push(entry);
     }),
   };

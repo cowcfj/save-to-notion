@@ -1,5 +1,5 @@
 /**
- * @jest-environment node
+ * @vitest-environment node
  */
 
 import fs from 'node:fs';
@@ -334,33 +334,15 @@ describe('tools/assert-native-esm-line-hits.mjs', () => {
     );
   });
 
-  test('[SECURITY] summary output path 必須位於 native ESM coverage 目錄', () => {
+  test.each([
+    ['JSON', '--summary-json', 'line-hit-summary.json'],
+    ['Markdown', '--summary-md', 'line-hit-summary.md'],
+  ])('[SECURITY] %s summary output path 必須位於 native ESM coverage 目錄', (_, flag, fileName) => {
     const coveragePath = writeCoverageFile(createPassingCoverage());
     const manifestPath = writeManifestFile(createPassingManifest());
-    const outsideSummaryPath = path.join(os.tmpdir(), 'line-hit-summary.json');
+    const outsideSummaryPath = path.join(os.tmpdir(), fileName);
 
-    const result = runCliWithSummaryFlag(
-      coveragePath,
-      manifestPath,
-      '--summary-json',
-      outsideSummaryPath
-    );
-
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain('summary output path 必須位於 coverage/native-esm 底下');
-  });
-
-  test('[SECURITY] summary Markdown output path 必須位於 native ESM coverage 目錄', () => {
-    const coveragePath = writeCoverageFile(createPassingCoverage());
-    const manifestPath = writeManifestFile(createPassingManifest());
-    const outsideSummaryPath = path.join(os.tmpdir(), 'line-hit-summary.md');
-
-    const result = runCliWithSummaryFlag(
-      coveragePath,
-      manifestPath,
-      '--summary-md',
-      outsideSummaryPath
-    );
+    const result = runCliWithSummaryFlag(coveragePath, manifestPath, flag, outsideSummaryPath);
 
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('summary output path 必須位於 coverage/native-esm 底下');
