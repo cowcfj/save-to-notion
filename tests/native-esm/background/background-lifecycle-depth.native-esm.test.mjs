@@ -8,6 +8,7 @@ import {
   importBackgroundEntrypoint,
   makeDefaultChrome,
   makeLoggerMock,
+  registerBackgroundEntrypointMocks,
   unwrapTestExports,
 } from './backgroundLifecycleHarness.mjs';
 
@@ -31,21 +32,27 @@ const buildDriveSnapshotMock = vi.fn();
 const applyDriveSnapshotToLocalStorageMock = vi.fn();
 const computeDriveSnapshotHashMock = vi.fn();
 
-vi.mock('../../../scripts/utils/Logger.js', () => ({
-  __esModule: true,
-  default: loggerMock,
-  ...loggerMock,
-}));
-
-await vi.doMock('../../../scripts/background/handlers/driveAlarmScheduler.js', () => ({
-  DRIVE_AUTO_SYNC_ALARM: 'drive-auto-sync',
-  FREQUENCY_PERIOD_MINUTES: { daily: 1440, weekly: 10080, monthly: 43_200 },
-  setupDriveAlarm: setupDriveAlarmMock,
-}));
-
-await vi.doMock('../../../scripts/background/handlers/driveAutoSync.js', () => ({
-  runAutoUpload: runAutoUploadMock,
-}));
+registerBackgroundEntrypointMocks({
+  logger: loggerMock,
+  getActiveNotionToken: getActiveNotionTokenMock,
+  getRunAutoUpload: () => runAutoUploadMock,
+  getSetupDriveAlarm: () => setupDriveAlarmMock,
+  getMarkDriveDirty: () => markDriveDirtyMock,
+  createStorageService: () => ({
+    setupListeners: vi.fn(),
+    updateHighlights: storageUpdateHighlightsMock,
+    savePageDataAndHighlights: vi.fn(async () => undefined),
+    setSavedPageData: vi.fn(async () => undefined),
+    clearPageState: vi.fn(async () => undefined),
+    clearNotionState: vi.fn(async () => undefined),
+  }),
+  createTabService: deps => {
+    const instance = { ...deps, setupListeners: vi.fn() };
+    tabServiceInstances.push(instance);
+    return instance;
+  },
+  mockDriveSyncHandlers: false,
+});
 
 await vi.doMock('../../../scripts/auth/driveClient.js', () => ({
   DRIVE_SYNC_FREQUENCIES: ['off', 'daily', 'weekly', 'monthly'],
@@ -73,95 +80,6 @@ await vi.doMock('../../../scripts/sync/driveSnapshotHash.js', () => ({
 await vi.doMock('../../../scripts/background/utils/updateNotificationVersion.js', () => ({
   shouldShowUpdateNotification: shouldShowUpdateNotificationMock,
   __esModule: true,
-}));
-await vi.doMock('../../../scripts/utils/urlUtils.js', () => ({
-  __esModule: true,
-  computeStableUrl: vi.fn(url => url),
-  normalizeUrl: vi.fn(url => url),
-}));
-await vi.doMock('../../../scripts/utils/notionAuth.js', () => ({
-  getActiveNotionToken: getActiveNotionTokenMock,
-}));
-await vi.doMock('../../../scripts/background/handlers/MessageHandler.js', () => ({
-  MessageHandler: vi.fn(function MessageHandler() {
-    return { registerAll: vi.fn(), setupListener: vi.fn() };
-  }),
-}));
-await vi.doMock('../../../scripts/background/services/StorageService.js', () => ({
-  StorageService: vi.fn(function StorageService() {
-    return {
-      setupListeners: vi.fn(),
-      updateHighlights: storageUpdateHighlightsMock,
-      savePageDataAndHighlights: vi.fn(async () => undefined),
-      setSavedPageData: vi.fn(async () => undefined),
-      clearPageState: vi.fn(async () => undefined),
-      clearNotionState: vi.fn(async () => undefined),
-    };
-  }),
-}));
-await vi.doMock('../../../scripts/background/services/NotionService.js', () => ({
-  NotionService: vi.fn(function NotionService() {
-    return { setupListeners: vi.fn() };
-  }),
-}));
-await vi.doMock('../../../scripts/background/services/InjectionService.js', () => ({
-  InjectionService: vi.fn(function InjectionService() {
-    return { setupListeners: vi.fn() };
-  }),
-  isRestrictedInjectionUrl: vi.fn(() => false),
-  isRecoverableInjectionError: vi.fn(() => false),
-}));
-await vi.doMock('../../../scripts/background/services/PageContentService.js', () => ({
-  PageContentService: vi.fn(function PageContentService() {
-    return { setupListeners: vi.fn() };
-  }),
-}));
-await vi.doMock('../../../scripts/background/services/TabService.js', () => ({
-  TabService: vi.fn(function TabService(deps) {
-    const instance = { ...deps, setupListeners: vi.fn() };
-    tabServiceInstances.push(instance);
-    return instance;
-  }),
-}));
-await vi.doMock('../../../scripts/background/services/MigrationService.js', () => ({
-  MigrationService: vi.fn(function MigrationService() {}),
-}));
-await vi.doMock('../../../scripts/background/services/StorageMigrationScanner.js', () => ({
-  StorageMigrationScanner: vi.fn(function StorageMigrationScanner() {}),
-}));
-await vi.doMock('../../../scripts/background/handlers/accountAuthHandler.js', () => ({
-  createAccountAuthHandler: vi.fn(function createAccountAuthHandler() {
-    return { setupListeners: vi.fn() };
-  }),
-}));
-await vi.doMock('../../../scripts/background/handlers/logHandlers.js', () => ({
-  createLogHandlers: vi.fn(() => ({})),
-}));
-await vi.doMock('../../../scripts/background/handlers/migrationHandlers.js', () => ({
-  createMigrationHandlers: vi.fn(() => ({})),
-}));
-await vi.doMock('../../../scripts/background/handlers/notionHandlers.js', () => ({
-  createNotionHandlers: vi.fn(() => ({})),
-}));
-await vi.doMock('../../../scripts/background/handlers/saveHandlers.js', () => ({
-  createSaveHandlers: vi.fn(() => ({})),
-}));
-await vi.doMock('../../../scripts/background/handlers/highlightHandlers.js', () => ({
-  createHighlightHandlers: vi.fn(() => ({})),
-}));
-await vi.doMock('../../../scripts/background/handlers/sidepanelHandlers.js', () => ({
-  createSidepanelHandlers: vi.fn(() => ({})),
-}));
-await vi.doMock('../../../scripts/destinations/ProfileStore.js', () => ({
-  AccountGatedDestinationEntitlementProvider: vi.fn(
-    function AccountGatedDestinationEntitlementProvider() {}
-  ),
-  LocalDestinationProfileRepository: vi.fn(function LocalDestinationProfileRepository() {}),
-}));
-await vi.doMock('../../../scripts/destinations/ProfileResolver.js', () => ({
-  ProfileResolver: vi.fn(function ProfileResolver() {
-    return { resolve: vi.fn(async () => ({ id: 'default' })) };
-  }),
 }));
 
 const { RUNTIME_ACTIONS } = await import('../../../scripts/config/shared/runtimeActions.js');

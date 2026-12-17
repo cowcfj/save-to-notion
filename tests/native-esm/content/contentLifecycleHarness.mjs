@@ -73,10 +73,30 @@ function resetRuntimeListeners(chromeLike = globalThis.chrome) {
   }
 }
 
+function registerContentExtractionMocks() {
+  vi.doMock('../../../scripts/content/extractors/ContentExtractor.js', () => ({
+    ContentExtractor: { extractAsync: vi.fn() },
+  }));
+  vi.doMock('../../../scripts/content/converters/ConverterFactory.js', () => ({
+    ConverterFactory: {
+      getConverter: vi.fn(() => ({ convert: vi.fn(() => []), imageCount: 0 })),
+    },
+  }));
+  vi.doMock('../../../scripts/content/extractors/ImageCollector.js', () => ({
+    ImageCollector: {
+      collectAdditionalImages: vi.fn(async () => ({ images: [], coverImage: null, metrics: null })),
+    },
+  }));
+  vi.doMock('../../../scripts/utils/imageUtils.js', () => ({
+    mergeUniqueImages: vi.fn(() => []),
+  }));
+}
+
 export {
   cleanupGlobals,
   installNoOpDOMParser,
   makeDefaultChrome,
   makeLoggerMock,
+  registerContentExtractionMocks,
   resetRuntimeListeners,
 };

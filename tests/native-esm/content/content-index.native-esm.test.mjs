@@ -8,6 +8,7 @@ import {
   makeDefaultChrome,
   makeLoggerMock,
   installNoOpDOMParser,
+  registerContentExtractionMocks,
   resetRuntimeListeners,
 } from './contentLifecycleHarness.mjs';
 
@@ -26,30 +27,7 @@ await vi.doMock('../../../scripts/highlighter/entryAutoInit.js', () => ({
   default: vi.fn(),
 }));
 
-await vi.doMock('../../../scripts/content/extractors/ContentExtractor.js', () => ({
-  ContentExtractor: {
-    extractAsync: vi.fn(),
-  },
-}));
-
-await vi.doMock('../../../scripts/content/converters/ConverterFactory.js', () => ({
-  ConverterFactory: {
-    getConverter: vi.fn(() => ({
-      convert: vi.fn(() => []),
-      imageCount: 0,
-    })),
-  },
-}));
-
-await vi.doMock('../../../scripts/content/extractors/ImageCollector.js', () => ({
-  ImageCollector: {
-    collectAdditionalImages: vi.fn(async () => ({ images: [], coverImage: null, metrics: null })),
-  },
-}));
-
-await vi.doMock('../../../scripts/utils/imageUtils.js', () => ({
-  mergeUniqueImages: vi.fn(() => []),
-}));
+registerContentExtractionMocks();
 
 await vi.doMock('../../../scripts/content/runtimeMessageHandlers.js', () => ({
   createContentRuntimeMessageHandler: vi.fn(dependencies => (request, _sender, sendResponse) => {

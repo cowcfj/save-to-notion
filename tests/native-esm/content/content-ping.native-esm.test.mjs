@@ -3,7 +3,12 @@
  */
 
 import { afterEach, beforeEach, describe, expect, vi, test } from 'vitest';
-import { cleanupGlobals, makeDefaultChrome, makeLoggerMock } from './contentLifecycleHarness.mjs';
+import {
+  cleanupGlobals,
+  makeDefaultChrome,
+  makeLoggerMock,
+  registerContentExtractionMocks,
+} from './contentLifecycleHarness.mjs';
 
 const loggerMock = makeLoggerMock();
 
@@ -25,30 +30,7 @@ await vi.doMock('../../../scripts/highlighter/utils/floatingRailAvailability.js'
   }),
 }));
 
-await vi.doMock('../../../scripts/content/extractors/ContentExtractor.js', () => ({
-  ContentExtractor: {
-    extractAsync: vi.fn(),
-  },
-}));
-
-await vi.doMock('../../../scripts/content/converters/ConverterFactory.js', () => ({
-  ConverterFactory: {
-    getConverter: vi.fn(() => ({
-      convert: vi.fn(() => []),
-      imageCount: 0,
-    })),
-  },
-}));
-
-await vi.doMock('../../../scripts/content/extractors/ImageCollector.js', () => ({
-  ImageCollector: {
-    collectAdditionalImages: vi.fn(async () => ({ images: [], coverImage: null, metrics: null })),
-  },
-}));
-
-await vi.doMock('../../../scripts/utils/imageUtils.js', () => ({
-  mergeUniqueImages: vi.fn(() => []),
-}));
+registerContentExtractionMocks();
 
 let preloaderHandler;
 

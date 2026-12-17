@@ -233,54 +233,54 @@ function createMockConstructor(factory = () => ({})) {
   );
 }
 
-function registerBackgroundEntrypointMocks(options = {}) {
+function registerBackgroundEntrypointMocks(options = {}, mockApi = vi) {
   const logger = options.logger ?? makeLoggerMock();
   const defaultService = () => ({ setupListeners: vi.fn() });
 
-  vi.doMock('../../../scripts/utils/Logger.js', () => ({
+  mockApi.doMock('../../../scripts/utils/Logger.js', () => ({
     default: logger,
     ...logger,
   }));
-  vi.doMock('../../../scripts/utils/urlUtils.js', () => ({
+  mockApi.doMock('../../../scripts/utils/urlUtils.js', () => ({
     normalizeUrl: vi.fn(url => url),
     computeStableUrl: vi.fn(url => url),
   }));
-  vi.doMock('../../../scripts/utils/notionAuth.js', () => ({
+  mockApi.doMock('../../../scripts/utils/notionAuth.js', () => ({
     getActiveNotionToken:
       options.getActiveNotionToken ?? vi.fn(async () => ({ token: 'test-oauth-token' })),
   }));
-  vi.doMock('../../../scripts/config/shared/core.js', () => ({
+  mockApi.doMock('../../../scripts/config/shared/core.js', () => ({
     TAB_SERVICE: { LOADING_TIMEOUT_MS: 1000 },
   }));
 
-  vi.doMock('../../../scripts/background/services/StorageService.js', () => ({
+  mockApi.doMock('../../../scripts/background/services/StorageService.js', () => ({
     StorageService: createMockConstructor(options.createStorageService ?? defaultService),
   }));
-  vi.doMock('../../../scripts/background/services/NotionService.js', () => ({
+  mockApi.doMock('../../../scripts/background/services/NotionService.js', () => ({
     NotionService: createMockConstructor(options.createNotionService ?? defaultService),
   }));
-  vi.doMock('../../../scripts/background/services/InjectionService.js', () => ({
+  mockApi.doMock('../../../scripts/background/services/InjectionService.js', () => ({
     InjectionService: createMockConstructor(options.createInjectionService ?? defaultService),
     isRestrictedInjectionUrl: (...args) =>
       (options.getIsRestrictedInjectionUrl?.() ?? (() => false))(...args),
     isRecoverableInjectionError: (...args) =>
       (options.getIsRecoverableInjectionError?.() ?? (() => false))(...args),
   }));
-  vi.doMock('../../../scripts/background/services/PageContentService.js', () => ({
+  mockApi.doMock('../../../scripts/background/services/PageContentService.js', () => ({
     PageContentService: createMockConstructor(options.createPageContentService ?? defaultService),
   }));
-  vi.doMock('../../../scripts/background/services/TabService.js', () => ({
+  mockApi.doMock('../../../scripts/background/services/TabService.js', () => ({
     TabService: createMockConstructor(options.createTabService ?? defaultService),
   }));
-  vi.doMock('../../../scripts/background/services/MigrationService.js', () => ({
+  mockApi.doMock('../../../scripts/background/services/MigrationService.js', () => ({
     MigrationService: createMockConstructor(options.createMigrationService ?? defaultService),
   }));
-  vi.doMock('../../../scripts/background/services/StorageMigrationScanner.js', () => ({
+  mockApi.doMock('../../../scripts/background/services/StorageMigrationScanner.js', () => ({
     StorageMigrationScanner: createMockConstructor(
       options.createStorageMigrationScanner ?? defaultService
     ),
   }));
-  vi.doMock('../../../scripts/background/handlers/MessageHandler.js', () => ({
+  mockApi.doMock('../../../scripts/background/handlers/MessageHandler.js', () => ({
     MessageHandler: createMockConstructor(
       options.createMessageHandler ??
         (() => ({
@@ -290,52 +290,54 @@ function registerBackgroundEntrypointMocks(options = {}) {
     ),
   }));
 
-  vi.doMock('../../../scripts/background/handlers/saveHandlers.js', () => ({
+  mockApi.doMock('../../../scripts/background/handlers/saveHandlers.js', () => ({
     createSaveHandlers: vi.fn(() => ({})),
   }));
-  vi.doMock('../../../scripts/background/handlers/highlightHandlers.js', () => ({
+  mockApi.doMock('../../../scripts/background/handlers/highlightHandlers.js', () => ({
     createHighlightHandlers: vi.fn(() => ({})),
   }));
-  vi.doMock('../../../scripts/background/handlers/migrationHandlers.js', () => ({
+  mockApi.doMock('../../../scripts/background/handlers/migrationHandlers.js', () => ({
     createMigrationHandlers: vi.fn(() => ({})),
   }));
-  vi.doMock('../../../scripts/background/handlers/logHandlers.js', () => ({
+  mockApi.doMock('../../../scripts/background/handlers/logHandlers.js', () => ({
     createLogHandlers: vi.fn(() => ({})),
   }));
-  vi.doMock('../../../scripts/background/handlers/notionHandlers.js', () => ({
+  mockApi.doMock('../../../scripts/background/handlers/notionHandlers.js', () => ({
     createNotionHandlers: vi.fn(() => ({})),
   }));
-  vi.doMock('../../../scripts/background/handlers/sidepanelHandlers.js', () => ({
+  mockApi.doMock('../../../scripts/background/handlers/sidepanelHandlers.js', () => ({
     createSidepanelHandlers: vi.fn(() => ({})),
   }));
-  vi.doMock('../../../scripts/background/handlers/driveSyncHandlers.js', () => ({
-    createDriveSyncHandlers: vi.fn(() => ({})),
-  }));
+  if (options.mockDriveSyncHandlers !== false) {
+    mockApi.doMock('../../../scripts/background/handlers/driveSyncHandlers.js', () => ({
+      createDriveSyncHandlers: vi.fn(() => ({})),
+    }));
+  }
 
-  vi.doMock('../../../scripts/background/handlers/accountAuthHandler.js', () => ({
+  mockApi.doMock('../../../scripts/background/handlers/accountAuthHandler.js', () => ({
     createAccountAuthHandler: (...args) =>
       (options.createAccountAuthHandler ?? defaultService)(...args),
   }));
-  vi.doMock('../../../scripts/background/handlers/driveAutoSync.js', () => ({
+  mockApi.doMock('../../../scripts/background/handlers/driveAutoSync.js', () => ({
     runAutoUpload: (...args) => (options.getRunAutoUpload?.() ?? (async () => undefined))(...args),
   }));
-  vi.doMock('../../../scripts/background/handlers/driveAlarmScheduler.js', () => ({
+  mockApi.doMock('../../../scripts/background/handlers/driveAlarmScheduler.js', () => ({
     DRIVE_AUTO_SYNC_ALARM: 'drive-auto-sync',
     FREQUENCY_PERIOD_MINUTES: { daily: 1440, weekly: 10_080, monthly: 43_200 },
     setupDriveAlarm: (...args) =>
       (options.getSetupDriveAlarm?.() ?? (async () => undefined))(...args),
   }));
-  vi.doMock('../../../scripts/auth/driveClient.js', () => ({
+  mockApi.doMock('../../../scripts/auth/driveClient.js', () => ({
     DRIVE_SYNC_FREQUENCIES: ['off', 'daily', 'weekly', 'monthly'],
     DRIVE_SYNC_STORAGE_KEYS: { FREQUENCY: 'frequency' },
     markDriveDirty: (...args) =>
       (options.getMarkDriveDirty?.() ?? (async () => undefined))(...args),
   }));
-  vi.doMock('../../../scripts/destinations/ProfileStore.js', () => ({
+  mockApi.doMock('../../../scripts/destinations/ProfileStore.js', () => ({
     AccountGatedDestinationEntitlementProvider: createMockConstructor(),
     LocalDestinationProfileRepository: createMockConstructor(),
   }));
-  vi.doMock('../../../scripts/destinations/ProfileResolver.js', () => ({
+  mockApi.doMock('../../../scripts/destinations/ProfileResolver.js', () => ({
     ProfileResolver: createMockConstructor(() => ({
       resolve: vi.fn(async () => ({ id: 'default' })),
     })),

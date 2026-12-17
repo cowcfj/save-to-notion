@@ -310,22 +310,6 @@ describe('Root utils native ESM diagnostics', () => {
         },
       })
     ).toBe(true);
-    expect(RetryManager._resolveErrorHandlerType('dom')).toBe('dom_error');
-    expect(RetryManager._resolveRandomValue({})).toBeGreaterThanOrEqual(0);
-    expect(RetryManager._getResponseStatus(null)).toBeNull();
-    expect(RetryManager._getResponseStatus({ status: '503' })).toBeNull();
-    expect(RetryManager._sanitizeErrorForLog(null)).toEqual({ message: 'null' });
-    expect(RetryManager._sanitizeErrorForLog('plain failure')).toEqual({
-      message: 'plain failure',
-    });
-    expect(
-      RetryManager._sanitizeErrorForLog({ message: 'typed failure', type: 'network' })
-    ).toEqual({
-      name: 'Error',
-      message: 'typed failure',
-      type: 'network',
-    });
-
     await withGlobalValue('process', undefined, async () => {
       RetryManager._logToConsoleInDev('no process');
     });

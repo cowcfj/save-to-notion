@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, vi, test } from 'vitest';
 import { makeDefaultChrome } from './backgroundLifecycleHarness.mjs';
+import { buildHighlight, buildPageRecord } from '../../helpers/status-fixtures.js';
 
 await vi.doMock('../../../scripts/utils/urlUtils.js', () => ({
   normalizeUrl: vi.fn(url => url),
@@ -8,49 +9,6 @@ await vi.doMock('../../../scripts/utils/urlUtils.js', () => ({
   isRootUrl: vi.fn(() => false),
   isSafeStableUrl: vi.fn(() => true),
 }));
-
-function buildPageRecord({
-  notion = {
-    notionPageId: 'page-123',
-    notionUrl: 'https://www.notion.so/page-123',
-    title: 'Test Page',
-    savedAt: 12_345,
-    lastVerifiedAt: 12_345,
-  },
-  highlights = [],
-  metadata = {},
-} = {}) {
-  const notionRecord = notion
-    ? {
-        pageId: notion.notionPageId ?? notion.pageId ?? null,
-        url: notion.notionUrl ?? notion.url ?? null,
-        title: notion.title ?? null,
-        savedAt: notion.savedAt ?? null,
-        lastVerifiedAt: notion.lastVerifiedAt ?? null,
-      }
-    : null;
-
-  return {
-    notion: notionRecord,
-    highlights,
-    metadata: {
-      createdAt: 12_345,
-      lastUpdated: 12_345,
-      ...metadata,
-    },
-  };
-}
-
-function buildHighlight(overrides = {}) {
-  return {
-    id: 'highlight-1',
-    text: 'Test highlight',
-    color: 'yellow',
-    rangeInfo: {},
-    timestamp: 12_345,
-    ...overrides,
-  };
-}
 
 await vi.doMock('../../../scripts/background/services/InjectionService.js', () => ({
   InjectionService: class {
