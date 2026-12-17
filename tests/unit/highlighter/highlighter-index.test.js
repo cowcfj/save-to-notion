@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
 /**
@@ -12,15 +12,15 @@
  * - Chrome runtime message 監聽
  */
 
-const { registerHighlighterMocks } = require('./helpers/highlighterIndexMocks.cjs');
+import { registerHighlighterMocks } from './helpers/highlighterIndexMocks.cjs';
 
 // Mock Logger
 const mockLogger = {
-  log: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
-  info: jest.fn(),
-  debug: jest.fn(),
+  log: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  debug: vi.fn(),
 };
 globalThis.Logger = mockLogger;
 
@@ -28,10 +28,10 @@ globalThis.Logger = mockLogger;
 const mockChrome = {
   runtime: {
     onMessage: {
-      addListener: jest.fn(),
-      removeListener: jest.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
     },
-    sendMessage: jest.fn((_msg, callback) => {
+    sendMessage: vi.fn((_msg, callback) => {
       if (callback) {
         callback({});
       }
@@ -43,25 +43,25 @@ globalThis.chrome = mockChrome;
 
 // Mock HighlightManager
 const mockManager = {
-  initialize: jest.fn().mockResolvedValue(),
-  setDependencies: jest.fn(),
-  enable: jest.fn(),
-  disable: jest.fn(),
-  toggle: jest.fn(),
-  colorChange: jest.fn(),
-  collect: jest.fn().mockReturnValue([]),
-  collectHighlightsForNotion: jest.fn().mockReturnValue([]),
-  clearAll: jest.fn(),
-  getCount: jest.fn().mockReturnValue(5),
-  exportHighlights: jest.fn().mockReturnValue([]),
-  importHighlights: jest.fn(),
+  initialize: vi.fn().mockResolvedValue(),
+  setDependencies: vi.fn(),
+  enable: vi.fn(),
+  disable: vi.fn(),
+  toggle: vi.fn(),
+  colorChange: vi.fn(),
+  collect: vi.fn().mockReturnValue([]),
+  collectHighlightsForNotion: vi.fn().mockReturnValue([]),
+  clearAll: vi.fn(),
+  getCount: vi.fn().mockReturnValue(5),
+  exportHighlights: vi.fn().mockReturnValue([]),
+  importHighlights: vi.fn(),
   isEnabled: false,
   initializationComplete: Promise.resolve(),
 };
 
 // Mock HighlightStorage
 const mockStorage = {
-  restore: jest.fn(),
+  restore: vi.fn(),
 };
 
 const registerWindowAPIMock = mountWindowAPI => {
@@ -69,8 +69,7 @@ const registerWindowAPIMock = mountWindowAPI => {
     mountWindowAPI,
   };
 
-  jest.unstable_mockModule('../../../scripts/highlighter/windowAPI.js', () => windowAPIModuleMock);
-  jest.doMock('../../../scripts/highlighter/windowAPI.js', () => windowAPIModuleMock);
+  vi.doMock('../../../scripts/highlighter/windowAPI.js', () => windowAPIModuleMock);
 };
 
 describe('Highlighter Index', () => {
@@ -78,7 +77,7 @@ describe('Highlighter Index', () => {
   let highlighterModule = null;
 
   beforeEach(async () => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
 
     // 清除全局 HighlighterV2
     delete globalThis.HighlighterV2;
@@ -88,12 +87,12 @@ describe('Highlighter Index', () => {
     delete globalThis.clearPageHighlights;
 
     // 重新載入模組
-    jest.resetModules();
+    vi.resetModules();
 
     // 重新設置 mock
     globalThis.Logger = mockLogger;
     globalThis.chrome = mockChrome;
-    registerHighlighterMocks({ jest, mockManager, mockStorage });
+    registerHighlighterMocks({ vi, mockManager, mockStorage });
 
     // 載入模組
     highlighterModule = await import('../../../scripts/highlighter/index.js');
@@ -191,9 +190,10 @@ describe('Highlighter Index', () => {
 
   describe('setupHighlighter Edge Cases', () => {
     test('能正常初始化並傳遞正確參數，包含掛載別名函數', async () => {
-      await jest.isolateModulesAsync(async () => {
-        const mountWindowAPI = jest.fn();
-        registerHighlighterMocks({ jest, mockManager, mockStorage });
+      vi.resetModules();
+      try {
+        const mountWindowAPI = vi.fn();
+        registerHighlighterMocks({ vi, mockManager, mockStorage });
         registerWindowAPIMock(mountWindowAPI);
         const indexMock = await import('../../../scripts/highlighter/index.js');
 
@@ -207,7 +207,10 @@ describe('Highlighter Index', () => {
 
         funcs.init();
         expect(mountWindowAPI).toHaveBeenCalledTimes(2);
-      });
+      } finally {
+        vi.doUnmock('../../../scripts/highlighter/windowAPI.js');
+        vi.resetModules();
+      }
     });
   });
 });

@@ -1,6 +1,6 @@
 import { configDefaults, defineConfig } from 'vitest/config';
 
-// 整合分支 feat/vitest-cutover 逐波擴張探索範圍（目前：Wave 1 基礎設施 4 檔 + Wave 2A 63 檔 + Wave 2B 67 檔 + Wave 2C 60 檔 = 194 檔）。
+// 整合分支 feat/vitest-cutover 逐波擴張探索範圍（目前：Wave 1 基礎設施 4 檔 + Wave 2A 63 檔 + Wave 2B 67 檔 + Wave 2C 60 檔 + Wave 2D 55 檔 = 249 檔）。
 const vmBackgroundTests = [
   'tests/vitest-infra/backgroundVmEnv.vitest.test.mjs',
   'tests/unit/background.test.cjs',
@@ -39,6 +39,8 @@ const wave2cTests = [
   'tests/unit/background/**/*.test.js',
   'tests/unit/background.imageUtils.test.js',
 ];
+
+const wave2dTests = ['tests/unit/highlighter/**/*.test.js'];
 
 const coverageExclude = [
   'scripts/config/index.js', // 純 re-export barrel file
@@ -103,6 +105,7 @@ export default defineConfig({
             ...wave2aTests,
             ...wave2bTests,
             ...wave2cTests,
+            ...wave2dTests,
           ],
           exclude: [
             ...configDefaults.exclude,

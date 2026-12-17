@@ -1,62 +1,75 @@
-function registerHighlighterMocks({ jest, mockManager, mockStorage }) {
+const path = require('node:path');
+
+function registerHighlighterMocks({ vi, mockManager, mockStorage }) {
   const managerModuleMock = {
-    HighlightManager: jest.fn(() => mockManager),
+    HighlightManager: vi.fn(
+      class {
+        constructor() {
+          return mockManager;
+        }
+      }
+    ),
   };
   const storageModuleMock = {
-    HighlightStorage: jest.fn(() => mockStorage),
-    RestoreManager: jest.fn(() => mockStorage),
+    HighlightStorage: vi.fn(
+      class {
+        constructor() {
+          return mockStorage;
+        }
+      }
+    ),
+    RestoreManager: vi.fn(
+      class {
+        constructor() {
+          return mockStorage;
+        }
+      }
+    ),
   };
   const styleManagerModuleMock = {
-    StyleManager: jest.fn(() => ({})),
+    StyleManager: vi.fn(class {}),
   };
   const interactionModuleMock = {
-    HighlightInteraction: jest.fn(() => ({})),
+    HighlightInteraction: vi.fn(class {}),
   };
   const migrationModuleMock = {
-    HighlightMigration: jest.fn(() => ({})),
+    HighlightMigration: vi.fn(class {}),
   };
   const toastModuleMock = {
-    Toast: jest.fn(() => ({})),
+    Toast: vi.fn(class {}),
   };
   const urlUtilsModuleMock = {
-    normalizeUrl: jest.fn(url => url),
+    normalizeUrl: vi.fn(url => url),
   };
 
-  jest.unstable_mockModule(
-    '../../../scripts/highlighter/core/HighlightManager.js',
+  vi.doMock(
+    path.resolve(__dirname, '../../../../scripts/highlighter/core/HighlightManager.js'),
     () => managerModuleMock
   );
-  jest.unstable_mockModule(
-    '../../../scripts/highlighter/core/HighlightStorage.js',
+  vi.doMock(
+    path.resolve(__dirname, '../../../../scripts/highlighter/core/HighlightStorage.js'),
     () => storageModuleMock
   );
-  jest.unstable_mockModule(
-    '../../../scripts/highlighter/core/StyleManager.js',
+  vi.doMock(
+    path.resolve(__dirname, '../../../../scripts/highlighter/core/StyleManager.js'),
     () => styleManagerModuleMock
   );
-  jest.unstable_mockModule(
-    '../../../scripts/highlighter/core/HighlightInteraction.js',
+  vi.doMock(
+    path.resolve(__dirname, '../../../../scripts/highlighter/core/HighlightInteraction.js'),
     () => interactionModuleMock
   );
-  jest.unstable_mockModule(
-    '../../../scripts/highlighter/core/HighlightMigration.js',
+  vi.doMock(
+    path.resolve(__dirname, '../../../../scripts/highlighter/core/HighlightMigration.js'),
     () => migrationModuleMock
   );
-  jest.unstable_mockModule('../../../scripts/highlighter/ui/Toast.js', () => toastModuleMock);
-  jest.unstable_mockModule('../../../scripts/utils/urlUtils.js', () => urlUtilsModuleMock);
-  jest.doMock('../../../scripts/highlighter/core/HighlightManager.js', () => managerModuleMock);
-  jest.doMock('../../../scripts/highlighter/core/HighlightStorage.js', () => storageModuleMock);
-  jest.doMock('../../../scripts/highlighter/core/StyleManager.js', () => styleManagerModuleMock);
-  jest.doMock(
-    '../../../scripts/highlighter/core/HighlightInteraction.js',
-    () => interactionModuleMock
+  vi.doMock(
+    path.resolve(__dirname, '../../../../scripts/highlighter/ui/Toast.js'),
+    () => toastModuleMock
   );
-  jest.doMock(
-    '../../../scripts/highlighter/core/HighlightMigration.js',
-    () => migrationModuleMock
+  vi.doMock(
+    path.resolve(__dirname, '../../../../scripts/utils/urlUtils.js'),
+    () => urlUtilsModuleMock
   );
-  jest.doMock('../../../scripts/highlighter/ui/Toast.js', () => toastModuleMock);
-  jest.doMock('../../../scripts/utils/urlUtils.js', () => urlUtilsModuleMock);
 }
 
 module.exports = { registerHighlighterMocks };

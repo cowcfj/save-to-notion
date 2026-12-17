@@ -1,3 +1,6 @@
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
 export function hexToRgba(hex, alpha) {
   if (typeof hex !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(hex)) {
     return 'rgba(0, 0, 0, 0)';
@@ -84,11 +87,13 @@ export const UI_TOKENS = {
   },
 };
 
-export function registerUiTokenConstantsMock(jestInstance, modulePath) {
-  if (typeof jestInstance.unstable_mockModule === 'function') {
-    jestInstance.unstable_mockModule(modulePath, () => ({
-      UI_TOKENS,
-      hexToRgba,
-    }));
-  }
+export function registerUiTokenConstantsMock(vi) {
+  const tokenModulePath = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    '../../../../styles/ui-token-constants.js'
+  );
+  vi.doMock(tokenModulePath, () => ({
+    UI_TOKENS,
+    hexToRgba,
+  }));
 }

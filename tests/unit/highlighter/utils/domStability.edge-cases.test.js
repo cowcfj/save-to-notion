@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
 import { waitForDOMStability } from '../../../../scripts/highlighter/utils/domStability.js';
@@ -7,12 +7,12 @@ import { waitForDOMStability } from '../../../../scripts/highlighter/utils/domSt
 describe('DOM Stability Utils Coverage Tests', () => {
   beforeEach(() => {
     document.body.innerHTML = '';
-    jest.useFakeTimers();
+    vi.useFakeTimers();
   });
 
   afterEach(() => {
-    jest.runOnlyPendingTimers();
-    jest.useRealTimers();
+    vi.runOnlyPendingTimers();
+    vi.useRealTimers();
   });
 
   describe('waitForDOMStability', () => {
@@ -23,7 +23,7 @@ describe('DOM Stability Utils Coverage Tests', () => {
       });
 
       // Advance timers to trigger stability check
-      jest.advanceTimersByTime(150);
+      vi.advanceTimersByTime(150);
 
       const result = await promise;
       expect(result).toBe(true);
@@ -64,7 +64,7 @@ describe('DOM Stability Utils Coverage Tests', () => {
         stabilityThresholdMs: 100,
       });
 
-      jest.advanceTimersByTime(150);
+      vi.advanceTimersByTime(150);
 
       const result = await promise;
       expect(result).toBe(true);
@@ -77,7 +77,7 @@ describe('DOM Stability Utils Coverage Tests', () => {
       });
 
       // Fast forward past max wait time
-      jest.advanceTimersByTime(150);
+      vi.advanceTimersByTime(150);
 
       const result = await promise;
       // Should timeout before stability is achieved
@@ -91,15 +91,15 @@ describe('DOM Stability Utils Coverage Tests', () => {
       });
 
       // Add mutation after 50ms
-      jest.advanceTimersByTime(50);
+      vi.advanceTimersByTime(50);
       document.body.append(document.createElement('div'));
 
       // Add another mutation after 50ms
-      jest.advanceTimersByTime(50);
+      vi.advanceTimersByTime(50);
       document.body.append(document.createElement('div'));
 
       // Now wait for stability
-      jest.advanceTimersByTime(150);
+      vi.advanceTimersByTime(150);
 
       const result = await promise;
       expect(result).toBe(true);
@@ -128,7 +128,7 @@ describe('DOM Stability Utils Coverage Tests', () => {
       const promise = waitForDOMStability();
 
       // Default stabilityThresholdMs is 150
-      jest.advanceTimersByTime(200);
+      vi.advanceTimersByTime(200);
 
       const result = await promise;
       expect(result).toBe(true);
@@ -139,12 +139,12 @@ describe('DOM Stability Utils Coverage Tests', () => {
         stabilityThresholdMs: 100,
       });
 
-      jest.advanceTimersByTime(150);
+      vi.advanceTimersByTime(150);
 
       await promise;
 
       // Timers should be cleared
-      expect(jest.getTimerCount()).toBe(0);
+      expect(vi.getTimerCount()).toBe(0);
     });
 
     test('should cleanup resources on timeout', async () => {
@@ -158,13 +158,13 @@ describe('DOM Stability Utils Coverage Tests', () => {
         document.body.append(document.createElement('div'));
       }, 50);
 
-      jest.advanceTimersByTime(250);
+      vi.advanceTimersByTime(250);
       clearInterval(interval);
 
       await promise;
 
       // Timers should be cleared
-      expect(jest.getTimerCount()).toBe(0);
+      expect(vi.getTimerCount()).toBe(0);
     });
 
     describe('requestIdleCallback 支援', () => {
@@ -175,8 +175,8 @@ describe('DOM Stability Utils Coverage Tests', () => {
 
       test('應該在 requestIdleCallback 可用時調用它', () => {
         // Mock requestIdleCallback
-        const mockRequestIdleCallback = jest.fn(() => 123);
-        const mockCancelIdleCallback = jest.fn();
+        const mockRequestIdleCallback = vi.fn(() => 123);
+        const mockCancelIdleCallback = vi.fn();
 
         globalThis.requestIdleCallback = mockRequestIdleCallback;
         globalThis.cancelIdleCallback = mockCancelIdleCallback;
@@ -201,12 +201,12 @@ describe('DOM Stability Utils Coverage Tests', () => {
 
         // 觸發多次 mutation 強制重新排程
         for (let i = 0; i < 3; i++) {
-          jest.advanceTimersByTime(30);
+          vi.advanceTimersByTime(30);
           document.body.append(document.createElement('div'));
         }
 
         // 等待穩定
-        jest.advanceTimersByTime(200);
+        vi.advanceTimersByTime(200);
 
         const result = await promise;
         expect(result).toBe(true);
@@ -219,13 +219,13 @@ describe('DOM Stability Utils Coverage Tests', () => {
         });
 
         // 在短時間內觸發 mutation
-        jest.advanceTimersByTime(50);
+        vi.advanceTimersByTime(50);
         document.body.append(document.createElement('div'));
 
         // checkStability 會返回 false 因為還未達到穩定閾值
         // 然後會繼續排程
 
-        jest.advanceTimersByTime(150);
+        vi.advanceTimersByTime(150);
 
         const result = await promise;
         expect(result).toBe(true);
@@ -240,18 +240,18 @@ describe('DOM Stability Utils Coverage Tests', () => {
         });
 
         // 等待一段時間後觸發 mutation
-        jest.advanceTimersByTime(80);
+        vi.advanceTimersByTime(80);
 
         // 觸發 mutation - 這會重置 lastMutationTime
         const newElement = document.createElement('span');
         document.body.append(newElement);
 
         // 再次觸發 mutation
-        jest.advanceTimersByTime(50);
+        vi.advanceTimersByTime(50);
         document.body.append(document.createElement('div'));
 
         // 等待足夠時間達到穩定
-        jest.advanceTimersByTime(200);
+        vi.advanceTimersByTime(200);
 
         const result = await promise;
         expect(result).toBe(true);

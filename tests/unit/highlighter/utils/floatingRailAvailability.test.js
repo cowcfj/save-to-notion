@@ -1,12 +1,12 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 import { RUNTIME_ERROR_MESSAGES } from '../../../../scripts/config/messages/runtimeErrorMessages.js';
 
 let mockFloatingRailInstance;
-const mockInitialize = jest.fn();
+const mockInitialize = vi.fn();
 let formatRuntimeErrorMessage;
 let withAvailableFloatingRail;
 
@@ -20,10 +20,10 @@ function setHighlighterManager() {
 async function expectDynamicRailCallback(params = {}) {
   const hasInitializeResult = Object.hasOwn(params, 'initializeResult');
   const initializeResult = hasInitializeResult ? params.initializeResult : { success: true };
-  const sendResponse = jest.fn();
+  const sendResponse = vi.fn();
   const onRailReady = params.activate
-    ? jest.fn(rail => rail.activateHighlighting())
-    : jest.fn().mockResolvedValue();
+    ? vi.fn(rail => rail.activateHighlighting())
+    : vi.fn().mockResolvedValue();
 
   setHighlighterManager();
   if (params.existingReadyResult) {
@@ -42,33 +42,23 @@ async function expectDynamicRailCallback(params = {}) {
   expect(sendResponse).toHaveBeenCalledWith({ success: true });
 }
 
-jest.mock('../../../../scripts/highlighter/ui/FloatingRail.js', () => {
+vi.doMock('../../../../scripts/highlighter/ui/FloatingRail.js', () => {
   return {
-    FloatingRail: jest.fn().mockImplementation(manager => {
-      mockFloatingRailInstance = {
-        manager,
-        initialize: mockInitialize,
-        show: jest.fn().mockResolvedValue(true),
-        activateHighlighting: jest.fn(),
-      };
-      return mockFloatingRailInstance;
-    }),
+    FloatingRail: vi.fn(
+      class {
+        constructor(manager) {
+          mockFloatingRailInstance = {
+            manager,
+            initialize: mockInitialize,
+            show: vi.fn().mockResolvedValue(true),
+            activateHighlighting: vi.fn(),
+          };
+          return mockFloatingRailInstance;
+        }
+      }
+    ),
   };
 });
-
-if (typeof jest.unstable_mockModule === 'function') {
-  jest.unstable_mockModule('../../../../scripts/highlighter/ui/FloatingRail.js', () => ({
-    FloatingRail: jest.fn().mockImplementation(manager => {
-      mockFloatingRailInstance = {
-        manager,
-        initialize: mockInitialize,
-        show: jest.fn().mockResolvedValue(true),
-        activateHighlighting: jest.fn(),
-      };
-      return mockFloatingRailInstance;
-    }),
-  }));
-}
 
 beforeAll(async () => {
   ({ formatRuntimeErrorMessage, withAvailableFloatingRail } =
@@ -133,8 +123,8 @@ describe('floatingRailAvailability', () => {
     });
 
     test('當 HighlighterV2.manager 存在，但 active rail 與 ready promise 都不存在時，應動態建立 FloatingRail，執行 callback，並掛回 HighlighterV2.rail', async () => {
-      const sendResponse = jest.fn();
-      const onRailReady = jest.fn().mockResolvedValue();
+      const sendResponse = vi.fn();
+      const onRailReady = vi.fn().mockResolvedValue();
 
       // 設定環境：只有 manager 存在，沒有 rail 與 ready promise
       const mockManager = { some: 'manager_state' };
@@ -158,9 +148,9 @@ describe('floatingRailAvailability', () => {
     });
 
     test('當 activeRail 已存在時，應立即呼叫 onRailReady 且不重新 initialize', async () => {
-      const sendResponse = jest.fn();
-      const activeRail = { show: jest.fn() };
-      const onRailReady = jest.fn().mockResolvedValue();
+      const sendResponse = vi.fn();
+      const activeRail = { show: vi.fn() };
+      const onRailReady = vi.fn().mockResolvedValue();
 
       globalThis.HighlighterV2 = {
         manager: { some: 'manager_state' },
@@ -175,9 +165,9 @@ describe('floatingRailAvailability', () => {
     });
 
     test('當 __NOTION_RAIL_READY__ 已存在時，應等待既有 promise 後呼叫 onRailReady', async () => {
-      const sendResponse = jest.fn();
-      const readyRail = { show: jest.fn() };
-      const onRailReady = jest.fn().mockResolvedValue();
+      const sendResponse = vi.fn();
+      const readyRail = { show: vi.fn() };
+      const onRailReady = vi.fn().mockResolvedValue();
       const existingReadyPromise = Promise.resolve({ success: true, rail: readyRail });
 
       globalThis.HighlighterV2 = {
@@ -225,8 +215,8 @@ describe('floatingRailAvailability', () => {
     });
 
     test('當 HighlighterV2.manager 不存在時，應回傳 FLOATING_RAIL_NOT_INITIALIZED', async () => {
-      const sendResponse = jest.fn();
-      const onRailReady = jest.fn();
+      const sendResponse = vi.fn();
+      const onRailReady = vi.fn();
 
       globalThis.HighlighterV2 = {
         manager: undefined,
@@ -244,9 +234,9 @@ describe('floatingRailAvailability', () => {
     });
 
     test('當 onRailReady 拋錯時，應回傳 FLOATING_RAIL_ACTION_FAILED', async () => {
-      const sendResponse = jest.fn();
-      const activeRail = { show: jest.fn() };
-      const onRailReady = jest.fn(() => {
+      const sendResponse = vi.fn();
+      const activeRail = { show: vi.fn() };
+      const onRailReady = vi.fn(() => {
         throw new Error('internal failure details');
       });
 
@@ -265,8 +255,8 @@ describe('floatingRailAvailability', () => {
     });
 
     test('當建立 FloatingRail 失敗時，應清除 ready promise 且回傳 FLOATING_RAIL_INIT_FAILED 錯誤', async () => {
-      const sendResponse = jest.fn();
-      const onRailReady = jest.fn();
+      const sendResponse = vi.fn();
+      const onRailReady = vi.fn();
 
       const mockManager = { some: 'manager_state' };
       globalThis.HighlighterV2 = {
@@ -291,8 +281,8 @@ describe('floatingRailAvailability', () => {
     });
 
     test('當 initialize 拋錯時，應清除 __NOTION_RAIL_READY__ 且回傳 FLOATING_RAIL_INIT_FAILED', async () => {
-      const sendResponse = jest.fn();
-      const onRailReady = jest.fn();
+      const sendResponse = vi.fn();
+      const onRailReady = vi.fn();
 
       globalThis.HighlighterV2 = {
         manager: { some: 'manager_state' },

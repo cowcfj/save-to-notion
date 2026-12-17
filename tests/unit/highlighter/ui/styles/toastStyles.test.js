@@ -1,11 +1,11 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 import { registerUiTokenConstantsMock } from '../uiTokenConstantsMock.js';
 
-registerUiTokenConstantsMock(jest, '../../../../../styles/ui-token-constants.js');
+registerUiTokenConstantsMock(vi);
 
 let getToastCSS;
 let injectToastStylesIntoShadowRoot;

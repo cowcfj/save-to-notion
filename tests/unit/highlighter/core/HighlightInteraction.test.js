@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
 import { HighlightInteraction } from '../../../../scripts/highlighter/core/HighlightInteraction.js';
@@ -14,7 +14,7 @@ describe('core/HighlightInteraction', () => {
     // 創建 mock manager
     mockManager = {
       highlights: new Map(),
-      removeHighlight: jest.fn(),
+      removeHighlight: vi.fn(),
     };
 
     interaction = new HighlightInteraction(mockManager);
@@ -47,7 +47,7 @@ describe('core/HighlightInteraction', () => {
       const range = document.createRange();
       range.setStart(div.firstChild, 0);
       range.setEnd(div.firstChild, 2);
-      range.getClientRects = jest.fn(() => [{ left: 0, right: 10, top: 0, bottom: 10 }]);
+      range.getClientRects = vi.fn(() => [{ left: 0, right: 10, top: 0, bottom: 10 }]);
 
       mockManager.highlights.set('h1', {
         id: 'h1',
@@ -61,8 +61,8 @@ describe('core/HighlightInteraction', () => {
         metaKey: false,
         clientX: 100,
         clientY: 100,
-        preventDefault: jest.fn(),
-        stopPropagation: jest.fn(),
+        preventDefault: vi.fn(),
+        stopPropagation: vi.fn(),
       };
 
       const handled = interaction.handleClick(event);
@@ -78,7 +78,7 @@ describe('core/HighlightInteraction', () => {
       const range = document.createRange();
       range.setStart(div.firstChild, 0);
       range.setEnd(div.firstChild, 5);
-      range.getClientRects = jest.fn(() => [{ left: 0, right: 100, top: 0, bottom: 20 }]);
+      range.getClientRects = vi.fn(() => [{ left: 0, right: 100, top: 0, bottom: 20 }]);
 
       // 添加 mock highlight
       mockManager.highlights.set('h1', {
@@ -93,8 +93,8 @@ describe('core/HighlightInteraction', () => {
         metaKey: false,
         clientX: 50,
         clientY: 10,
-        preventDefault: jest.fn(),
-        stopPropagation: jest.fn(),
+        preventDefault: vi.fn(),
+        stopPropagation: vi.fn(),
       };
 
       const handled = interaction.handleClick(event);
@@ -112,7 +112,7 @@ describe('core/HighlightInteraction', () => {
       const range = document.createRange();
       range.setStart(div.firstChild, 0);
       range.setEnd(div.firstChild, 3);
-      range.getClientRects = jest.fn(() => [{ left: 0, right: 100, top: 0, bottom: 20 }]);
+      range.getClientRects = vi.fn(() => [{ left: 0, right: 100, top: 0, bottom: 20 }]);
 
       mockManager.highlights.set('h1', {
         id: 'h1',
@@ -126,8 +126,8 @@ describe('core/HighlightInteraction', () => {
         metaKey: true,
         clientX: 50,
         clientY: 10,
-        preventDefault: jest.fn(),
-        stopPropagation: jest.fn(),
+        preventDefault: vi.fn(),
+        stopPropagation: vi.fn(),
       };
 
       const handled = interaction.handleClick(event);
@@ -145,7 +145,7 @@ describe('core/HighlightInteraction', () => {
       const range = document.createRange();
       range.setStart(div.firstChild, 0);
       range.setEnd(div.firstChild, 2);
-      range.getClientRects = jest.fn(() => [{ left: 0, right: 10, top: 0, bottom: 10 }]);
+      range.getClientRects = vi.fn(() => [{ left: 0, right: 10, top: 0, bottom: 10 }]);
 
       mockManager.highlights.set('h1', {
         id: 'h1',
@@ -166,7 +166,7 @@ describe('core/HighlightInteraction', () => {
       const range = document.createRange();
       range.setStart(div.firstChild, 0);
       range.setEnd(div.firstChild, 5);
-      range.getClientRects = jest.fn(() => [{ left: 0, right: 100, top: 0, bottom: 20 }]);
+      range.getClientRects = vi.fn(() => [{ left: 0, right: 100, top: 0, bottom: 20 }]);
 
       mockManager.highlights.set('h1', {
         id: 'h1',
@@ -199,7 +199,7 @@ describe('core/HighlightInteraction', () => {
       const range = document.createRange();
       range.setStart(div.firstChild, 0);
       range.setEnd(div.firstChild, 2);
-      range.getClientRects = jest.fn(() => {
+      range.getClientRects = vi.fn(() => {
         throw new Error('Test error');
       });
 

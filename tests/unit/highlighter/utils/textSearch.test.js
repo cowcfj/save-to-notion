@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
 import {
@@ -41,7 +41,7 @@ describe('utils/textSearch', () => {
       document.body.innerHTML = `
                 <div>Visible Text</div>
                 <script>Hidden Script</script>
-                <style>Hidden Style</style>
+                <style>/* Hidden Style */</style>
             `;
 
       expect(findTextWithTreeWalker('Visible')).not.toBeNull();

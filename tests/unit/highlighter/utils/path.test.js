@@ -1,8 +1,8 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 
 import {
   getNodePath,
@@ -252,7 +252,7 @@ describe('utils/path', () => {
     test('does not coerce an object step type to a resolver key', () => {
       const div = document.createElement('div');
       document.body.append(div);
-      const toString = jest.fn(() => 'element');
+      const toString = vi.fn(() => 'element');
 
       expect(getNodeByPath([{ type: { toString }, tag: 'div', index: 0 }])).toBeNull();
       expect(toString).not.toHaveBeenCalled();

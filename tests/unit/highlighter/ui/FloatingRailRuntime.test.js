@@ -1,9 +1,9 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  *
  * FloatingRailRuntime.js 單元測試
  *
- * 直接 import 真實模組（不可 jest.mock），覆蓋：
+ * 直接 import 真實模組（不可 vi.mock），覆蓋：
  *  - ensureChromeRuntimeAvailable sendMessage 不存在分支
  *  - 4 個 action wrapper 的 payload contract 與 sendMessage return 透傳
  *  - sendMessage rejection 冒泡
@@ -49,7 +49,7 @@ describe('FloatingRailRuntime', () => {
   describe('action wrappers', () => {
     it('checkPageStatus 送出 CHECK_PAGE_STATUS 並透傳 sendMessage 回應', async () => {
       const response = { saved: true };
-      const sendMessage = jest.fn().mockResolvedValue(response);
+      const sendMessage = vi.fn().mockResolvedValue(response);
       globalThis.chrome.runtime.sendMessage = sendMessage;
 
       await expect(checkPageStatus()).resolves.toBe(response);
@@ -60,7 +60,7 @@ describe('FloatingRailRuntime', () => {
 
     it('savePageFromRail 送出 SAVE_PAGE_FROM_RAIL 並透傳 sendMessage 回應', async () => {
       const response = { ok: true };
-      const sendMessage = jest.fn().mockResolvedValue(response);
+      const sendMessage = vi.fn().mockResolvedValue(response);
       globalThis.chrome.runtime.sendMessage = sendMessage;
 
       await expect(savePageFromRail()).resolves.toBe(response);
@@ -71,7 +71,7 @@ describe('FloatingRailRuntime', () => {
 
     it('syncHighlights 送出 SYNC_HIGHLIGHTS 並夾帶 highlights payload', async () => {
       const highlights = [{ id: 'h1', text: 'sample' }];
-      const sendMessage = jest.fn().mockResolvedValue(undefined);
+      const sendMessage = vi.fn().mockResolvedValue(undefined);
       globalThis.chrome.runtime.sendMessage = sendMessage;
 
       await syncHighlights(highlights);
@@ -83,7 +83,7 @@ describe('FloatingRailRuntime', () => {
     });
 
     it('openSidePanel 送出 OPEN_SIDE_PANEL', async () => {
-      const sendMessage = jest.fn().mockResolvedValue(undefined);
+      const sendMessage = vi.fn().mockResolvedValue(undefined);
       globalThis.chrome.runtime.sendMessage = sendMessage;
 
       await openSidePanel();
@@ -95,7 +95,7 @@ describe('FloatingRailRuntime', () => {
 
     it('sendMessage rejection 會冒泡給 caller', async () => {
       const failure = new Error('runtime disconnected');
-      globalThis.chrome.runtime.sendMessage = jest.fn().mockRejectedValue(failure);
+      globalThis.chrome.runtime.sendMessage = vi.fn().mockRejectedValue(failure);
 
       await expect(checkPageStatus()).rejects.toBe(failure);
     });

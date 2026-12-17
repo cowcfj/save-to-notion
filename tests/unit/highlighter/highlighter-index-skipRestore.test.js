@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
 /**
@@ -8,15 +8,15 @@
  * 驗證 options.skipRestore 是否正確傳遞給 HighlightManager.initialize()
  */
 
-const { registerHighlighterMocks } = require('./helpers/highlighterIndexMocks.cjs');
+import { registerHighlighterMocks } from './helpers/highlighterIndexMocks.cjs';
 
 // Mock Logger
 const mockLogger = {
-  log: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
-  info: jest.fn(),
-  debug: jest.fn(),
+  log: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  debug: vi.fn(),
 };
 globalThis.Logger = mockLogger;
 
@@ -24,10 +24,10 @@ globalThis.Logger = mockLogger;
 const mockChrome = {
   runtime: {
     onMessage: {
-      addListener: jest.fn(),
-      removeListener: jest.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
     },
-    sendMessage: jest.fn((_msg, callback) => {
+    sendMessage: vi.fn((_msg, callback) => {
       if (callback) {
         callback({});
       }
@@ -38,29 +38,29 @@ const mockChrome = {
 globalThis.chrome = mockChrome;
 
 // Mock HighlightManager with initialize spy
-const mockInitialize = jest.fn().mockResolvedValue();
+const mockInitialize = vi.fn().mockResolvedValue();
 const mockManager = {
   initialize: mockInitialize,
-  setDependencies: jest.fn(),
+  setDependencies: vi.fn(),
   initializationComplete: Promise.resolve(),
 };
 
 // Mock HighlightStorage
 const mockStorage = {
-  restore: jest.fn(),
+  restore: vi.fn(),
 };
 
 describe('initHighlighter skipRestore 參數傳遞', () => {
   let initHighlighter;
 
   beforeEach(async () => {
-    jest.clearAllMocks();
-    jest.resetModules();
+    vi.clearAllMocks();
+    vi.resetModules();
 
     // 重新設置 mock
     globalThis.Logger = mockLogger;
     globalThis.chrome = mockChrome;
-    registerHighlighterMocks({ jest, mockManager, mockStorage });
+    registerHighlighterMocks({ vi, mockManager, mockStorage });
 
     // 載入模組
     const highlighterModule = await import('../../../scripts/highlighter/index.js');

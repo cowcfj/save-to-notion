@@ -1,5 +1,8 @@
-const fs = require('node:fs');
-const path = require('node:path');
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const HIGHLIGHTER_INDEX_MODULE = '../../../scripts/highlighter/index.js';
 const LOG_SANITIZER_MODULE = '../../../scripts/utils/LogSanitizer.js';
@@ -51,21 +54,21 @@ describe('entryAutoInit', () => {
   let storageChangeHandlers;
 
   const createLoggerMock = () => ({
-    log: jest.fn(),
-    debug: jest.fn(),
-    info: jest.fn(),
-    warn: jest.fn(),
-    error: jest.fn(),
-    success: jest.fn(),
-    start: jest.fn(),
-    ready: jest.fn(),
+    log: vi.fn(),
+    debug: vi.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    success: vi.fn(),
+    start: vi.fn(),
+    ready: vi.fn(),
   });
 
   const createHighlighterMocks = () => {
-    mockSetupHighlighter = jest.fn();
-    mockSanitizeUrlForLogging = jest.fn(url => `sanitized:${url}`);
+    mockSetupHighlighter = vi.fn();
+    mockSanitizeUrlForLogging = vi.fn(url => `sanitized:${url}`);
     mockLogger = createLoggerMock();
-    mockFloatingRail = jest.fn();
+    mockFloatingRail = vi.fn();
   };
 
   const registerHighlighterMocks = async () => {
@@ -84,14 +87,10 @@ describe('entryAutoInit', () => {
       __esModule: true,
     });
 
-    jest.doMock(HIGHLIGHTER_INDEX_MODULE, highlighterIndexFactory);
-    jest.doMock(LOG_SANITIZER_MODULE, logSanitizerFactory);
-    jest.doMock(LOGGER_MODULE, loggerFactory);
-    jest.doMock(FLOATING_RAIL_MODULE, floatingRailFactory);
-    jest.unstable_mockModule(HIGHLIGHTER_INDEX_MODULE, highlighterIndexFactory);
-    jest.unstable_mockModule(LOG_SANITIZER_MODULE, logSanitizerFactory);
-    jest.unstable_mockModule(LOGGER_MODULE, loggerFactory);
-    jest.unstable_mockModule(FLOATING_RAIL_MODULE, floatingRailFactory);
+    vi.doMock(HIGHLIGHTER_INDEX_MODULE, highlighterIndexFactory);
+    vi.doMock(LOG_SANITIZER_MODULE, logSanitizerFactory);
+    vi.doMock(LOGGER_MODULE, loggerFactory);
+    vi.doMock(FLOATING_RAIL_MODULE, floatingRailFactory);
   };
 
   const loadEntryAutoInit = async ({ flush = true } = {}) => {
@@ -99,7 +98,7 @@ describe('entryAutoInit', () => {
     if (!flush) {
       return;
     }
-    await jest.runAllTimersAsync();
+    await vi.runAllTimersAsync();
     await flushAsyncSetup();
   };
 
@@ -114,9 +113,9 @@ describe('entryAutoInit', () => {
   const createPersistentListenersController = async ({
     onMessage,
     storage = {},
-    getStableUrl = jest.fn(),
-    onSetStableUrl = jest.fn(),
-    onLegacyShowToolbar = jest.fn(),
+    getStableUrl = vi.fn(),
+    onSetStableUrl = vi.fn(),
+    onLegacyShowToolbar = vi.fn(),
   }) => {
     const { createPersistentListeners } = await import(PERSISTENT_LISTENERS_MODULE);
 
@@ -149,7 +148,7 @@ describe('entryAutoInit', () => {
   };
 
   const installLateStableUrlHighlighter = ({
-    restore = jest.fn().mockResolvedValue(undefined),
+    restore = vi.fn().mockResolvedValue(undefined),
     highlightCount = 0,
     skipRestore = false,
     wasDeleted = false,
@@ -158,7 +157,7 @@ describe('entryAutoInit', () => {
       skipRestore,
       wasDeleted,
       manager: {
-        getCount: jest.fn().mockReturnValue(highlightCount),
+        getCount: vi.fn().mockReturnValue(highlightCount),
       },
       restoreManager: {
         restore,
@@ -171,7 +170,7 @@ describe('entryAutoInit', () => {
   const sendLateStableUrl = ({
     handler = runtimeMessageHandlers.at(-1),
     stableUrl = 'https://example.com/stable',
-    sendResponse = jest.fn(),
+    sendResponse = vi.fn(),
   } = {}) => {
     const result = handler(
       {
@@ -193,14 +192,14 @@ describe('entryAutoInit', () => {
           stableUrl,
         },
         {},
-        jest.fn()
+        vi.fn()
       );
     }
   };
 
   beforeEach(async () => {
-    jest.resetModules();
-    jest.useFakeTimers();
+    vi.resetModules();
+    vi.useFakeTimers();
     createHighlighterMocks();
     await registerHighlighterMocks();
 
@@ -212,12 +211,12 @@ describe('entryAutoInit', () => {
 
     globalThis.chrome = {
       runtime: {
-        sendMessage: jest.fn(),
+        sendMessage: vi.fn(),
         onMessage: {
-          addListener: jest.fn(handler => {
+          addListener: vi.fn(handler => {
             runtimeMessageHandlers.push(handler);
           }),
-          removeListener: jest.fn(handler => {
+          removeListener: vi.fn(handler => {
             runtimeMessageHandlers = runtimeMessageHandlers.filter(
               registeredHandler => registeredHandler !== handler
             );
@@ -226,13 +225,13 @@ describe('entryAutoInit', () => {
       },
       storage: {
         sync: {
-          get: jest.fn(),
+          get: vi.fn(),
         },
         onChanged: {
-          addListener: jest.fn(handler => {
+          addListener: vi.fn(handler => {
             storageChangeHandlers.push(handler);
           }),
-          removeListener: jest.fn(handler => {
+          removeListener: vi.fn(handler => {
             storageChangeHandlers = storageChangeHandlers.filter(
               registeredHandler => registeredHandler !== handler
             );
@@ -241,16 +240,22 @@ describe('entryAutoInit', () => {
       },
     };
 
-    mockFloatingRail.mockImplementation(() => ({
-      initialize: jest.fn().mockResolvedValue(undefined),
-      hide: jest.fn(),
-      show: jest.fn(),
-    }));
+    mockFloatingRail.mockImplementation(
+      class {
+        constructor() {
+          return {
+            initialize: vi.fn().mockResolvedValue(undefined),
+            hide: vi.fn(),
+            show: vi.fn(),
+          };
+        }
+      }
+    );
   });
 
   afterEach(() => {
-    jest.useRealTimers();
-    jest.clearAllMocks();
+    vi.useRealTimers();
+    vi.clearAllMocks();
     delete globalThis.chrome;
     delete globalThis.notionHighlighter;
     delete globalThis.HighlighterV2;
@@ -288,16 +293,16 @@ describe('entryAutoInit', () => {
 
   test('[REGRESSION] persistent listener registration should tolerate invalidated addListener', async () => {
     const onMessage = {
-      addListener: jest.fn(() => {
+      addListener: vi.fn(() => {
         throw new Error('Extension context invalidated');
       }),
-      removeListener: jest.fn(),
+      removeListener: vi.fn(),
     };
     const controller = await createPersistentListenersController({ onMessage });
 
     expect(() => controller.register()).not.toThrow();
 
-    onMessage.addListener.mockImplementation(jest.fn());
+    onMessage.addListener.mockImplementation(vi.fn());
     controller.register();
 
     expect(onMessage.addListener).toHaveBeenCalledTimes(2);
@@ -305,8 +310,8 @@ describe('entryAutoInit', () => {
 
   test('[REGRESSION] persistent listener unregister should tolerate invalidated removeListener', async () => {
     const onMessage = {
-      addListener: jest.fn(),
-      removeListener: jest.fn(() => {
+      addListener: vi.fn(),
+      removeListener: vi.fn(() => {
         throw new Error('Extension context invalidated');
       }),
     };
@@ -324,13 +329,13 @@ describe('entryAutoInit', () => {
 
   test('[REGRESSION] persistent message handler should ignore invalid request payloads', async () => {
     let messageHandler;
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
     const controller = await createPersistentListenersController({
       onMessage: {
-        addListener: jest.fn(handler => {
+        addListener: vi.fn(handler => {
           messageHandler = handler;
         }),
-        removeListener: jest.fn(),
+        removeListener: vi.fn(),
       },
     });
 
@@ -352,7 +357,7 @@ describe('entryAutoInit', () => {
     // SET_STABLE_URL 不會被觸發，所以 `waitForStableUrl` 會超時
     // Timeout behavior
     await loadEntryAutoInit();
-    jest.runAllTimers(); // trigger settimeout manually
+    vi.runAllTimers(); // trigger settimeout manually
     await flushAsyncSetup();
 
     expect(mockSetupHighlighter).toHaveBeenCalledWith({
@@ -370,7 +375,7 @@ describe('entryAutoInit', () => {
     globalThis.chrome.storage.sync.get.mockResolvedValueOnce({}); // default
 
     await loadEntryAutoInit();
-    await jest.runAllTimersAsync();
+    await vi.runAllTimersAsync();
     await flushAsyncSetup();
 
     expect(mockSetupHighlighter).toHaveBeenCalledWith({
@@ -392,7 +397,7 @@ describe('entryAutoInit', () => {
       wasDeleted: true,
     });
     settingsDeferred.resolve({});
-    await jest.runAllTimersAsync();
+    await vi.runAllTimersAsync();
     await flushAsyncSetup();
 
     const result = await capturedPromise;
@@ -414,7 +419,7 @@ describe('entryAutoInit', () => {
     const capturedPromise = globalThis.__NOTION_RAIL_READY__;
     pageStatusDeferred.resolve({ isSaved: true });
     settingsDeferred.resolve({});
-    await jest.runAllTimersAsync();
+    await vi.runAllTimersAsync();
     await flushAsyncSetup();
 
     const result = await capturedPromise;
@@ -448,7 +453,7 @@ describe('entryAutoInit', () => {
     globalThis.chrome.storage.sync.get.mockRejectedValueOnce(new Error('no storage sync'));
 
     await loadEntryAutoInit();
-    jest.runAllTimers(); // clear timeout
+    vi.runAllTimers(); // clear timeout
     await flushAsyncSetup();
 
     expect(mockSetupHighlighter).toHaveBeenCalledWith({
@@ -462,7 +467,7 @@ describe('entryAutoInit', () => {
     globalThis.chrome.storage.sync.get.mockResolvedValueOnce({ highlightStyle: 'invalid-style' });
 
     await loadEntryAutoInit();
-    await jest.runAllTimersAsync();
+    await vi.runAllTimersAsync();
     await flushAsyncSetup();
 
     expect(mockSetupHighlighter).toHaveBeenCalledWith({
@@ -483,7 +488,7 @@ describe('entryAutoInit', () => {
     globalThis.chrome.storage.sync = undefined;
 
     await loadEntryAutoInit();
-    await jest.runAllTimersAsync();
+    await vi.runAllTimersAsync();
     await flushAsyncSetup();
 
     expect(mockSetupHighlighter).toHaveBeenCalledWith({
@@ -505,7 +510,7 @@ describe('entryAutoInit', () => {
     const capturedPromise = globalThis.__NOTION_RAIL_READY__;
     pageStatusDeferred.resolve(null);
     settingsDeferred.resolve({});
-    await jest.runAllTimersAsync(); // clear timeout and promise chain
+    await vi.runAllTimersAsync(); // clear timeout and promise chain
     await flushAsyncSetup();
 
     // 應該調用兩次: 一次正常，一次 fallback
@@ -539,7 +544,7 @@ describe('entryAutoInit', () => {
     globalThis.chrome.storage.sync.get.mockResolvedValueOnce({});
 
     await loadEntryAutoInit();
-    await jest.runAllTimersAsync();
+    await vi.runAllTimersAsync();
     await flushAsyncSetup();
 
     expect(globalThis.HighlighterV2.skipRestore).toBe(true);
@@ -558,7 +563,7 @@ describe('entryAutoInit', () => {
     const capturedPromise = globalThis.__NOTION_RAIL_READY__;
     pageStatusDeferred.resolve(null);
     settingsDeferred.resolve({});
-    await jest.runAllTimersAsync();
+    await vi.runAllTimersAsync();
     await flushAsyncSetup();
 
     expect(mockSetupHighlighter).toHaveBeenNthCalledWith(2, {
@@ -591,7 +596,7 @@ describe('entryAutoInit', () => {
     const capturedPromise = globalThis.__NOTION_RAIL_READY__;
     pageStatusDeferred.resolve(null);
     settingsDeferred.resolve({});
-    await jest.runAllTimersAsync();
+    await vi.runAllTimersAsync();
     await flushAsyncSetup();
 
     expect(mockLogger.error).toHaveBeenCalledWith(
@@ -625,7 +630,7 @@ describe('entryAutoInit', () => {
 
     await loadEntryAutoInit();
 
-    jest.runAllTimers();
+    vi.runAllTimers();
     await flushAsyncSetup();
 
     expect(globalThis.chrome.runtime.onMessage.addListener).toHaveBeenCalledTimes(2);
@@ -643,7 +648,7 @@ describe('entryAutoInit', () => {
 
     await loadEntryAutoInit();
 
-    jest.runAllTimers();
+    vi.runAllTimers();
     await flushAsyncSetup();
 
     expect(runtimeMessageHandlers).toHaveLength(0);
@@ -662,7 +667,7 @@ describe('entryAutoInit', () => {
 
     await loadEntryAutoInit();
 
-    jest.runAllTimers();
+    vi.runAllTimers();
     await flushAsyncSetup();
 
     expect(sanitizeUrlForLogging).toHaveBeenCalledWith(rawStableUrl);
@@ -678,7 +683,7 @@ describe('entryAutoInit', () => {
 
   test('applyResolvedStableUrl 應只在 HighlighterAPI.setStableUrl 是函式時呼叫', async () => {
     const { applyResolvedStableUrl } = await import(STABLE_URL_RESOLUTION_MODULE);
-    const setStableUrl = jest.fn();
+    const setStableUrl = vi.fn();
     const globalScope = {
       HighlighterAPI: {
         setStableUrl,
@@ -722,7 +727,7 @@ describe('entryAutoInit', () => {
     const compatibilityError = new Error('compatibility callback failed');
     const globalScope = {
       HighlighterAPI: {
-        setStableUrl: jest.fn(() => {
+        setStableUrl: vi.fn(() => {
           throw compatibilityError;
         }),
       },
@@ -779,7 +784,7 @@ describe('entryAutoInit', () => {
     await flushAsyncSetup();
 
     dispatchStableUrlToRegisteredHandlers('https://sent-from-bg.com');
-    jest.runAllTimers();
+    vi.runAllTimers();
     await flushAsyncSetup();
 
     expect(globalThis.__NOTION_STABLE_URL__).toBe('https://sent-from-bg.com');
@@ -842,7 +847,7 @@ describe('entryAutoInit', () => {
     await initializeEntryAutoInit();
     const restoreError = new Error('restore failed');
     installLateStableUrlHighlighter({
-      restore: jest.fn().mockRejectedValue(restoreError),
+      restore: vi.fn().mockRejectedValue(restoreError),
     });
 
     const { sendResponse } = sendLateStableUrl();
@@ -894,22 +899,22 @@ describe('entryAutoInit', () => {
     globalThis.chrome.storage.sync.get.mockResolvedValueOnce({});
 
     await loadEntryAutoInit();
-    jest.runAllTimers();
+    vi.runAllTimers();
     await flushAsyncSetup();
 
     const messageHandler = runtimeMessageHandlers.at(-1);
 
     // Test GET_STABLE_URL
-    const sendResponseMock = jest.fn();
+    const sendResponseMock = vi.fn();
     const result1 = messageHandler({ action: 'GET_STABLE_URL' }, {}, sendResponseMock);
     expect(result1).toBe(true);
     expect(sendResponseMock).toHaveBeenCalledWith({ stableUrl: 'https://existing.com' });
 
     // Test showToolbar
-    const sendResponseMock2 = jest.fn();
+    const sendResponseMock2 = vi.fn();
     globalThis.HighlighterV2 = {
       rail: {
-        show: jest.fn(),
+        show: vi.fn(),
       },
     };
     const result2 = messageHandler({ action: 'showToolbar' }, {}, sendResponseMock2);
@@ -933,7 +938,7 @@ describe('entryAutoInit', () => {
     globalThis.chrome.storage.sync.get.mockResolvedValueOnce({});
 
     await loadEntryAutoInit();
-    jest.runAllTimers();
+    vi.runAllTimers();
     await flushAsyncSetup();
 
     const messageHandler = runtimeMessageHandlers.at(-1);
@@ -945,8 +950,8 @@ describe('entryAutoInit', () => {
     delete globalThis.HighlighterV2;
     globalThis.__NOTION_RAIL_READY__ = railReady.promise;
 
-    const sendResponseMock = jest.fn();
-    const showMock = jest.fn();
+    const sendResponseMock = vi.fn();
+    const showMock = vi.fn();
     const result = messageHandler({ action: 'showToolbar' }, {}, sendResponseMock);
 
     expect(result).toBe(true);
@@ -965,12 +970,18 @@ describe('entryAutoInit', () => {
 
   test('setupHighlighter 建立 manager 時應初始化 floating rail 並套用 disabled 設定', async () => {
     const railInstance = {
-      initialize: jest.fn().mockResolvedValue(undefined),
-      hide: jest.fn(),
-      show: jest.fn(),
+      initialize: vi.fn().mockResolvedValue(undefined),
+      hide: vi.fn(),
+      show: vi.fn(),
     };
-    mockFloatingRail.mockImplementationOnce(() => railInstance);
-    const manager = { getCount: jest.fn().mockReturnValue(0) };
+    mockFloatingRail.mockImplementationOnce(
+      class {
+        constructor() {
+          return railInstance;
+        }
+      }
+    );
+    const manager = { getCount: vi.fn().mockReturnValue(0) };
     mockSetupHighlighter.mockImplementationOnce(() => {
       globalThis.HighlighterV2 = { manager };
     });
@@ -982,7 +993,7 @@ describe('entryAutoInit', () => {
     await loadEntryAutoInit({ flush: false });
     await flushAsyncSetup();
     const capturedPromise = globalThis.__NOTION_RAIL_READY__;
-    await jest.runAllTimersAsync();
+    await vi.runAllTimersAsync();
     await flushAsyncSetup();
 
     await expect(capturedPromise).resolves.toEqual({
@@ -1007,12 +1018,12 @@ describe('entryAutoInit', () => {
     globalThis.chrome.storage.sync.get.mockResolvedValueOnce({});
 
     await loadEntryAutoInit();
-    jest.runAllTimers();
+    vi.runAllTimers();
     await flushAsyncSetup();
 
     globalThis.HighlighterV2 = {
       manager: {
-        updateStyleMode: jest.fn(),
+        updateStyleMode: vi.fn(),
       },
     };
 
@@ -1042,7 +1053,7 @@ describe('entryAutoInit', () => {
     // 在 Promise.all 之前模擬 SET_STABLE_URL 先到
     dispatchStableUrlToRegisteredHandlers(stableUrlFromRuntime);
 
-    jest.runAllTimers();
+    vi.runAllTimers();
     await flushAsyncSetup();
 
     // 修復後：應使用 stableUrlFromRuntime（SET_STABLE_URL 優先）
@@ -1062,7 +1073,7 @@ describe('entryAutoInit', () => {
 
     await loadEntryAutoInit();
     // 不觸發 SET_STABLE_URL 訊息
-    jest.runAllTimers();
+    vi.runAllTimers();
     await flushAsyncSetup();
 
     // 應使用 pageStatus.stableUrl 作為 fallback

@@ -6,30 +6,23 @@
  * 修復後：clearPageHighlights() 走 skipStorage: true，sendMessage 計數固定 = 1。
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 
 const mockLogger = {
-  log: jest.fn(),
-  debug: jest.fn(),
-  info: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
-  success: jest.fn(),
-  start: jest.fn(),
-  ready: jest.fn(),
+  log: vi.fn(),
+  debug: vi.fn(),
+  info: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+  success: vi.fn(),
+  start: vi.fn(),
+  ready: vi.fn(),
 };
 
-jest.mock('../../../../scripts/utils/Logger.js', () => ({
+vi.doMock('../../../../scripts/utils/Logger.js', () => ({
   __esModule: true,
   default: mockLogger,
 }));
-
-if (typeof jest.unstable_mockModule === 'function') {
-  jest.unstable_mockModule('../../../../scripts/utils/Logger.js', () => ({
-    __esModule: true,
-    default: mockLogger,
-  }));
-}
 
 let HighlightManager;
 let HighlightStorage;
@@ -58,7 +51,7 @@ describe('HighlightManager delete recursion guard', () => {
     globalThis.window = globalThis;
     globalThis.__NOTION_STABLE_URL__ = 'https://example.com/page';
 
-    sendMessage = jest.fn(() => Promise.resolve({ success: true }));
+    sendMessage = vi.fn(() => Promise.resolve({ success: true }));
     globalThis.chrome = {
       runtime: {
         id: 'test-extension-id',
@@ -67,23 +60,23 @@ describe('HighlightManager delete recursion guard', () => {
       },
       storage: {
         local: {
-          get: jest.fn((_, cb) => cb?.({})),
-          set: jest.fn((_, cb) => cb?.()),
-          remove: jest.fn((_, cb) => cb?.()),
+          get: vi.fn((_, cb) => cb?.({})),
+          set: vi.fn((_, cb) => cb?.()),
+          remove: vi.fn((_, cb) => cb?.()),
         },
       },
     };
 
     const fakeHighlightObject = {
-      add: jest.fn(),
-      delete: jest.fn(),
-      clear: jest.fn(),
+      add: vi.fn(),
+      delete: vi.fn(),
+      clear: vi.fn(),
     };
     mockStyleManager = {
-      initialize: jest.fn(),
-      clearAllHighlights: jest.fn(),
-      getHighlightObject: jest.fn(() => fakeHighlightObject),
-      injectStyles: jest.fn(),
+      initialize: vi.fn(),
+      clearAllHighlights: vi.fn(),
+      getHighlightObject: vi.fn(() => fakeHighlightObject),
+      injectStyles: vi.fn(),
     };
 
     manager = new HighlightManager();

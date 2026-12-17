@@ -17,7 +17,7 @@ describe('標註存儲優化 (v2.8.0)', () => {
 
       // 模擬 HighlightManager
       const manager = {
-        getNodePath: jest.fn(() => [
+        getNodePath: vi.fn(() => [
           { type: 'element', tag: 'p', index: 0 },
           { type: 'text', index: 0 },
         ]),

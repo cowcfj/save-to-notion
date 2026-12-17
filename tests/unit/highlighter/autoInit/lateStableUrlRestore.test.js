@@ -1,31 +1,24 @@
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 
 const mockLogger = {
   debugEnabled: false,
-  success: jest.fn(),
-  start: jest.fn(),
-  ready: jest.fn(),
-  info: jest.fn(),
-  debug: jest.fn(),
-  log: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
-  getBuffer: jest.fn(() => []),
-  addLogToBuffer: jest.fn(),
+  success: vi.fn(),
+  start: vi.fn(),
+  ready: vi.fn(),
+  info: vi.fn(),
+  debug: vi.fn(),
+  log: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+  getBuffer: vi.fn(() => []),
+  addLogToBuffer: vi.fn(),
 };
 const Logger = mockLogger;
 
-jest.mock('../../../../scripts/utils/Logger.js', () => ({
+vi.doMock('../../../../scripts/utils/Logger.js', () => ({
   default: mockLogger,
   __esModule: true,
 }));
-
-if (typeof jest.unstable_mockModule === 'function') {
-  jest.unstable_mockModule('../../../../scripts/utils/Logger.js', () => ({
-    default: mockLogger,
-    __esModule: true,
-  }));
-}
 
 let createLateStableUrlRestoreController;
 
@@ -43,15 +36,15 @@ describe('autoInit/lateStableUrlRestore', () => {
   let globalScope;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     globalScope = {};
   });
 
   test('SET_STABLE_URL 應更新全域 stable URL 並在 skip restore 時不重試', () => {
-    const restore = jest.fn();
-    const sendResponse = jest.fn();
+    const restore = vi.fn();
+    const sendResponse = vi.fn();
     globalScope.HighlighterV2 = {
-      manager: { getCount: jest.fn().mockReturnValue(0) },
+      manager: { getCount: vi.fn().mockReturnValue(0) },
       restoreManager: { restore },
     };
     const controller = createLateStableUrlRestoreController({ globalScope });
@@ -69,10 +62,10 @@ describe('autoInit/lateStableUrlRestore', () => {
   });
 
   test('SET_STABLE_URL 應在尚無 highlights 時只重試 restore 一次', async () => {
-    const restore = jest.fn().mockResolvedValue(undefined);
-    const sendResponse = jest.fn();
+    const restore = vi.fn().mockResolvedValue(undefined);
+    const sendResponse = vi.fn();
     globalScope.HighlighterV2 = {
-      manager: { getCount: jest.fn().mockReturnValue(0) },
+      manager: { getCount: vi.fn().mockReturnValue(0) },
       restoreManager: { restore },
     };
     const controller = createLateStableUrlRestoreController({ globalScope });
@@ -88,11 +81,11 @@ describe('autoInit/lateStableUrlRestore', () => {
 
   test('SET_STABLE_URL restore 失敗時應回傳錯誤並記錄 warning', async () => {
     const restoreError = new Error('restore failed');
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
     globalScope.HighlighterV2 = {
-      manager: { getCount: jest.fn().mockReturnValue(0) },
+      manager: { getCount: vi.fn().mockReturnValue(0) },
       restoreManager: {
-        restore: jest.fn().mockRejectedValue(restoreError),
+        restore: vi.fn().mockRejectedValue(restoreError),
       },
     };
     const controller = createLateStableUrlRestoreController({ globalScope });

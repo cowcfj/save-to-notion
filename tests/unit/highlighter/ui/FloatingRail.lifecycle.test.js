@@ -1,4 +1,4 @@
-/** @jest-environment jsdom */
+/** @vitest-environment jsdom */
 import {
   FloatingRail,
   RailStates,
@@ -37,7 +37,7 @@ describe('FloatingRail lifecycle', () => {
       try {
         Object.defineProperty(document, 'body', { configurable: true, get: () => null });
         const rail = new FloatingRail(manager);
-        const position = jest.spyOn(rail, '_positionVisiblePopovers');
+        const position = vi.spyOn(rail, '_positionVisiblePopovers');
         Object.defineProperty(document, 'body', { configurable: true, get: () => body });
         document.dispatchEvent(new Event('DOMContentLoaded'));
         expect(rail.host.isConnected).toBe(true);
@@ -162,7 +162,7 @@ describe('FloatingRail lifecycle', () => {
       await rail.initialize();
       const palette = rail.container.querySelector('.color-palette');
       palette.classList.add('visible');
-      const measure = jest.spyOn(palette, 'getBoundingClientRect').mockReturnValue({
+      const measure = vi.spyOn(palette, 'getBoundingClientRect').mockReturnValue({
         left: -20,
         top: -30,
         right: 80,
@@ -227,7 +227,7 @@ describe('FloatingRail lifecycle', () => {
         resolveStatus = resolve;
       });
       checkPageStatus.mockReturnValue(pageStatusPromise);
-      chrome.storage.sync.get = jest.fn().mockResolvedValue({});
+      chrome.storage.sync.get = vi.fn().mockResolvedValue({});
       savePageFromRail.mockResolvedValue({ success: true });
 
       const rail = new FloatingRail(manager);
@@ -323,13 +323,11 @@ describe('FloatingRail lifecycle', () => {
     ])('$name 在隱藏期間 resize 及更新設定後應重新量測浮層方向', async ({ hide, reveal }) => {
       const rail = new FloatingRail(manager);
       await rail.initialize();
-      jest
-        .spyOn(rail.host, 'getBoundingClientRect')
-        .mockImplementation(() =>
-          rail.host.style.display === 'none'
-            ? { left: 0, right: 0, width: 0, height: 0 }
-            : { left: innerWidth - 60, right: innerWidth - 16, width: 44, height: 220 }
-        );
+      vi.spyOn(rail.host, 'getBoundingClientRect').mockImplementation(() =>
+        rail.host.style.display === 'none'
+          ? { left: 0, right: 0, width: 0, height: 0 }
+          : { left: innerWidth - 60, right: innerWidth - 16, width: 44, height: 220 }
+      );
       hide(rail);
       globalThis.dispatchEvent(new Event('resize'));
       rail._applyDisplaySettings({ position: 'top', size: 'small' });
@@ -467,7 +465,7 @@ describe('FloatingRail lifecycle', () => {
 
   describe('error and guard branches', () => {
     test('頁面狀態刷新失敗時應記錄警告並繼續初始化', async () => {
-      const warnSpy = jest.spyOn(Logger, 'warn').mockImplementation(() => {});
+      const warnSpy = vi.spyOn(Logger, 'warn').mockImplementation(() => {});
       checkPageStatus.mockRejectedValueOnce(new Error('status failed'));
 
       const rail = new FloatingRail(manager);
@@ -486,9 +484,9 @@ describe('FloatingRail lifecycle', () => {
     });
 
     test('initialize 背景頁面狀態刷新出現未預期 rejection 時應記錄警告', async () => {
-      const warnSpy = jest.spyOn(Logger, 'warn').mockImplementation(() => {});
+      const warnSpy = vi.spyOn(Logger, 'warn').mockImplementation(() => {});
       const rail = new FloatingRail(manager);
-      jest.spyOn(rail, '_refreshPageStatus').mockRejectedValueOnce(new Error('unexpected'));
+      vi.spyOn(rail, '_refreshPageStatus').mockRejectedValueOnce(new Error('unexpected'));
 
       await rail.initialize();
       await Promise.resolve();
@@ -515,7 +513,7 @@ describe('FloatingRail lifecycle', () => {
     });
 
     test('restorePosition 遇到損壞的 sessionStorage 資料時應記錄警告', () => {
-      const warnSpy = jest.spyOn(Logger, 'warn').mockImplementation(() => {});
+      const warnSpy = vi.spyOn(Logger, 'warn').mockImplementation(() => {});
       sessionStorage.setItem(TEST_RAIL_POSITION_KEY, '{invalid-json');
 
       const rail = new FloatingRail(manager);
@@ -532,8 +530,8 @@ describe('FloatingRail lifecycle', () => {
     });
 
     test('persistPosition 寫入失敗時應記錄警告', async () => {
-      const warnSpy = jest.spyOn(Logger, 'warn').mockImplementation(() => {});
-      const setItemSpy = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      const warnSpy = vi.spyOn(Logger, 'warn').mockImplementation(() => {});
+      const setItemSpy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
         throw new Error('quota exceeded');
       });
       const rail = new FloatingRail(manager);
@@ -569,7 +567,7 @@ describe('FloatingRail lifecycle', () => {
     });
 
     test('drag activation timer 執行時若 dragState 已消失應直接返回', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       const rail = new FloatingRail(manager);
       await rail.initialize();
 
@@ -577,37 +575,37 @@ describe('FloatingRail lifecycle', () => {
         const trigger = dispatchTriggerPointerDown(rail);
 
         rail._dragState = null;
-        jest.advanceTimersByTime(300);
+        vi.advanceTimersByTime(300);
 
         expect(rail.host.dataset.dragging).toBeUndefined();
         expect(trigger.getAttribute('aria-pressed')).not.toBe('true');
       } finally {
-        jest.useRealTimers();
+        vi.useRealTimers();
       }
     });
 
     test('拖曳中的 pointermove 若事件可取消應呼叫 preventDefault', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       const rail = new FloatingRail(manager);
       await rail.initialize();
 
       try {
         const trigger = rail.container.querySelector('.rail-trigger');
         trigger.dispatchEvent(new MouseEvent('pointerdown', { clientX: 790, clientY: 300 }));
-        jest.advanceTimersByTime(300);
+        vi.advanceTimersByTime(300);
 
         const moveEvent = createPointerMouseEvent('pointermove', {
           clientX: 700,
           clientY: 180,
           cancelable: true,
         });
-        const preventDefaultSpy = jest.spyOn(moveEvent, 'preventDefault');
+        const preventDefaultSpy = vi.spyOn(moveEvent, 'preventDefault');
 
         document.dispatchEvent(moveEvent);
 
         expect(preventDefaultSpy).toHaveBeenCalled();
       } finally {
-        jest.useRealTimers();
+        vi.useRealTimers();
       }
     });
   });

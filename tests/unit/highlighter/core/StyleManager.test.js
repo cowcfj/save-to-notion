@@ -1,38 +1,29 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 
 import { VALID_STYLES, COLORS, TEXT_COLORS } from '../../../../scripts/highlighter/utils/color.js';
 
 // Mock dependencies
 const mockDomUtils = {
-  supportsHighlightAPI: jest.fn(() => true),
+  supportsHighlightAPI: vi.fn(() => true),
 };
 const mockLogger = {
-  info: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
-  log: jest.fn(),
+  info: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+  log: vi.fn(),
 };
 
-jest.mock('../../../../scripts/highlighter/utils/dom.js', () => mockDomUtils);
+vi.doMock('../../../../scripts/highlighter/utils/dom.js', () => mockDomUtils);
 
-jest.mock('../../../../scripts/utils/Logger.js', () => ({
+vi.doMock('../../../../scripts/utils/Logger.js', () => ({
   __esModule: true,
   default: mockLogger,
   ...mockLogger,
 }));
-
-if (typeof jest.unstable_mockModule === 'function') {
-  jest.unstable_mockModule('../../../../scripts/highlighter/utils/dom.js', () => mockDomUtils);
-  jest.unstable_mockModule('../../../../scripts/utils/Logger.js', () => ({
-    __esModule: true,
-    default: mockLogger,
-    ...mockLogger,
-  }));
-}
 
 let StyleManager;
 
@@ -49,19 +40,23 @@ describe('core/StyleManager', () => {
     // 模擬 browser Highlight API
     globalThis.CSS = {
       highlights: {
-        set: jest.fn(),
-        get: jest.fn(),
-        delete: jest.fn(),
-        clear: jest.fn(),
+        set: vi.fn(),
+        get: vi.fn(),
+        delete: vi.fn(),
+        clear: vi.fn(),
       },
     };
 
     // Mock Highlight constructor
-    globalThis.Highlight = jest.fn().mockImplementation(() => ({
-      add: jest.fn(),
-      delete: jest.fn(),
-      clear: jest.fn(),
-    }));
+    globalThis.Highlight = vi.fn(
+      class {
+        constructor() {
+          this.add = vi.fn();
+          this.delete = vi.fn();
+          this.clear = vi.fn();
+        }
+      }
+    );
     // Make it look like native code
     globalThis.Highlight.toString = () => 'function Highlight() { [native code] }';
 
@@ -202,14 +197,14 @@ describe('core/StyleManager', () => {
     });
 
     test('should not reinject styles if mode is unchanged', () => {
-      const spy = jest.spyOn(styleManager, 'injectStyles');
+      const spy = vi.spyOn(styleManager, 'injectStyles');
       styleManager.updateMode('background'); // default is background
       expect(spy).not.toHaveBeenCalled();
     });
 
     test('should reinject styles if mode changes', () => {
       styleManager.injectStyles(); // Initial injection
-      const spy = jest.spyOn(styleManager, 'injectStyles');
+      const spy = vi.spyOn(styleManager, 'injectStyles');
       styleManager.updateMode('underline');
       expect(spy).toHaveBeenCalled();
     });

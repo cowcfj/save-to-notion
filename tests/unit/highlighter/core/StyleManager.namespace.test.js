@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  *
  * StyleManager 必須以 chrome.runtime.id 作 namespace 邊界。
  *
@@ -12,37 +12,28 @@
  * 修復後：key 與 element id 都帶 `chrome.runtime.id` namespace，互不影響。
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 
 import { COLORS } from '../../../../scripts/highlighter/utils/color.js';
 
 const mockDomUtils = {
-  supportsHighlightAPI: jest.fn(() => true),
+  supportsHighlightAPI: vi.fn(() => true),
 };
 const mockLogger = {
-  info: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
-  log: jest.fn(),
+  info: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+  log: vi.fn(),
 };
 const Logger = mockLogger;
 
-jest.mock('../../../../scripts/highlighter/utils/dom.js', () => mockDomUtils);
+vi.doMock('../../../../scripts/highlighter/utils/dom.js', () => mockDomUtils);
 
-jest.mock('../../../../scripts/utils/Logger.js', () => ({
+vi.doMock('../../../../scripts/utils/Logger.js', () => ({
   __esModule: true,
   default: mockLogger,
   ...mockLogger,
 }));
-
-if (typeof jest.unstable_mockModule === 'function') {
-  jest.unstable_mockModule('../../../../scripts/highlighter/utils/dom.js', () => mockDomUtils);
-  jest.unstable_mockModule('../../../../scripts/utils/Logger.js', () => ({
-    __esModule: true,
-    default: mockLogger,
-    ...mockLogger,
-  }));
-}
 
 let StyleManager;
 
@@ -71,18 +62,22 @@ describe('core/StyleManager — chrome.runtime.id namespace', () => {
 
     globalThis.CSS = {
       highlights: {
-        set: jest.fn(),
-        get: jest.fn(),
-        delete: jest.fn(),
-        clear: jest.fn(),
+        set: vi.fn(),
+        get: vi.fn(),
+        delete: vi.fn(),
+        clear: vi.fn(),
       },
     };
 
-    globalThis.Highlight = jest.fn().mockImplementation(() => ({
-      add: jest.fn(),
-      delete: jest.fn(),
-      clear: jest.fn(),
-    }));
+    globalThis.Highlight = vi.fn(
+      class {
+        constructor() {
+          this.add = vi.fn();
+          this.delete = vi.fn();
+          this.clear = vi.fn();
+        }
+      }
+    );
     globalThis.Highlight.toString = () => 'function Highlight() { [native code] }';
   });
 
