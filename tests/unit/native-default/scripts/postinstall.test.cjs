@@ -59,7 +59,7 @@ describe('scripts/postinstall.js', () => {
     fs.rmSync(tempRoot, { recursive: true, force: true });
   });
 
-  test('runPostinstall 應設定 timeout，避免 postinstall 子程序卡住時阻塞 Jest worker', () => {
+  test('runPostinstall 應設定 timeout，避免 postinstall 子程序卡住時阻塞 test worker', () => {
     const timeoutResult = {
       error: Object.assign(new Error('spawnSync timed out'), { code: 'ETIMEDOUT' }),
       signal: 'SIGTERM',

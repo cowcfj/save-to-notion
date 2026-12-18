@@ -29,15 +29,13 @@ updates:
           - '@rollup/plugin-*'
       testing:
         patterns:
-          - 'jest*'
+          - 'vitest*'
           - '@playwright/test'
           - 'puppeteer'
     ignore:
       - dependency-name: 'puppeteer'
         update-types: ['version-update:semver-major']
       - dependency-name: '@playwright/test'
-        update-types: ['version-update:semver-major']
-      - dependency-name: 'jest'
         update-types: ['version-update:semver-major']
   - package-ecosystem: 'github-actions'
     directory: '/'

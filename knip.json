@@ -57,5 +57,6 @@
     "scripts/utils/uiUtils.js": ["exports"],
     "tests/helpers/status-fixtures.js": ["exports"]
   },
-  "ignoreDependencies": ["baseline-browser-mapping"]
+  "ignoreDependencies": ["baseline-browser-mapping"],
+  "ignoreUnresolved": ["./tests/native-esm/background/VitestBackgroundVmEnvironment.mjs"]
 }

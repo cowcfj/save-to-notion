@@ -1,7 +1,7 @@
 
     test('should log info when image limit is reached', () => {
       // Mock IMAGE_LIMITS.MAX_MAIN_CONTENT_IMAGES to a small number for testing
-      // Since it's imported, we can't easily mock the constant directly without jest.mock
+      // Since it's imported, we can't easily mock the constant directly without vi.mock
       // However, we can simulate the condition by adding many images
 
       // Assuming the limit is > 0. Let's try to add enough images to trigger the limit.

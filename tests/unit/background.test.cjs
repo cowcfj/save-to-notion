@@ -520,7 +520,7 @@ describe('Background Script Lifecycle', () => {
       expect(markDriveDirtyMock).toHaveBeenCalled();
     }
 
-    // eslint-disable-next-line jest/expect-expect -- assertions live in expectDirtyTrackingForward.
+    // assertions live in expectDirtyTrackingForward.
     test.each([
       [
         'savePageDataAndHighlights',

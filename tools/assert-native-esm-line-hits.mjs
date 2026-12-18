@@ -359,11 +359,11 @@ function createGateRecords({ failedLines, checkedLineCount, thresholdSourceOwner
       evidence: '覆蓋率 entries 與 manifest targets 都維持在允許的正式 source paths 內。',
     },
     {
-      id: 'official-scope-parity',
+      id: 'official-source-scope',
       label: '正式範圍對齊',
       status: 'not_evaluated',
       blocking: false,
-      evidence: '診斷 target list 刻意比 jest.config.js collectCoverageFrom 更窄。',
+      evidence: '診斷 target list 刻意比正式 Vitest coverage include 範圍更窄。',
     },
     {
       id: 'codecov-upload-isolation',

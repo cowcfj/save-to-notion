@@ -33,7 +33,7 @@ const pinnedActions = {
 describe('Node 26 migration Phase B', () => {
   test('final profile promotes every formal runner job and removes the candidate', () => {
     expect(ci.jobs.test.strategy.matrix['node-version']).toEqual(['26.x']);
-    expect(setup(coverage.jobs['jest-coverage']).with['node-version']).toBe('26.x');
+    expect(setup(coverage.jobs['vitest-coverage']).with['node-version']).toBe('26.x');
     expect(setup(release.jobs['release-assets']).with['node-version']).toBe('26.x');
     expect(coverage.jobs['node26-compatibility']).toBeUndefined();
   });
@@ -41,7 +41,7 @@ describe('Node 26 migration Phase B', () => {
   test('formal jobs pin npm and expose only safe runtime metadata', () => {
     for (const job of [
       ci.jobs.test,
-      coverage.jobs['jest-coverage'],
+      coverage.jobs['vitest-coverage'],
       release.jobs['release-assets'],
     ]) {
       const step = runtime(job);
@@ -61,7 +61,7 @@ describe('Node 26 migration Phase B', () => {
   });
 
   test('Vitest caches use one runner key, resolved Node version, and npm pin', () => {
-    for (const job of [ci.jobs.test, coverage.jobs['jest-coverage']]) {
+    for (const job of [ci.jobs.test, coverage.jobs['vitest-coverage']]) {
       const cache = job.steps.find(step => step.uses?.startsWith('actions/cache@'));
       expect(cache.with.path).toBe('.tmp/vitest-cache');
       expect(cache.with.key).toContain(
@@ -75,7 +75,7 @@ describe('Node 26 migration Phase B', () => {
   });
 
   test('official coverage keeps its single producer and upload ownership', () => {
-    expect(coverage.jobs['jest-coverage'].environment).toEqual({
+    expect(coverage.jobs['vitest-coverage'].environment).toEqual({
       name: "${{ github.event_name == 'pull_request' && 'manual-heavy-gate' || 'coverage-auto' }}",
     });
     expect(
@@ -88,16 +88,16 @@ describe('Node 26 migration Phase B', () => {
         .flatMap(job => job.steps)
         .filter(step => step.uses?.startsWith('codecov/'))
     ).toHaveLength(1);
-    expect(runs(coverage.jobs['jest-coverage'])).toContain('npm run test:ci');
-    expect(runs(coverage.jobs['jest-coverage'])).not.toContain(
-      'npm run test:coverage:native-esm:assert'
+    expect(runs(coverage.jobs['vitest-coverage'])).toContain('npm run test:ci');
+    expect(runs(coverage.jobs['vitest-coverage'])).not.toContain(
+      'NODE_OPTIONS=--experimental-vm-modules'
     );
   });
 
   test('formal jobs retain the pinned npm install and complete package gates', () => {
     for (const job of [
       ci.jobs.test,
-      coverage.jobs['jest-coverage'],
+      coverage.jobs['vitest-coverage'],
       release.jobs['release-assets'],
     ]) {
       const source = runs(job);
@@ -121,11 +121,11 @@ describe('Node 26 migration Phase B', () => {
 
   test('formal jobs retain exact pinned actions and the approval boundary', () => {
     expect(ci.jobs.test.permissions).toEqual({ 'id-token': 'write', contents: 'read' });
-    expect(coverage.jobs['jest-coverage'].permissions).toEqual({
+    expect(coverage.jobs['vitest-coverage'].permissions).toEqual({
       'id-token': 'write',
       contents: 'read',
     });
-    expect(coverage.jobs['jest-coverage'].if).toBe(
+    expect(coverage.jobs['vitest-coverage'].if).toBe(
       "needs.coverage-classifier.outputs.should-run == 'true'"
     );
     expect(actionRefs(ci.jobs.test)).toEqual([
@@ -140,7 +140,7 @@ describe('Node 26 migration Phase B', () => {
       pinnedActions.checkout,
       pinnedActions.pathsFilter,
     ]);
-    expect(actionRefs(coverage.jobs['jest-coverage'])).toEqual([
+    expect(actionRefs(coverage.jobs['vitest-coverage'])).toEqual([
       pinnedActions.checkout,
       pinnedActions.setupNode,
       pinnedActions.cache,

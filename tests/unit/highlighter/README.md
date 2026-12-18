@@ -207,16 +207,16 @@ beforeEach(() => {
 
 ```javascript
 // Mock Highlight API
-global.Highlight = jest.fn(() => ({
-  add: jest.fn(),
-  delete: jest.fn(),
-  clear: jest.fn(),
+global.Highlight = vi.fn(() => ({
+  add: vi.fn(),
+  delete: vi.fn(),
+  clear: vi.fn(),
 }));
 
 global.CSS = {
   highlights: {
-    set: jest.fn(),
-    delete: jest.fn(),
+    set: vi.fn(),
+    delete: vi.fn(),
   },
 };
 ```
@@ -227,8 +227,8 @@ global.CSS = {
 global.chrome = {
   storage: {
     local: {
-      get: jest.fn(),
-      set: jest.fn(),
+      get: vi.fn(),
+      set: vi.fn(),
     },
   },
 };
@@ -238,10 +238,10 @@ global.chrome = {
 
 ```javascript
 global.logger = {
-  debug: jest.fn(),
-  info: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
+  debug: vi.fn(),
+  info: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
 };
 ```
 
@@ -284,7 +284,7 @@ beforeEach(() => {
 
 afterEach(() => {
   // 清理
-  jest.clearAllMocks();
+  vi.clearAllMocks();
 });
 ```
 
@@ -342,10 +342,10 @@ test('description', () => {
    - 或返回 Promise
 
 3. **JSDOM 環境問題**
-   - 確保測試文件頂部有 `@jest-environment jsdom`
+   - 確保測試文件頂部有 `@vitest-environment jsdom`
 
 ## 參考資料
 
-- [Jest 文檔](https://jestjs.io/)
+- [Vitest 文檔](https://vitest.dev/)
 - [測試最佳實踐](https://github.com/goldbergyoni/javascript-testing-best-practices)
 - 項目內部: `tests/helpers/highlighter-v2.testable.js` - Testable 模式範例

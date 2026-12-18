@@ -4,7 +4,7 @@
  * 首次安裝後由 background.handleExtensionInstall() 開啟的 onboarding tab 載入。
  * 接線 DOM 事件、初始化第一步、進入完成頁時寫入 onboardingCompleted 旗標。
  *
- * 純邏輯位於 onboardingController.js 便於 jest 單元測試。
+ * 純邏輯位於 onboardingController.js 便於 Vitest 單元測試。
  */
 
 /* global chrome */

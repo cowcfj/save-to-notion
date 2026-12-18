@@ -42,7 +42,7 @@ For task-specific work, load only the relevant synchronized knowledge files inst
 ## Testing And Verification
 
 - Core logic changes MUST include tests.
-- Check dedicated suite growth and naming with `node tools/run-jest-related.mjs --base=<BASE_SHA> --dry-run`. Preserve single-run SWC correctness, diagnostic-only native-default and official native ESM V8 coverage via `npm run test:coverage`.
+- Keep Vitest suite selection and coverage policy aligned with `vitestChangedSelectionContract` and `ciPolicyContract`; `npm run test:coverage` is the sole official V8 coverage producer.
 - Bug fixes MUST start from a failing test when practical.
 - Before claiming a change is complete or fixed, run verification that matches the risk level and report the exact command results.
 

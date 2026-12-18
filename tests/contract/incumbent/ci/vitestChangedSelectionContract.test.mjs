@@ -28,13 +28,13 @@ describe('Vitest changed selection contract', () => {
       'npx vitest run --changed "$BASE_SHA" --passWithNoTests --maxWorkers=2'
     );
     expect(changedStep['continue-on-error']).toBeUndefined();
-    expect(steps.some(step => /run-jest-related|--onlyChanged/u.test(step.run ?? ''))).toBe(false);
+    expect(changedStep.run).not.toContain('--onlyChanged');
   });
 
   test('non-PR test changes list suites without running a second test command', () => {
     const listStep = steps.find(step => step.name === 'Vitest suite listing');
     expect(listStep.if).toContain("github.event_name != 'pull_request'");
-    expect(listStep.run).toBe('npx vitest list --config vitest.config.mjs');
+    expect(listStep.run).toBe('npx vitest list --filesOnly --config vitest.config.mjs');
   });
 
   test('import-graph gaps are force-run inputs and native ESM remains selected', () => {
