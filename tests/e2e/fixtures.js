@@ -2,6 +2,11 @@ import { test as base, chromium } from '@playwright/test';
 import path from 'node:path';
 import fs from 'node:fs';
 
+export const SERVICE_WORKER_BOOTSTRAP_URL = 'http://127.0.0.1/__e2e_service_worker_bootstrap__';
+
+const SERVICE_WORKER_BOOTSTRAP_HTML =
+  '<!doctype html><html><head><meta charset="utf-8"><title>E2E Service Worker Bootstrap</title></head><body></body></html>';
+
 export async function launchExtensionContext() {
   const pathToExtension = process.cwd();
 
@@ -43,9 +48,22 @@ export async function waitForExtensionServiceWorker(context) {
     });
     serviceWorkerPromise.catch(() => {});
     const tempPage = await context.newPage();
+    // 使用本機離線回應觸發 http://*/* content script 與 extension 載入，避免依賴外部網路
+    const bootstrapRouteHandler = route =>
+      route.fulfill({
+        status: 200,
+        contentType: 'text/html; charset=utf-8',
+        body: SERVICE_WORKER_BOOTSTRAP_HTML,
+      });
+
+    let routeRegistered = false;
+    let failure;
 
     try {
-      await tempPage.goto('https://example.com', {
+      await tempPage.route(SERVICE_WORKER_BOOTSTRAP_URL, bootstrapRouteHandler);
+      routeRegistered = true;
+
+      await tempPage.goto(SERVICE_WORKER_BOOTSTRAP_URL, {
         waitUntil: 'domcontentloaded',
         timeout: 30_000,
       });
@@ -67,8 +85,30 @@ export async function waitForExtensionServiceWorker(context) {
           throw new Error('Extension Service Worker 未能啟動。請確認 Extension 構建正確。');
         }
       }
-    } finally {
+    } catch (error) {
+      failure = error;
+    }
+
+    if (routeRegistered) {
+      try {
+        await tempPage.unroute?.(SERVICE_WORKER_BOOTSTRAP_URL, bootstrapRouteHandler);
+      } catch (unrouteError) {
+        if (!failure) {
+          failure = unrouteError;
+        }
+      }
+    }
+
+    try {
       await tempPage.close();
+    } catch (closeError) {
+      if (!failure) {
+        failure = closeError;
+      }
+    }
+
+    if (failure) {
+      throw failure;
     }
   }
 
