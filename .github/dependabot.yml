@@ -29,10 +29,15 @@ updates:
           - '@rollup/plugin-*'
       testing:
         patterns:
-          - 'vitest*'
+          - 'vitest'
+          - '@vitest/*'
           - '@playwright/test'
           - 'puppeteer'
     ignore:
+      - dependency-name: 'vitest'
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@vitest/*'
+        update-types: ['version-update:semver-major']
       - dependency-name: 'puppeteer'
         update-types: ['version-update:semver-major']
       - dependency-name: '@playwright/test'

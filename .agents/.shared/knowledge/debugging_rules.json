@@ -78,7 +78,7 @@
       },
       {
         "issue": "Logger missing methods",
-        "action": "Ensure methods like Logger.success or Logger.start are defined as jest.fn() in the mock setup."
+        "action": "Ensure methods like Logger.success or Logger.start are defined as vi.fn() in the mock setup."
       }
     ],
     "assertions": [

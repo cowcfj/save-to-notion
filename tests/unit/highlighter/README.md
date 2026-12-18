@@ -223,15 +223,14 @@ global.CSS = {
 
 ### Chrome APIs
 
+DOM 測試已由 `tests/vitest.setup.mjs` 自動載入共用 `tests/mocks/chrome.mjs` 至 `globalThis.chrome`（`chrome.storage.local.get` 支援 `Promise` 回傳、已儲存值與 `{ key: defaultValue }` object-form defaults）。需要建立獨立實例時，直接呼叫 `createChromeMock()`：
+
 ```javascript
-global.chrome = {
-  storage: {
-    local: {
-      get: vi.fn(),
-      set: vi.fn(),
-    },
-  },
-};
+import { createChromeMock } from '../../mocks/chrome.mjs';
+
+globalThis.chrome = createChromeMock();
+await chrome.storage.local.set({ highlights: [] });
+const result = await chrome.storage.local.get({ highlights: [] });
 ```
 
 ### Logger

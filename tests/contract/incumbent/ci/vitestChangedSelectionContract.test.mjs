@@ -28,7 +28,7 @@ describe('Vitest changed selection contract', () => {
       'npx vitest run --changed "$BASE_SHA" --passWithNoTests --maxWorkers=2'
     );
     expect(changedStep['continue-on-error']).toBeUndefined();
-    expect(changedStep.run).not.toContain('--onlyChanged');
+    expect(steps.some(step => /run-jest-related|--onlyChanged/u.test(step.run ?? ''))).toBe(false);
   });
 
   test('non-PR test changes list suites without running a second test command', () => {
