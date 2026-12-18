@@ -1,4 +1,4 @@
-/** @jest-environment node */
+/** @vitest-environment node */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -60,32 +60,18 @@ describe('Node 26 migration Phase B', () => {
     );
   });
 
-  test('SWC and V8 Jest caches are isolated by lane, resolved Node version, and npm pin', () => {
-    const swcCache = ci.jobs.test.steps.find(step => step.name === 'Cache jest transform output');
-    expect(swcCache.with.path).toBe('.jest-cache');
-    expect(swcCache.with.key).toContain(
-      '${{ runner.os }}-jest-swc-${{ steps.runtime.outputs.node-version }}-npm11.8.0-'
-    );
-    expect(swcCache.with.key).toContain(
-      "hashFiles('jest.config.js', 'jest.config.*.js', 'jest.native-default.config.js', 'jest.native-esm.config.js', 'package-lock.json')"
-    );
-    expect(swcCache.with['restore-keys']).toBe(
-      '${{ runner.os }}-jest-swc-${{ steps.runtime.outputs.node-version }}-npm11.8.0-'
-    );
-
-    const v8Cache = coverage.jobs['jest-coverage'].steps.find(step =>
-      step.uses?.startsWith('actions/cache@')
-    );
-    expect(v8Cache.with.path).toBe('.tmp/jest-cache-native-esm');
-    expect(v8Cache.with.key).toContain(
-      '${{ runner.os }}-jest-v8-${{ steps.runtime.outputs.node-version }}-npm11.8.0-'
-    );
-    expect(v8Cache.with.key).toContain(
-      "hashFiles('jest.config.js', 'jest.config.*.js', 'jest.native-esm.config.js', 'package-lock.json')"
-    );
-    expect(v8Cache.with['restore-keys']).toBe(
-      '${{ runner.os }}-jest-v8-${{ steps.runtime.outputs.node-version }}-npm11.8.0-'
-    );
+  test('Vitest caches use one runner key, resolved Node version, and npm pin', () => {
+    for (const job of [ci.jobs.test, coverage.jobs['jest-coverage']]) {
+      const cache = job.steps.find(step => step.uses?.startsWith('actions/cache@'));
+      expect(cache.with.path).toBe('.tmp/vitest-cache');
+      expect(cache.with.key).toContain(
+        '${{ runner.os }}-vitest-${{ steps.runtime.outputs.node-version }}-npm11.8.0-'
+      );
+      expect(cache.with.key).toContain("hashFiles('vitest.config.mjs', 'package-lock.json')");
+      expect(cache.with['restore-keys']).toBe(
+        '${{ runner.os }}-vitest-${{ steps.runtime.outputs.node-version }}-npm11.8.0-'
+      );
+    }
   });
 
   test('official coverage keeps its single producer and upload ownership', () => {

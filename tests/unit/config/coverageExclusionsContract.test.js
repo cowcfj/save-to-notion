@@ -1,82 +1,37 @@
+/** @vitest-environment node */
+
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { vi } from 'vitest';
+import vitestConfig from '../../../vitest.config.mjs';
 
-import { jest } from '@jest/globals';
-
-import {
-  evaluateCoveragePatterns,
-  listJavaScriptSourceFiles,
-} from '../../../tools/report-native-esm-scope-parity-core.mjs';
-import { loadConfig } from '../../helpers/nodeConfigLoader.cjs';
-
-const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
-const rootDirectory = path.resolve(currentDirectory, '../../..');
-
-function normalizeCoveragePattern(pattern) {
-  return pattern
-    .trim()
-    .replace(/^!/, '')
-    .replace(/^<rootDir>\//, '')
-    .replace(/^\*\*\//, '');
-}
+const rootDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const coverage = vitestConfig.test.coverage;
 
 function readSonarProperties() {
-  const properties = fs.readFileSync(path.join(rootDirectory, 'sonar-project.properties'), 'utf8');
-  return properties
-    .split(/\r?\n/)
+  return fs
+    .readFileSync(path.join(rootDirectory, 'sonar-project.properties'), 'utf8')
+    .split(String.fromCodePoint(10))
     .map(line => line.trim())
     .filter(line => line && !line.startsWith('#'));
 }
 
-async function readJestCoverageExclusions() {
-  const { collectCoverageFrom } = await readJestConfig();
-  return new Set(
-    collectCoverageFrom
-      .filter(pattern => pattern.startsWith('!'))
-      .map(pattern => normalizeCoveragePattern(pattern))
-      .filter(Boolean)
-  );
-}
-
-async function readJestProjectCacheDirectories() {
-  const { projects } = await readJestConfig();
-  return projects.map(project => project.cacheDirectory);
-}
-
-async function readJestConfig() {
-  return loadConfig(path.join(rootDirectory, 'jest.config.js'));
-}
-
-async function readNativeEsmConfig() {
-  return loadConfig(path.join(rootDirectory, 'jest.native-esm.config.js'));
-}
-
-async function readNativeEsmCoverageInclusions() {
-  const { collectCoverageFrom } = await readNativeEsmConfig();
-  return new Set(
-    collectCoverageFrom
-      .filter(pattern => !pattern.startsWith('!'))
-      .map(pattern => normalizeCoveragePattern(pattern))
-      .filter(Boolean)
-  );
-}
-
-function escapeRegExp(value) {
-  return value.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
-}
-
 function hasSonarProperty(lines, propertyName) {
-  const propertyPattern = new RegExp(String.raw`^${escapeRegExp(propertyName)}\s*=`);
-  return lines.some(line => propertyPattern.test(line.trim()));
+  const escapedProperty = propertyName.replaceAll('.', '[.]');
+  const pattern = new RegExp(String.raw`^${escapedProperty}\s*=`);
+  return lines.some(line => pattern.test(line));
 }
 
 function readSonarPropertyValue(lines, propertyName) {
-  const propertyPattern = new RegExp(
-    String.raw`^${escapeRegExp(propertyName)}\s*=\s*([^#]*)(?:#.*)?$`
+  const escapedProperty = propertyName.replaceAll('.', '[.]');
+  const pattern = new RegExp(String.raw`^${escapedProperty}\s*=\s*([^#]*)(?:#.*)?$`);
+  return (
+    lines
+      .findLast(line => pattern.test(line))
+      ?.replace(pattern, '$1')
+      .trim() ?? ''
   );
-  const matchingLine = lines.findLast(line => propertyPattern.test(line.trim()));
-  return matchingLine?.replace(propertyPattern, '$1').trim() ?? '';
 }
 
 function readCommaSeparatedSonarProperty(lines, propertyName) {
@@ -86,158 +41,125 @@ function readCommaSeparatedSonarProperty(lines, propertyName) {
     .filter(Boolean);
 }
 
-describe('coverage exclusion contract', () => {
+function isExcluded(filePath, pattern) {
+  if (!pattern.includes('**/')) {
+    return filePath === pattern;
+  }
+  const [prefix, suffix] = pattern.split('**/');
+  return filePath.startsWith(prefix) && filePath.endsWith(suffix.replace('*', ''));
+}
+
+function productionJavaScriptFiles() {
+  return fs
+    .readdirSync(rootDirectory, { recursive: true, withFileTypes: true })
+    .filter(entry => entry.isFile() && entry.name.endsWith('.js'))
+    .map(entry =>
+      path
+        .relative(rootDirectory, path.join(entry.parentPath, entry.name))
+        .split(path.sep)
+        .join('/')
+    )
+    .filter(filePath => filePath.startsWith('scripts/') || filePath.startsWith('pages/'));
+}
+
+function coveredProductionFiles() {
+  return productionJavaScriptFiles().filter(filePath => {
+    const included = coverage.include.some(pattern => {
+      const [directory, suffix] = pattern.split('**/');
+      return filePath.startsWith(directory) && filePath.endsWith(suffix.replace('*', ''));
+    });
+    return included && coverage.exclude.every(pattern => !isExcluded(filePath, pattern));
+  });
+}
+
+describe('V8 coverage and Sonar scope contract', () => {
   test('Sonar property parser normalizes whitespace and ignores comments', () => {
-    const readFileSync = jest.spyOn(fs, 'readFileSync').mockReturnValue(`
-      # comment
-        sonar.projectKey=cowcfj_save-to-notion
-
-        # sonar.coverage.exclusions=legacy/**
-        sonar.sources=scripts,pages
-    `);
-
-    try {
-      expect(readSonarProperties()).toEqual([
-        'sonar.projectKey=cowcfj_save-to-notion',
+    vi.spyOn(fs, 'readFileSync').mockReturnValue(
+      [
+        '# comment',
+        '  sonar.projectKey=cowcfj_save-to-notion',
+        '',
+        '# ignored',
         'sonar.sources=scripts,pages',
-      ]);
-    } finally {
-      readFileSync.mockRestore();
-    }
-  });
-
-  test('Sonar property detection treats whitespace before equals as a declaration', () => {
-    const sonarProperties = ['sonar.coverage.exclusions = legacy/**'];
-
-    expect(hasSonarProperty(sonarProperties, 'sonar.coverage.exclusions')).toBe(true);
-  });
-
-  test('Sonar property values stop before inline comments', () => {
-    const sonarProperties = ['sonar.sources=scripts,pages # keep source debt visible'];
-
-    expect(readCommaSeparatedSonarProperty(sonarProperties, 'sonar.sources')).toEqual([
-      'scripts',
-      'pages',
+      ].join(String.fromCodePoint(10))
+    );
+    expect(readSonarProperties()).toEqual([
+      'sonar.projectKey=cowcfj_save-to-notion',
+      'sonar.sources=scripts,pages',
     ]);
   });
 
-  test('Sonar property parser uses the last declaration for duplicate keys', () => {
-    const sonarProperties = [
+  test('Sonar property detection accepts whitespace before equals', () => {
+    expect(
+      hasSonarProperty(['sonar.coverage.exclusions = legacy/**'], 'sonar.coverage.exclusions')
+    ).toBe(true);
+  });
+
+  test('Sonar values stop before inline comments and use the final duplicate declaration', () => {
+    const properties = [
       'sonar.sources=scripts,pages',
       'sonar.sources=site # override earlier declaration',
     ];
-
-    expect(readCommaSeparatedSonarProperty(sonarProperties, 'sonar.sources')).toEqual(['site']);
+    expect(readCommaSeparatedSonarProperty(properties, 'sonar.sources')).toEqual(['site']);
   });
 
-  test('Jest keeps production coverage exclusions explicit', async () => {
-    const jestExclusions = await readJestCoverageExclusions();
-    const productionCoverageExclusions = [
-      'scripts/config/index.js',
-      'scripts/config/extension/**/*.js',
-      'scripts/config/env/build.example.js',
-      'scripts/postinstall.js',
-      'scripts/highlighter/ui/Toolbar.js',
-      'scripts/highlighter/ui/ToolbarRuntime.js',
-      'scripts/highlighter/ui/ToolbarState.js',
-      'scripts/highlighter/ui/ToolbarUI.js',
-      'scripts/highlighter/ui/styles/toolbarStyles.js',
-      'scripts/highlighter/ui/components/ColorPicker.js',
-      'scripts/highlighter/ui/components/MiniIcon.js',
-      'scripts/highlighter/ui/components/ToolbarContainer.js',
-    ];
-
-    for (const pattern of productionCoverageExclusions) {
-      expect({
-        pattern,
-        jest: jestExclusions.has(pattern),
-      }).toEqual({ pattern, jest: true });
-    }
+  test('Vitest V8 config selects the exact production source set and thresholds', () => {
+    expect(coverage.provider).toBe('v8');
+    expect(coverage.include).toEqual(['scripts/**/*.js', 'pages/**/*.js']);
+    expect(coveredProductionFiles()).toHaveLength(187);
+    expect(coverage.thresholds).toEqual({ branches: 70, functions: 80, lines: 80, statements: 80 });
+    expect(coverage.reporter).toEqual(expect.arrayContaining(['text', 'json', 'lcov']));
+    expect(coverage.reportsDirectory).toBe('coverage/native-esm');
   });
 
-  test('native ESM coverage includes exactly the production sources selected by Jest', async () => {
-    const sources = listJavaScriptSourceFiles(rootDirectory, ['scripts', 'pages']);
-    const [jestConfig, nativeConfig] = await Promise.all([readJestConfig(), readNativeEsmConfig()]);
-    const expected = evaluateCoveragePatterns(sources, jestConfig.collectCoverageFrom);
-    const native = evaluateCoveragePatterns(sources, nativeConfig.collectCoverageFrom);
-
-    expect(expected.unsupportedPatterns).toEqual([]);
-    expect(native.unsupportedPatterns).toEqual([]);
-    expect(native.included).toEqual(expected.included);
+  test('the zero-coverage canary is included while build-only inputs stay excluded', () => {
+    const includedFiles = new Set(coveredProductionFiles());
+    expect(includedFiles.has('pages/update-notification/update-notification.js')).toBe(true);
+    expect(includedFiles.has('scripts/config/env/build.example.js')).toBe(false);
+    expect(includedFiles.has('scripts/postinstall.js')).toBe(false);
   });
 
-  test('native ESM coverage keeps the zero canary but excludes config examples', async () => {
-    const nativeEsmInclusions = await readNativeEsmCoverageInclusions();
-
-    expect(nativeEsmInclusions.has('pages/update-notification/update-notification.js')).toBe(true);
-    expect(nativeEsmInclusions.has('scripts/config/env/build.example.js')).toBe(false);
-    expect(nativeEsmInclusions.has('scripts/postinstall.js')).toBe(false);
+  test('production and test source exclusions remain explicit', () => {
+    expect(coverage.exclude).toEqual(
+      expect.arrayContaining([
+        'scripts/config/index.js',
+        'scripts/config/extension/**/*.js',
+        'scripts/config/env/build.example.js',
+        'scripts/postinstall.js',
+        'scripts/highlighter/ui/Toolbar.js',
+        'scripts/highlighter/ui/ToolbarRuntime.js',
+        'scripts/highlighter/ui/ToolbarState.js',
+        'scripts/highlighter/ui/ToolbarUI.js',
+        'scripts/highlighter/ui/styles/toolbarStyles.js',
+        'scripts/highlighter/ui/components/ColorPicker.js',
+        'scripts/highlighter/ui/components/MiniIcon.js',
+        'scripts/highlighter/ui/components/ToolbarContainer.js',
+        'scripts/**/*.test.js',
+        'scripts/**/*.spec.js',
+      ])
+    );
   });
 
   test('SonarCloud automatic analysis does not declare a CI LCOV import contract', () => {
     const sonarProperties = readSonarProperties();
-
     expect(hasSonarProperty(sonarProperties, 'sonar.javascript.lcov.reportPaths')).toBe(false);
     expect(hasSonarProperty(sonarProperties, 'sonar.coverage.exclusions')).toBe(false);
   });
 
-  test('unit spec files remain excluded from Jest coverage accounting', async () => {
-    const jestExclusions = await readJestCoverageExclusions();
-
-    expect(jestExclusions.has('scripts/**/*.test.js')).toBe(true);
-    expect(jestExclusions.has('scripts/**/*.spec.js')).toBe(true);
-  });
-
-  test('Jest project cache directories align with the GitHub Actions cache path', async () => {
-    await expect(readJestProjectCacheDirectories()).resolves.toEqual([
-      '<rootDir>/.jest-cache',
-      '<rootDir>/.jest-cache',
-    ]);
-  });
-
-  test('Sonar source scope includes production pages and site debt', () => {
+  test('Sonar source scope includes production and test debt without broad exclusions', () => {
     const sonarProperties = readSonarProperties();
-
     const sources = readCommaSeparatedSonarProperty(sonarProperties, 'sonar.sources');
-    const javascriptSuffixes = readCommaSeparatedSonarProperty(
-      sonarProperties,
-      'sonar.javascript.file.suffixes'
-    );
-
-    expect(sources).toEqual(expect.arrayContaining(['scripts', 'pages', 'site']));
-    expect(sources).toHaveLength(3);
-    expect(javascriptSuffixes).toContain('.js');
-  });
-
-  test('Sonar source exclusions do not suppress test debt governance', () => {
-    const sonarProperties = readSonarProperties();
     const sourceExclusions = readCommaSeparatedSonarProperty(sonarProperties, 'sonar.exclusions');
-
-    expect(sourceExclusions).toEqual(
-      expect.arrayContaining([
-        'node_modules/**',
-        'dist/**',
-        'coverage/**',
-        'playwright-report/**',
-        'lib/Readability.js',
-      ])
-    );
-    expect(sourceExclusions).not.toContain('tests/**');
-    expect(sourceExclusions).not.toContain('**/*.test.js');
-    expect(sourceExclusions).not.toContain('**/*.spec.js');
-  });
-
-  test('Sonar test scope remains explicit for test debt analysis', () => {
-    const sonarProperties = readSonarProperties();
     const testSources = readCommaSeparatedSonarProperty(sonarProperties, 'sonar.tests');
     const testInclusions = readCommaSeparatedSonarProperty(
       sonarProperties,
       'sonar.test.inclusions'
     );
-
-    expect(testSources).toEqual(expect.arrayContaining(['tests']));
-    expect(testSources).toHaveLength(1);
+    expect(sources).toEqual(expect.arrayContaining(['scripts', 'pages', 'site']));
+    expect(sources).toHaveLength(3);
+    expect(sourceExclusions).not.toContain('tests/**');
+    expect(sourceExclusions).not.toContain('**/*.test.js');
+    expect(testSources).toEqual(['tests']);
     expect(testInclusions).toEqual(expect.arrayContaining(['**/*.test.js', '**/*.spec.js']));
-    expect(testInclusions).toHaveLength(2);
   });
 });

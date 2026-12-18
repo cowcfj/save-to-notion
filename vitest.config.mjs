@@ -1,6 +1,6 @@
 import { configDefaults, defineConfig } from 'vitest/config';
 
-// 整合分支 feat/vitest-cutover 逐波擴張探索範圍（目前加入 Wave 3 native / incumbent suites）。
+// 整合分支 feat/vitest-cutover 逐波擴張探索範圍，Wave 4 接入剩餘契約測試。
 const vmBackgroundTests = [
   'tests/vitest-infra/backgroundVmEnv.vitest.test.mjs',
   'tests/unit/background.test.cjs',
@@ -53,6 +53,7 @@ const wave3Tests = [
   'tests/integration/native-default/**/*.{test,spec}.{js,mjs,cjs}',
   'tests/unit/incumbent/**/*.{test,spec}.{js,mjs,cjs}',
   'tests/integration/incumbent/**/*.{test,spec}.{js,mjs,cjs}',
+  'tests/contract/**/*.test.{js,mjs}',
 ];
 
 const coverageExclude = [
@@ -121,11 +122,7 @@ export default defineConfig({
             ...wave2dTests,
             ...wave3Tests,
           ],
-          exclude: [
-            ...configDefaults.exclude,
-            ...vmBackgroundTests,
-            'tests/unit/config/coverageExclusionsContract.test.js',
-          ],
+          exclude: [...configDefaults.exclude, ...vmBackgroundTests],
           globals: true,
           environment: 'jsdom',
           environmentOptions: {

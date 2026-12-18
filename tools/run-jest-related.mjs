@@ -34,8 +34,8 @@ const policyFiles = new Set([
 const contracts = [
   'tests/contract/incumbent/ci/ciPolicyContract.test.mjs',
   'tests/contract/incumbent/ci/nodeRuntimeMigrationContract.test.mjs',
-  'tests/contract/incumbent/ci/run-jest-related.test.mjs',
-  'tests/contract/ci/jestTransformerContract.test.js',
+  'tests/contract/incumbent/ci/vitestChangedSelectionContract.test.mjs',
+  'tests/contract/ci/vitestRunnerContract.test.mjs',
   'tests/unit/config/coverageExclusionsContract.test.js',
 ];
 const rollupBoundaryContracts = [

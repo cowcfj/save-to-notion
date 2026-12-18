@@ -41,6 +41,8 @@ jobs:
               - 'scripts/**'
               - 'pages/**'
               - 'tests/**'
+              - 'vitest.config.mjs'
+              - 'tools/assert-native-esm-line-hits.mjs'
               - 'jest.config.js'
               - 'jest.config.*.js'
               - 'jest.native-esm.config.js'
@@ -118,12 +120,12 @@ jobs:
             echo "已從範本建立 scripts/config/env/build.js 供測試使用"
           fi
 
-      - name: 快取 Jest V8 覆蓋率 runtime 輸出
+      - name: 快取 Vitest runtime 輸出
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          path: .tmp/jest-cache-native-esm
-          key: ${{ runner.os }}-jest-v8-${{ steps.runtime.outputs.node-version }}-npm11.8.0-${{ hashFiles('jest.config.js', 'jest.config.*.js', 'jest.native-esm.config.js', 'package-lock.json') }}
-          restore-keys: ${{ runner.os }}-jest-v8-${{ steps.runtime.outputs.node-version }}-npm11.8.0-
+          path: .tmp/vitest-cache
+          key: ${{ runner.os }}-vitest-${{ steps.runtime.outputs.node-version }}-npm11.8.0-${{ hashFiles('vitest.config.mjs', 'package-lock.json') }}
+          restore-keys: ${{ runner.os }}-vitest-${{ steps.runtime.outputs.node-version }}-npm11.8.0-
 
       - name: 執行 V8 覆蓋率閘門
         run: npm run test:ci

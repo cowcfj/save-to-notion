@@ -1,5 +1,5 @@
 /**
- * @jest-environment node
+ * @vitest-environment node
  */
 /* eslint-disable security/detect-non-literal-fs-filename */
 
