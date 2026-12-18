@@ -198,8 +198,8 @@ jobs:
         if: github.event_name != 'pull_request' && (steps.changes.outputs.test-changed == 'true' || steps.changes.outputs.ci-changed == 'true')
         run: npx vitest list --filesOnly --config vitest.config.mjs
 
-      # Extension E2E remains local-only; this repository does not run it in CI.
-      # Do not cite headless Service Worker support as the reason without target-runner evidence.
+      # Extension E2E 僅於本 repo 本機執行，目前未納入 CI。
+      # 未經目標 runner 實測前，不以 headless Service Worker 支援作為停用 CI E2E 的理由。
 
       - name: Verify Production Build
         if: steps.changes.outputs.bundle-changed == 'true' || steps.changes.outputs.ci-changed == 'true'

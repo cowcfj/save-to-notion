@@ -35,6 +35,7 @@ export default defineConfig({
         {
             name: 'preflight',
             testMatch: ['**/specs/preflight.spec.js'],
+            timeout: 120_000,
         },
         {
             name: 'chromium',

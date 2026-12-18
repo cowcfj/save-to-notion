@@ -41,6 +41,7 @@ export async function waitForExtensionServiceWorker(context) {
     const serviceWorkerPromise = context.waitForEvent('serviceworker', {
       timeout: 30_000,
     });
+    serviceWorkerPromise.catch(() => {});
     const tempPage = await context.newPage();
 
     try {

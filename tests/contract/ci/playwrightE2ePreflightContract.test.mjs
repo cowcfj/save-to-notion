@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import playwrightConfig from '../../../playwright.config.js';
+import { waitForExtensionServiceWorker } from '../../../tests/e2e/fixtures.js';
 import { runE2EPreflight } from '../../../tests/e2e/preflight.js';
 
 describe('Playwright E2E preflight contract', () => {
@@ -74,12 +75,76 @@ describe('Playwright E2E preflight contract', () => {
     expect(context.close).toHaveBeenCalledTimes(1);
   });
 
+  it('preserves the startup failure when context cleanup also fails', async () => {
+    const workerError = new Error('Service Worker timeout');
+    const cleanupError = new Error('Context close failed');
+    const context = { close: vi.fn().mockRejectedValue(cleanupError) };
+
+    await expect(
+      runE2EPreflight({
+        buildEnv: { ENABLE_ACCOUNT: true },
+        launchExtensionContext: vi.fn().mockResolvedValue(context),
+        waitForExtensionServiceWorker: vi.fn().mockRejectedValue(workerError),
+      })
+    ).rejects.toMatchObject({
+      message: expect.stringMatching(/\[環境啟動失敗\].*cleanup also failed/),
+      cause: workerError,
+      cleanupError,
+    });
+  });
+
+  it('classifies a cleanup-only failure as an environment startup failure', async () => {
+    const cleanupError = new Error('Context close failed');
+    const context = { close: vi.fn().mockRejectedValue(cleanupError) };
+    const serviceWorker = {
+      url: () => 'chrome-extension://extension-id/dist/scripts/background.js',
+    };
+
+    await expect(
+      runE2EPreflight({
+        buildEnv: { ENABLE_ACCOUNT: true },
+        launchExtensionContext: vi.fn().mockResolvedValue(context),
+        waitForExtensionServiceWorker: vi.fn().mockResolvedValue(serviceWorker),
+      })
+    ).rejects.toMatchObject({
+      message: expect.stringMatching(/\[環境啟動失敗\].*cleanup failed/),
+      cause: cleanupError,
+    });
+  });
+
+  it('handles a pending Service Worker rejection when page navigation fails', async () => {
+    const navigationError = new Error('Temporary page navigation failed');
+    const workerError = new Error('Service Worker event ended');
+    let rejectWorkerEvent;
+    const workerPromise = new Promise((_resolve, reject) => {
+      rejectWorkerEvent = reject;
+    });
+    const catchSpy = vi.spyOn(workerPromise, 'catch');
+    const tempPage = {
+      goto: vi.fn().mockRejectedValue(navigationError),
+      close: vi.fn().mockResolvedValue(undefined),
+    };
+    const context = {
+      serviceWorkers: () => [],
+      waitForEvent: () => workerPromise,
+      newPage: vi.fn().mockResolvedValue(tempPage),
+    };
+
+    await expect(waitForExtensionServiceWorker(context)).rejects.toBe(navigationError);
+    expect(catchSpy).toHaveBeenCalledWith(expect.any(Function));
+    expect(tempPage.close).toHaveBeenCalledTimes(1);
+
+    rejectWorkerEvent(workerError);
+    await expect(workerPromise).rejects.toBe(workerError);
+  });
+
   it('runs the preflight dependency only for functional Chromium E2E', () => {
     const preflight = playwrightConfig.projects.find(project => project.name === 'preflight');
     const chromium = playwrightConfig.projects.find(project => project.name === 'chromium');
     const perf = playwrightConfig.projects.find(project => project.name === 'perf');
 
     expect(preflight?.testMatch).toContain('**/specs/preflight.spec.js');
+    expect(preflight?.timeout).toBe(120_000);
     expect(chromium?.dependencies).toContain('preflight');
     expect(chromium?.testIgnore).toContain('**/preflight.spec.js');
     expect(perf?.dependencies).toBeUndefined();
