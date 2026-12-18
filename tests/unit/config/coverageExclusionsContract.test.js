@@ -7,30 +7,40 @@ import { vi } from 'vitest';
 import vitestConfig from '../../../vitest.config.mjs';
 
 const rootDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+if (process.cwd() !== rootDirectory) {
+  throw new Error(`Expected repo root cwd ${rootDirectory}, got ${process.cwd()}`);
+}
+
 const coverage = vitestConfig.test.coverage;
 
 function readSonarProperties() {
   return fs
-    .readFileSync(path.join(rootDirectory, 'sonar-project.properties'), 'utf8')
+    .readFileSync('sonar-project.properties', 'utf8')
     .split(String.fromCodePoint(10))
     .map(line => line.trim())
     .filter(line => line && !line.startsWith('#'));
 }
 
+function parseSonarPropertyLine(line) {
+  const separatorIndex = line.indexOf('=');
+  if (separatorIndex === -1) {
+    return null;
+  }
+  const key = line.slice(0, separatorIndex).trim();
+  const rawValue = line.slice(separatorIndex + 1);
+  const commentIndex = rawValue.indexOf('#');
+  const value = (commentIndex === -1 ? rawValue : rawValue.slice(0, commentIndex)).trim();
+  return { key, value };
+}
+
 function hasSonarProperty(lines, propertyName) {
-  const escapedProperty = propertyName.replaceAll('.', '[.]');
-  const pattern = new RegExp(String.raw`^${escapedProperty}\s*=`);
-  return lines.some(line => pattern.test(line));
+  return lines.some(line => parseSonarPropertyLine(line)?.key === propertyName);
 }
 
 function readSonarPropertyValue(lines, propertyName) {
-  const escapedProperty = propertyName.replaceAll('.', '[.]');
-  const pattern = new RegExp(String.raw`^${escapedProperty}\s*=\s*([^#]*)(?:#.*)?$`);
   return (
-    lines
-      .findLast(line => pattern.test(line))
-      ?.replace(pattern, '$1')
-      .trim() ?? ''
+    lines.map(line => parseSonarPropertyLine(line)).findLast(entry => entry?.key === propertyName)
+      ?.value ?? ''
   );
 }
 
@@ -50,16 +60,13 @@ function isExcluded(filePath, pattern) {
 }
 
 function productionJavaScriptFiles() {
-  return fs
-    .readdirSync(rootDirectory, { recursive: true, withFileTypes: true })
+  const entries = [
+    ...fs.readdirSync('scripts', { recursive: true, withFileTypes: true }),
+    ...fs.readdirSync('pages', { recursive: true, withFileTypes: true }),
+  ];
+  return entries
     .filter(entry => entry.isFile() && entry.name.endsWith('.js'))
-    .map(entry =>
-      path
-        .relative(rootDirectory, path.join(entry.parentPath, entry.name))
-        .split(path.sep)
-        .join('/')
-    )
-    .filter(filePath => filePath.startsWith('scripts/') || filePath.startsWith('pages/'));
+    .map(entry => `${entry.parentPath}/${entry.name}`.split(path.sep).join('/'));
 }
 
 function coveredProductionFiles() {

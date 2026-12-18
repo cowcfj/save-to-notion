@@ -44,13 +44,14 @@ describe('single Vitest project boundary contract', () => {
   });
 
   test('test directories contain no package markers that can override the root ESM boundary', () => {
-    const testFiles = fs.readdirSync(path.join(rootDirectory, 'tests'), {
+    expect(process.cwd()).toBe(rootDirectory);
+    const testFiles = fs.readdirSync('tests', {
       recursive: true,
       withFileTypes: true,
     });
     const packageMarkers = testFiles
       .filter(entry => entry.isFile() && entry.name === 'package.json')
-      .map(entry => path.join(entry.parentPath, entry.name));
+      .map(entry => `${entry.parentPath}/${entry.name}`);
     expect(packageMarkers).toEqual([]);
   });
 

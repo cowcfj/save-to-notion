@@ -6,10 +6,12 @@ import { fileURLToPath } from 'node:url';
 
 const testDirectory = path.dirname(fileURLToPath(import.meta.url));
 const rootDirectory = path.resolve(testDirectory, '../../..');
-const packageJson = JSON.parse(fs.readFileSync(path.join(rootDirectory, 'package.json'), 'utf8'));
+if (process.cwd() !== rootDirectory) {
+  throw new Error(`Expected repo root cwd ${rootDirectory}, got ${process.cwd()}`);
+}
+
+const packageJson = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 const vitestConfig = (await import('../../../vitest.config.mjs')).default;
-const readRootFile = relativePath =>
-  fs.readFileSync(path.join(rootDirectory, relativePath), 'utf8');
 
 describe('single Vitest runner contract', () => {
   test('the package uses native ESM and Vitest for its default test commands', () => {
@@ -53,8 +55,8 @@ describe('single Vitest runner contract', () => {
   });
 
   test('the runner configuration is ESM and the obsolete Babel config is absent', () => {
-    expect(fs.existsSync(path.join(rootDirectory, 'vitest.config.mjs'))).toBe(true);
-    expect(fs.existsSync(path.join(rootDirectory, 'babel.config.js'))).toBe(false);
-    expect(readRootFile('release-please-config.json')).not.toContain('babel.config.js');
+    expect(fs.existsSync('vitest.config.mjs')).toBe(true);
+    expect(fs.existsSync('babel.config.js')).toBe(false);
+    expect(fs.readFileSync('release-please-config.json', 'utf8')).not.toContain('babel.config.js');
   });
 });

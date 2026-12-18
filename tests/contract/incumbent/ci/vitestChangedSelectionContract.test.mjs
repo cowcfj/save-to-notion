@@ -7,10 +7,12 @@ import { fileURLToPath } from 'node:url';
 import vitestConfig from '../../../../vitest.config.mjs';
 
 const rootDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
+if (process.cwd() !== rootDirectory) {
+  throw new Error(`Expected repo root cwd ${rootDirectory}, got ${process.cwd()}`);
+}
+
 const { safeLoad } = createRequire(import.meta.url)('js-yaml');
-const workflow = safeLoad(
-  fs.readFileSync(path.join(rootDirectory, '.github/workflows/ci.yml'), 'utf8')
-);
+const workflow = safeLoad(fs.readFileSync('.github/workflows/ci.yml', 'utf8'));
 const testJob = workflow.jobs.test;
 const steps = testJob.steps;
 const pathFilters = safeLoad(steps.find(step => step.id === 'changes').with.filters);

@@ -7,22 +7,35 @@ import { fileURLToPath } from 'node:url';
 import vitestConfig from '../../../../vitest.config.mjs';
 
 const rootDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
+if (process.cwd() !== rootDirectory) {
+  throw new Error(`Expected repo root cwd ${rootDirectory}, got ${process.cwd()}`);
+}
+
 const { safeLoad } = createRequire(import.meta.url)('js-yaml');
-const workflowsDirectory = path.join(rootDirectory, '.github/workflows');
 const releasePleaseNode24ActionRef =
   'googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7';
-const readRootText = relativePath =>
-  fs.readFileSync(path.join(rootDirectory, relativePath), 'utf8');
-const readRootJson = relativePath => JSON.parse(readRootText(relativePath));
-const readWorkflow = relativePath =>
-  fs.readFileSync(path.join(workflowsDirectory, relativePath), 'utf8');
-const parseWorkflow = relativePath => safeLoad(readWorkflow(relativePath));
-const rootReleaseConfig = () => readRootJson('release-please-config.json').packages['.'];
+
+function readWorkflow(name) {
+  switch (name) {
+    case 'ci.yml':
+      return fs.readFileSync('.github/workflows/ci.yml', 'utf8');
+    case 'coverage-gate.yml':
+      return fs.readFileSync('.github/workflows/coverage-gate.yml', 'utf8');
+    case 'release-please.yml':
+      return fs.readFileSync('.github/workflows/release-please.yml', 'utf8');
+    default:
+      throw new Error(`Unsupported workflow: ${name}`);
+  }
+}
+
+const parseWorkflow = name => safeLoad(readWorkflow(name));
+const rootReleaseConfig = () =>
+  JSON.parse(fs.readFileSync('release-please-config.json', 'utf8')).packages['.'];
 const runs = job => job.steps.map(step => step.run || '').join('\n');
 
 describe('CI policy contract', () => {
   test('SonarCloud GitHub Action stays out of the active workflow directory', () => {
-    const activeWorkflows = fs.readdirSync(workflowsDirectory);
+    const activeWorkflows = fs.readdirSync('.github/workflows');
     expect(activeWorkflows.some(fileName => fileName.toLowerCase().startsWith('sonarcloud'))).toBe(
       false
     );
