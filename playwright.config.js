@@ -33,8 +33,14 @@ export default defineConfig({
     /* Configure projects for major browsers */
     projects: [
         {
+            name: 'preflight',
+            testMatch: ['**/specs/preflight.spec.js'],
+            timeout: 120_000,
+        },
+        {
             name: 'chromium',
-            testIgnore: ['**/perf/**'],
+            dependencies: ['preflight'],
+            testIgnore: ['**/perf/**', '**/preflight.spec.js'],
             use: { ...devices['Desktop Chrome'] },
         },
         {
