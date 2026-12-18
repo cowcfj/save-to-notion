@@ -198,8 +198,8 @@ jobs:
         if: github.event_name != 'pull_request' && (steps.changes.outputs.test-changed == 'true' || steps.changes.outputs.ci-changed == 'true')
         run: npx vitest list --filesOnly --config vitest.config.mjs
 
-      # E2E 測試從 CI 移除：Chrome headless 模式不支持 Extension Service Worker
-      # （Chromium Issue #41309918）。E2E 可在本地用 npm run test:e2e 跑（headed 模式）。
+      # Extension E2E remains local-only; this repository does not run it in CI.
+      # Do not cite headless Service Worker support as the reason without target-runner evidence.
 
       - name: Verify Production Build
         if: steps.changes.outputs.bundle-changed == 'true' || steps.changes.outputs.ci-changed == 'true'
