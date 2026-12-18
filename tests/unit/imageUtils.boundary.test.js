@@ -4,6 +4,8 @@
  */
 
 // 刪除 presetup.js 設定的 mock，讓 IIFE 能正常初始化
+import { vi } from 'vitest';
+
 delete globalThis.ImageUtils;
 if (globalThis.window) {
   delete globalThis.window.ImageUtils;
@@ -429,9 +431,9 @@ describe('imageUtils - 邊界條件測試', () => {
 
       try {
         for (const backgroundImage of rejectedValues) {
-          globalThis.getComputedStyle = jest.fn(() => ({
+          globalThis.getComputedStyle = vi.fn(() => ({
             backgroundImage,
-            getPropertyValue: jest.fn(() => backgroundImage),
+            getPropertyValue: vi.fn(() => backgroundImage),
           }));
 
           expect(extractFromBackgroundImage(img)).toBeNull();

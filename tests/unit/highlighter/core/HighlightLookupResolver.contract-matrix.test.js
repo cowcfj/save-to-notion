@@ -66,7 +66,7 @@ function resolverPick(storageData, aliasCandidate = null) {
  * 精確模擬瀏覽器行為：只回傳 keys list 中「有資料」的項目
  */
 function makeChromeMock(fixture) {
-  return jest.fn().mockImplementation(keys => {
+  return vi.fn().mockImplementation(keys => {
     const keyList = Array.isArray(keys) ? keys : [keys];
     return Promise.resolve(
       Object.fromEntries(keyList.filter(k => k in fixture).map(k => [k, fixture[k]]))

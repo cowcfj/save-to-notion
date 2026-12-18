@@ -1,14 +1,14 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 import { StorageManager } from '../../../pages/options/StorageManager';
 import Logger from '../../../scripts/utils/Logger';
 import {
-  buildChromeMock,
-  buildStorageManagerTestDom,
   installBlobPolyfill,
+  setupStorageManagerTestEnvironment,
+  teardownStorageManagerTestEnvironment,
 } from './storageManagerTestHarness.js';
 
 installBlobPolyfill();
@@ -19,33 +19,13 @@ describe('StorageManager — executeUnifiedCleanup', () => {
   let mockRemove = null;
 
   beforeEach(() => {
-    buildStorageManagerTestDom();
-
-    mockGet = jest.fn((keys, cb) => cb?.({}));
-    mockRemove = jest.fn((keys, cb) => cb?.());
-    globalThis.chrome = buildChromeMock(
-      mockGet,
-      jest.fn((d, cb) => cb?.()),
-      mockRemove
-    );
-    globalThis.URL.createObjectURL = jest.fn(() => 'blob:url');
-    globalThis.URL.revokeObjectURL = jest.fn();
-
-    jest.spyOn(Logger, 'info').mockImplementation(() => {});
-    jest.spyOn(Logger, 'error').mockImplementation(() => {});
-    jest.spyOn(Logger, 'warn').mockImplementation(() => {});
-    jest.spyOn(Logger, 'debug').mockImplementation(() => {});
-    jest.spyOn(Logger, 'start').mockImplementation(() => {});
-    jest.spyOn(Logger, 'success').mockImplementation(() => {});
-
-    storageManager = new StorageManager({ showStatus: jest.fn() });
-    storageManager.init();
+    ({ storageManager, mockGet, mockRemove } = setupStorageManagerTestEnvironment({
+      StorageManagerClass: StorageManager,
+      Logger,
+    }));
   });
 
-  afterEach(() => {
-    jest.restoreAllMocks();
-    delete globalThis.chrome;
-  });
+  afterEach(teardownStorageManagerTestEnvironment);
 
   test('無清理計劃時應顯示「無可清理項目」提示', async () => {
     storageManager._lastHealthReport = null;
@@ -105,7 +85,7 @@ describe('StorageManager — executeUnifiedCleanup', () => {
     );
 
     const button = storageManager.elements.executeCleanupButton;
-    const updateStorageUsageSpy = jest
+    const updateStorageUsageSpy = vi
       .spyOn(storageManager, 'updateStorageUsage')
       .mockResolvedValue(undefined);
 
@@ -167,7 +147,7 @@ describe('StorageManager — executeUnifiedCleanup', () => {
         'page_empty.com': { notion: null, highlights: [] },
       })
     );
-    jest.spyOn(storageManager, 'updateStorageUsage').mockResolvedValue(undefined);
+    vi.spyOn(storageManager, 'updateStorageUsage').mockResolvedValue(undefined);
     mockRemove.mockImplementation((keys, cb) => cb?.());
 
     await storageManager.executeUnifiedCleanup();
@@ -209,7 +189,7 @@ describe('StorageManager — executeUnifiedCleanup', () => {
       })
     );
     mockRemove.mockImplementation((keys, cb) => cb?.());
-    jest.spyOn(storageManager, 'updateStorageUsage').mockResolvedValue(undefined);
+    vi.spyOn(storageManager, 'updateStorageUsage').mockResolvedValue(undefined);
 
     await storageManager.executeUnifiedCleanup();
 
@@ -231,8 +211,8 @@ describe('StorageManager — executeUnifiedCleanup', () => {
         'page_valid.com': { notion: { pageId: 'p1' }, highlights: [{ id: '1' }] },
       })
     );
-    const updateHealthDisplaySpy = jest.spyOn(storageManager, 'updateHealthDisplay');
-    const updateStorageUsageSpy = jest
+    const updateHealthDisplaySpy = vi.spyOn(storageManager, 'updateHealthDisplay');
+    const updateStorageUsageSpy = vi
       .spyOn(storageManager, 'updateStorageUsage')
       .mockResolvedValue(undefined);
 

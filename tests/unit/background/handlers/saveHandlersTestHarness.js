@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+
 const DELETION_CONFIRMED = { shouldDelete: true, deletionPending: false };
 const DELETION_NOT_PENDING = { shouldDelete: false, deletionPending: false };
 const DELETION_PENDING = { shouldDelete: false, deletionPending: true };
@@ -64,9 +66,9 @@ function createDeletionPendingTracker() {
 export function createDeletionConfirmationState() {
   const deletionTracker = createDeletionPendingTracker();
   return {
-    confirmRemotePageMissing: jest.fn().mockImplementation(deletionTracker.handleMissingPage),
-    resetRemotePageMissingState: jest.fn().mockImplementation(deletionTracker.resetMissingPage),
-    consumeDeletionConfirmation: jest.fn().mockImplementation(deletionTracker.consumeConfirmation),
+    confirmRemotePageMissing: vi.fn().mockImplementation(deletionTracker.handleMissingPage),
+    resetRemotePageMissingState: vi.fn().mockImplementation(deletionTracker.resetMissingPage),
+    consumeDeletionConfirmation: vi.fn().mockImplementation(deletionTracker.consumeConfirmation),
     getPendingCount: deletionTracker.getPendingCount,
     clear: deletionTracker.clear,
   };
@@ -76,35 +78,35 @@ export function createMockServices() {
   const deletionState = createDeletionConfirmationState();
   return {
     notionService: {
-      checkPageExists: jest.fn(),
-      createPage: jest.fn(),
-      buildPageData: jest.fn(),
-      updateHighlightsSection: jest.fn(),
-      refreshPageContent: jest.fn(),
+      checkPageExists: vi.fn(),
+      createPage: vi.fn(),
+      buildPageData: vi.fn(),
+      updateHighlightsSection: vi.fn(),
+      refreshPageContent: vi.fn(),
     },
     storageService: {
-      getConfig: jest.fn(),
-      getSavedPageData: jest.fn(),
-      setSavedPageData: jest.fn(),
-      clearPageState: jest.fn(),
-      clearNotionState: jest.fn(),
-      clearNotionStateWithRetry: jest.fn().mockResolvedValue({ cleared: true, attempts: 1 }),
-      setUrlAlias: jest.fn().mockResolvedValue(),
+      getConfig: vi.fn(),
+      getSavedPageData: vi.fn(),
+      setSavedPageData: vi.fn(),
+      clearPageState: vi.fn(),
+      clearNotionState: vi.fn(),
+      clearNotionStateWithRetry: vi.fn().mockResolvedValue({ cleared: true, attempts: 1 }),
+      setUrlAlias: vi.fn().mockResolvedValue(),
     },
     injectionService: {
-      injectHighlighter: jest.fn(),
-      collectHighlights: jest.fn(),
-      inject: jest.fn(),
+      injectHighlighter: vi.fn(),
+      collectHighlights: vi.fn(),
+      inject: vi.fn(),
     },
     pageContentService: {
-      extractContent: jest.fn(),
+      extractContent: vi.fn(),
     },
     tabService: {
-      getPreloaderData: jest.fn().mockResolvedValue(null),
+      getPreloaderData: vi.fn().mockResolvedValue(null),
       confirmRemotePageMissing: deletionState.confirmRemotePageMissing,
       resetRemotePageMissingState: deletionState.resetRemotePageMissingState,
       consumeDeletionConfirmation: deletionState.consumeDeletionConfirmation,
-      resolveTabUrl: jest.fn().mockImplementation((_tabId, url) =>
+      resolveTabUrl: vi.fn().mockImplementation((_tabId, url) =>
         Promise.resolve({
           stableUrl: url,
           originalUrl: url,
@@ -113,11 +115,11 @@ export function createMockServices() {
       ),
     },
     migrationService: {
-      migrateStorageKey: jest.fn(),
-      executeContentMigration: jest.fn(),
+      migrateStorageKey: vi.fn(),
+      executeContentMigration: vi.fn(),
     },
     destinationProfileResolver: {
-      resolveProfileForSave: jest.fn().mockResolvedValue({
+      resolveProfileForSave: vi.fn().mockResolvedValue({
         id: 'default',
         name: 'Default',
         notionDataSourceId: 'db-123',

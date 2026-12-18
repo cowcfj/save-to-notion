@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ERROR_MESSAGES } from '../../../../scripts/config/shared/messages.js';
 
 const mockEnvModule = {
@@ -9,17 +9,14 @@ const mockEnvModule = {
 };
 
 const mockAccountSessionModule = {
-  getAccountProfile: jest.fn(),
-  getAccountAccessToken: jest.fn(),
-  getAccountSession: jest.fn(),
-  isAccountSessionExpired: jest.fn(),
+  getAccountProfile: vi.fn(),
+  getAccountAccessToken: vi.fn(),
+  getAccountSession: vi.fn(),
+  isAccountSessionExpired: vi.fn(),
 };
 
-await jest.unstable_mockModule('../../../../scripts/config/env/index.js', () => mockEnvModule);
-await jest.unstable_mockModule(
-  '../../../../scripts/auth/accountSession.js',
-  () => mockAccountSessionModule
-);
+await vi.doMock('../../../../scripts/config/env/index.js', () => mockEnvModule);
+await vi.doMock('../../../../scripts/auth/accountSession.js', () => mockAccountSessionModule);
 
 let checkSettings;
 let checkPageStatus;
@@ -91,17 +88,17 @@ function selectStorageKeys(storageData, keys) {
 
 function createStorageArea(storageData) {
   return {
-    get: jest.fn((keys, callback) => {
+    get: vi.fn((keys, callback) => {
       const result = selectStorageKeys(storageData, keys);
       callback?.(result);
       return Promise.resolve(result);
     }),
-    set: jest.fn((items, callback) => {
+    set: vi.fn((items, callback) => {
       Object.assign(storageData, items);
       callback?.();
       return Promise.resolve();
     }),
-    remove: jest.fn((keys, callback) => {
+    remove: vi.fn((keys, callback) => {
       const keysArray = Array.isArray(keys) ? keys : [keys];
       keysArray.forEach(key => {
         delete storageData[key];
@@ -109,7 +106,7 @@ function createStorageArea(storageData) {
       callback?.();
       return Promise.resolve();
     }),
-    clear: jest.fn(callback => {
+    clear: vi.fn(callback => {
       Object.keys(storageData).forEach(key => {
         delete storageData[key];
       });
@@ -136,16 +133,16 @@ function installNativeChromeMockIfNeeded() {
     },
     runtime: {
       id: 'mock-extension-id',
-      getURL: jest.fn(path => `chrome-extension://mock-extension-id/${path}`),
-      sendMessage: jest.fn(() => Promise.resolve({ success: true })),
+      getURL: vi.fn(path => `chrome-extension://mock-extension-id/${path}`),
+      sendMessage: vi.fn(() => Promise.resolve({ success: true })),
     },
     tabs: {
-      query: jest.fn(() => Promise.resolve([{ id: 1, url: 'https://example.com' }])),
-      create: jest.fn(createProperties => Promise.resolve({ id: 1000, ...createProperties })),
-      sendMessage: jest.fn(() => Promise.resolve({ success: true })),
+      query: vi.fn(() => Promise.resolve([{ id: 1, url: 'https://example.com' }])),
+      create: vi.fn(createProperties => Promise.resolve({ id: 1000, ...createProperties })),
+      sendMessage: vi.fn(() => Promise.resolve({ success: true })),
     },
     sidePanel: {
-      open: jest.fn(() => Promise.resolve()),
+      open: vi.fn(() => Promise.resolve()),
     },
     _clearStorage: () => {
       Object.keys(localStorageData).forEach(key => {
@@ -172,7 +169,7 @@ describe('popupActions.js', () => {
 
   const mockDelayedLocalStorageSet = () => {
     const originalSet = chrome.storage.local.set.bind(chrome.storage.local);
-    chrome.storage.local.set = jest.fn(
+    chrome.storage.local.set = vi.fn(
       items =>
         new Promise(resolve => {
           setTimeout(async () => {
@@ -253,9 +250,9 @@ describe('popupActions.js', () => {
   });
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     installNativeChromeMockIfNeeded();
-    jest.spyOn(Logger, 'warn').mockImplementation(() => {});
+    vi.spyOn(Logger, 'warn').mockImplementation(() => {});
     getAccountSession.mockResolvedValue(null);
     isAccountSessionExpired.mockReturnValue(true);
     // 確保每次測試前 storage 是空的
@@ -265,7 +262,7 @@ describe('popupActions.js', () => {
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   describe('checkSettings', () => {
@@ -387,7 +384,7 @@ describe('popupActions.js', () => {
       await setManualApiKey({ notionDataSourceId: 'sync-db-id' });
 
       const originalSet = chrome.storage.local.set.bind(chrome.storage.local);
-      chrome.storage.local.set = jest.fn().mockRejectedValueOnce(new Error('Quota exceeded'));
+      chrome.storage.local.set = vi.fn().mockRejectedValueOnce(new Error('Quota exceeded'));
 
       try {
         const result = await checkSettings();
@@ -499,7 +496,7 @@ describe('popupActions.js', () => {
         destinationProfiles: [makeDestinationProfile()],
         destinationActiveProfileId: 'default',
       });
-      const activeSpy = jest
+      const activeSpy = vi
         .spyOn(ProfileManager.prototype, 'getActiveProfile')
         .mockRejectedValueOnce(new Error('active failed'));
 
@@ -668,7 +665,7 @@ describe('popupActions.js', () => {
 
     it('對於無效 URL 應記錄脫敏後的網址', async () => {
       const url = 'https://malicious.com/callback?token=secret123&state=abc';
-      const warnSpy = jest.spyOn(Logger, 'warn');
+      const warnSpy = vi.spyOn(Logger, 'warn');
 
       await openNotionPage(url);
 
@@ -796,7 +793,7 @@ describe('popupActions.js', () => {
     });
 
     it('openAccountManagement 應打開 options advanced deep link', async () => {
-      chrome.runtime.getURL = jest.fn(path => `chrome-extension://ext_id_123/${path}`);
+      chrome.runtime.getURL = vi.fn(path => `chrome-extension://ext_id_123/${path}`);
 
       const result = await openAccountManagement();
 

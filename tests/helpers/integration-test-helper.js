@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+
 /**
  * Integration Test Helper
  * Provides shared utilities for background script integration tests
@@ -38,7 +40,7 @@ export function createEvent() {
  * Creates a mock sendResponse callback that can be awaited without polling.
  *
  * @param {number} [maxWaitMs=1500] - Maximum wait time in milliseconds
- * @returns {jest.Mock & { waitForCall: () => Promise<unknown[]> }} Mock callback with wait helper
+ * @returns {Function & { waitForCall: () => Promise<unknown[]> }} Mock callback with wait helper
  */
 export function createSendResponseWaiter(maxWaitMs = 1500) {
   let settled = false;
@@ -59,7 +61,7 @@ export function createSendResponseWaiter(maxWaitMs = 1500) {
     rejectWait(new Error(`waitForSend timeout: function was not called within ${maxWaitMs}ms`));
   }, maxWaitMs);
 
-  const sendResponse = jest.fn((...args) => {
+  const sendResponse = vi.fn((...args) => {
     if (settled) {
       return;
     }
@@ -94,14 +96,14 @@ export async function flushPromises(ticks = 3) {
 export function createMockLogger() {
   return {
     debugEnabled: false,
-    error: jest.fn(),
-    warn: jest.fn(),
-    info: jest.fn(),
-    log: jest.fn(),
-    debug: jest.fn(),
-    addLogToBuffer: jest.fn(),
-    start: jest.fn(),
-    success: jest.fn(),
+    error: vi.fn(),
+    warn: vi.fn(),
+    info: vi.fn(),
+    log: vi.fn(),
+    debug: vi.fn(),
+    addLogToBuffer: vi.fn(),
+    start: vi.fn(),
+    success: vi.fn(),
   };
 }
 
@@ -126,39 +128,39 @@ export function setupChromeMock(customStorageData = {}, customSyncStorageData = 
     runtime: {
       id: 'test-id',
       lastError: null,
-      getManifest: jest.fn(() => ({ version: '2.9.5' })),
+      getManifest: vi.fn(() => ({ version: '2.9.5' })),
       onMessage,
       onInstalled,
-      getURL: jest.fn(path => `chrome-extension://test/${path}`),
+      getURL: vi.fn(path => `chrome-extension://test/${path}`),
     },
     tabs: {
       onUpdated,
       onActivated,
       onRemoved,
-      get: jest.fn((tabId, mockCb) => {
+      get: vi.fn((tabId, mockCb) => {
         const result = { id: tabId, url: 'https://example.com' };
         mockCb?.(result);
         return Promise.resolve(result);
       }),
-      query: jest.fn().mockResolvedValue([]),
-      create: jest.fn((props, mockCb) => {
+      query: vi.fn().mockResolvedValue([]),
+      create: vi.fn((props, mockCb) => {
         const result = { id: 101, ...props };
         // Support both promise and callback
         mockCb?.(result);
         return Promise.resolve(result);
       }),
-      sendMessage: jest.fn((tabId, msg, mockCb) => {
+      sendMessage: vi.fn((tabId, msg, mockCb) => {
         const result = { success: true };
         mockCb?.(result);
         return Promise.resolve(result);
       }),
     },
     action: {
-      setBadgeText: jest.fn(),
-      setBadgeBackgroundColor: jest.fn(),
+      setBadgeText: vi.fn(),
+      setBadgeBackgroundColor: vi.fn(),
     },
     scripting: {
-      executeScript: jest.fn((opts, mockCb) => {
+      executeScript: vi.fn((opts, mockCb) => {
         const res = [{ result: undefined }];
         mockCb?.(res);
         return Promise.resolve(res);
@@ -166,7 +168,7 @@ export function setupChromeMock(customStorageData = {}, customSyncStorageData = 
     },
     storage: {
       local: {
-        get: jest.fn((keys, mockCb) => {
+        get: vi.fn((keys, mockCb) => {
           const res = {};
           if (Array.isArray(keys)) {
             keys.forEach(key => {
@@ -188,12 +190,12 @@ export function setupChromeMock(customStorageData = {}, customSyncStorageData = 
           mockCb?.(res);
           return Promise.resolve(res);
         }),
-        set: jest.fn((items, mockCb) => {
+        set: vi.fn((items, mockCb) => {
           Object.assign(storageData, items);
           mockCb?.();
           return Promise.resolve();
         }),
-        remove: jest.fn((keys, mockCb) => {
+        remove: vi.fn((keys, mockCb) => {
           (Array.isArray(keys) ? keys : [keys]).forEach(key => {
             delete storageData[key];
           });
@@ -202,7 +204,7 @@ export function setupChromeMock(customStorageData = {}, customSyncStorageData = 
         }),
       },
       sync: {
-        get: jest.fn((keys, mockCb) => {
+        get: vi.fn((keys, mockCb) => {
           const res = {};
           if (Array.isArray(keys)) {
             keys.forEach(key => {
@@ -224,12 +226,12 @@ export function setupChromeMock(customStorageData = {}, customSyncStorageData = 
           mockCb?.(res);
           return Promise.resolve(res);
         }),
-        set: jest.fn((items, mockCb) => {
+        set: vi.fn((items, mockCb) => {
           Object.assign(syncStorageData, items);
           mockCb?.();
           return Promise.resolve();
         }),
-        remove: jest.fn((keys, mockCb) => {
+        remove: vi.fn((keys, mockCb) => {
           (Array.isArray(keys) ? keys : [keys]).forEach(key => {
             delete syncStorageData[key];
           });
@@ -240,11 +242,11 @@ export function setupChromeMock(customStorageData = {}, customSyncStorageData = 
     },
     // Phase B: Alarm API mock
     alarms: {
-      create: jest.fn(() => Promise.resolve()),
-      clear: jest.fn(() => Promise.resolve(true)),
-      get: jest.fn(() => Promise.resolve(null)),
-      getAll: jest.fn(() => Promise.resolve([])),
-      clearAll: jest.fn(() => Promise.resolve(true)),
+      create: vi.fn(() => Promise.resolve()),
+      clear: vi.fn(() => Promise.resolve(true)),
+      get: vi.fn(() => Promise.resolve(null)),
+      getAll: vi.fn(() => Promise.resolve([])),
+      clearAll: vi.fn(() => Promise.resolve(true)),
       onAlarm: createEvent(),
     },
   };

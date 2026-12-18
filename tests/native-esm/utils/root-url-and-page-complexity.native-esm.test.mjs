@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, vi, test } from 'vitest';
 
 const originalAnalytics = globalThis.analytics;
 
@@ -52,8 +52,8 @@ describe('root URL and page complexity native ESM siblings', () => {
       await import('../../../scripts/utils/pageComplexityDetector.js');
     const { default: Logger } = await import('../../../scripts/utils/Logger.js');
     document.body.innerHTML = `<article class="markdown-body">${'文章正文'.repeat(1500)}</article>`;
-    const warn = jest.spyOn(Logger, 'warn').mockImplementation(() => {});
-    const callback = jest.fn(() => {
+    const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => {});
+    const callback = vi.fn(() => {
       throw new Error('候選交付失敗');
     });
     try {
@@ -122,7 +122,7 @@ describe('root URL and page complexity native ESM siblings', () => {
           <p>${'JavaScript API module import export Promise async function class object. '.repeat(
             12
           )}</p>
-          <pre><code>import { test } from '@jest/globals';</code></pre>
+          <pre><code>import { test } from 'vitest';</code></pre>
           <pre><code>export function run() { return true; }</code></pre>
           <pre><code>await import('./module.js');</code></pre>
         </article>
@@ -158,7 +158,7 @@ describe('root URL and page complexity native ESM siblings', () => {
     const { detectPageComplexity } =
       await import('../../../scripts/utils/pageComplexityDetector.js');
     document.body.textContent = ' \tGo\u3000go FUNCTION c++\n ';
-    const bodyTextSpy = jest.spyOn(document.body, 'textContent', 'get');
+    const bodyTextSpy = vi.spyOn(document.body, 'textContent', 'get');
 
     try {
       const result = detectPageComplexity(document);
@@ -356,7 +356,7 @@ describe('root URL and page complexity native ESM siblings', () => {
 
   test('pageComplexityDetector sends analytics payloads for extraction analysis', async () => {
     const { logAnalysis } = await import('../../../scripts/utils/pageComplexityDetector.js');
-    globalThis.analytics = { track: jest.fn() };
+    globalThis.analytics = { track: vi.fn() };
 
     logAnalysis(
       createComplexity({ metrics: { textLength: 1500 } }),

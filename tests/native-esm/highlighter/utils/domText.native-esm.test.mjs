@@ -1,8 +1,8 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { afterEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, describe, expect, vi, test } from 'vitest';
 import {
   getAttribute,
   getVisibleText,
@@ -23,7 +23,7 @@ import {
 } from '../../../../scripts/highlighter/utils/textSearch.js';
 
 afterEach(() => {
-  jest.useRealTimers();
+  vi.useRealTimers();
   document.body.innerHTML = '';
 });
 
@@ -80,7 +80,7 @@ describe('DOM/text native ESM diagnostics', () => {
 
   test('domStability resolves true for stable containers and false for missing containers', async () => {
     document.body.innerHTML = '<main id="root"><p>Stable</p></main>';
-    jest.useFakeTimers();
+    vi.useFakeTimers();
 
     const stable = waitForDOMStability({
       containerSelector: '#root',
@@ -88,7 +88,7 @@ describe('DOM/text native ESM diagnostics', () => {
       maxWaitMs: 100,
       initialGracePeriodMs: 0,
     });
-    await jest.advanceTimersByTimeAsync(10);
+    await vi.advanceTimersByTimeAsync(10);
     await expect(stable).resolves.toBe(true);
 
     await expect(waitForDOMStability({ containerSelector: '#missing' })).resolves.toBe(false);

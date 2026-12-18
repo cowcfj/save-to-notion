@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { importSidepanelEntrypoint, setupRequiredDomContractTest } from './sidepanel.shared.js';
 
 it('側邊欄的標題、空狀態和具名按鈕應隱藏裝飾 SVG', () => {
@@ -27,14 +27,14 @@ describe('Required DOM contract', () => {
   });
 
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   it('缺少開始標註按鈕時應立即失敗，避免以不完整 DOM 啟動 sidepanel', async () => {
     const originalAddEventListener = document.addEventListener.bind(document);
     let domContentLoadedHandler;
 
-    const addEventListenerSpy = jest
+    const addEventListenerSpy = vi
       .spyOn(document, 'addEventListener')
       .mockImplementation((eventName, listener, options) => {
         if (eventName === 'DOMContentLoaded') {

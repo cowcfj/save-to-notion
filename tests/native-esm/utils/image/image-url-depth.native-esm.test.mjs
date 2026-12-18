@@ -1,15 +1,15 @@
 /**
- * @jest-environment node
+ * @vitest-environment node
  */
 
-import { beforeAll, beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { beforeAll, beforeEach, describe, expect, vi, test } from 'vitest';
 
 const loggerMock = {
-  error: jest.fn(),
-  warn: jest.fn(),
+  error: vi.fn(),
+  warn: vi.fn(),
 };
 
-jest.unstable_mockModule('../../../../scripts/utils/Logger.js', () => ({
+vi.doMock('../../../../scripts/utils/Logger.js', () => ({
   __esModule: true,
   default: loggerMock,
   ...loggerMock,

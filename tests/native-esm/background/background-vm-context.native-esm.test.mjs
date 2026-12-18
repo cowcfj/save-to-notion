@@ -1,10 +1,10 @@
 /**
- * @jest-environment ./tests/native-esm/background/BackgroundVmEnvironment.mjs
+ * @vitest-environment ./tests/native-esm/background/VitestBackgroundVmEnvironment.mjs
  */
-import { expect, jest, test } from '@jest/globals';
+import { expect, vi, test } from 'vitest';
 import vm from 'node:vm';
-import { execFileSync } from 'node:child_process';
 import { importBackgroundEntrypoint } from './backgroundLifecycleHarness.mjs';
+import { createBackgroundVmEnvironment } from './VitestBackgroundVmEnvironment.mjs';
 
 const key = Symbol.for('notion-chrome.backgroundVmContext');
 const context = () => {
@@ -150,7 +150,7 @@ test.each([
 
 test('lifecycle: real harness rejects a bridge getter without invoking it', async () => {
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, key);
-  const getter = jest.fn(() => {
+  const getter = vi.fn(() => {
     throw new Error('unexpected bridge getter');
   });
   try {
@@ -164,99 +164,73 @@ test('lifecycle: real harness rejects a bridge getter without invoking it', asyn
   }
 });
 
-test('lifecycle: setup preserves the original error when cleanup also rejects', () => {
-  const source = `
-    import assert from 'node:assert/strict';
-    import { TestEnvironment } from 'jest-environment-jsdom';
-    import Environment from './tests/native-esm/background/BackgroundVmEnvironment.mjs';
-    const config = { projectConfig: { testEnvironmentOptions: {}, globals: {}, fakeTimers: {} } };
-    const metadata = { console, docblockPragmas: {}, testPath: 'background-vm-context' };
-    const env = new Environment(config, metadata);
-    const host = env.global;
-    const key = Symbol.for('notion-chrome.backgroundVmContext');
-    const originalSetup = TestEnvironment.prototype.setup;
-    const originalTeardown = TestEnvironment.prototype.teardown;
-    const setupError = new Error('original setup failure');
-    const cleanupError = new Error('secondary cleanup failure');
-    let cleanupCalls = 0;
-    TestEnvironment.prototype.setup = async () => { throw setupError; };
-    TestEnvironment.prototype.teardown = async function () {
-      cleanupCalls++;
-      await originalTeardown.call(this);
-      throw cleanupError;
-    };
-    try { await assert.rejects(env.setup(), error => error === setupError); }
-    finally {
-      TestEnvironment.prototype.setup = originalSetup;
-      TestEnvironment.prototype.teardown = originalTeardown;
-      if (env.getVmContext()) await env.teardown();
-    }
-    assert.equal(cleanupCalls, 1);
-    assert.equal(env.getVmContext(), null);
-    assert.equal(Object.hasOwn(host, key), false);
-  `;
-  expect(() =>
-    execFileSync(process.execPath, ['--input-type=module', '-e', source], {
-      cwd: process.cwd(),
-      timeout: 15000,
-      encoding: 'utf8',
-    })
-  ).not.toThrow();
+test('lifecycle: setup preserves the original error when cleanup also rejects', async () => {
+  const host = vm.createContext({});
+  const key = Symbol.for('notion-chrome.backgroundVmContext');
+  Object.defineProperty(host, key, { configurable: false, value: 'locked' });
+  const setupError = new TypeError(`Cannot redefine property: ${String(key)}`);
+  const cleanupError = new Error('secondary cleanup failure');
+  const teardown = vi.fn(async () => {
+    throw cleanupError;
+  });
+  const environment = createBackgroundVmEnvironment({
+    setupVM: async () => ({ getVmContext: () => host, teardown }),
+    setup: async () => {},
+  });
+
+  await expect(environment.setupVM()).rejects.toThrow(setupError.message);
+  expect(teardown).toHaveBeenCalledOnce();
+  expect(host[key]).toBe('locked');
 });
 
-test('lifecycle: real environment restores bridge descriptors and releases saved accessors', () => {
-  const source = `
-    import assert from 'node:assert/strict';
-    import { TestEnvironment } from 'jest-environment-jsdom';
-    import Environment from './tests/native-esm/background/BackgroundVmEnvironment.mjs';
-    const key = Symbol.for('notion-chrome.backgroundVmContext');
-    const config = { projectConfig: { testEnvironmentOptions: {}, globals: {}, fakeTimers: {} } };
-    const metadata = { console, docblockPragmas: {}, testPath: 'background-vm-context' };
-    for (const existing of [false, true]) {
-      const env = new Environment(config, metadata);
-      const host = env.global;
-      const old = { configurable: true, enumerable: true, writable: true, value: () => 'old' };
-      if (existing) Object.defineProperty(host, key, old);
-      await env.setup();
-      const descriptor = Object.getOwnPropertyDescriptor(host, key);
-      assert.equal(descriptor.enumerable, false);
-      assert.equal(descriptor.writable, false);
-      assert.equal(descriptor.configurable, true);
-      const accessor = host[key];
-      assert.equal(accessor(), env.getVmContext());
-      await env.teardown();
-      assert.equal(accessor(), null);
-      assert.deepEqual(Object.getOwnPropertyDescriptor(host, key), existing ? old : undefined);
-      await env.teardown();
-    }
-    const setup = TestEnvironment.prototype.setup;
-    const env = new Environment(config, metadata);
-    const host = env.global;
-    TestEnvironment.prototype.setup = async () => { throw new Error('setup failure'); };
-    try { await assert.rejects(env.setup(), /setup failure/); }
-    finally { TestEnvironment.prototype.setup = setup; }
-    assert.equal(env.getVmContext(), null);
-    assert.equal(Object.hasOwn(host, key), false);
-    const failedInstall = new Environment(config, metadata);
-    Object.defineProperty(failedInstall.global, key, { configurable: false, value: 'locked' });
-    await assert.rejects(failedInstall.setup(), /redefine property/);
-    assert.equal(failedInstall.getVmContext(), null);
-    const failedTeardown = new Environment(config, metadata);
-    const savedHost = failedTeardown.global;
-    await failedTeardown.setup();
-    const accessor = savedHost[key];
-    const teardown = TestEnvironment.prototype.teardown;
-    TestEnvironment.prototype.teardown = async function () { await teardown.call(this); throw new Error('teardown failure'); };
-    try { await assert.rejects(failedTeardown.teardown(), /teardown failure/); }
-    finally { TestEnvironment.prototype.teardown = teardown; }
-    assert.equal(Object.hasOwn(savedHost, key), false);
-    assert.equal(accessor(), null);
-  `;
-  expect(() =>
-    execFileSync(process.execPath, ['--input-type=module', '-e', source], {
-      cwd: process.cwd(),
-      timeout: 15000,
-      encoding: 'utf8',
-    })
-  ).not.toThrow();
+test('lifecycle: environment restores bridge descriptors and releases saved accessors', async () => {
+  const key = Symbol.for('notion-chrome.backgroundVmContext');
+
+  for (const existing of [false, true]) {
+    const host = vm.createContext({});
+    const old = { configurable: true, enumerable: true, writable: true, value: () => 'old' };
+    if (existing) Object.defineProperty(host, key, old);
+    const vmTeardown = vi.fn(async () => {});
+    const environment = createBackgroundVmEnvironment({
+      setupVM: async () => ({ getVmContext: () => host, teardown: vmTeardown }),
+      setup: async () => {},
+    });
+
+    const session = await environment.setupVM();
+    const descriptor = Object.getOwnPropertyDescriptor(host, key);
+    expect(descriptor).toMatchObject({ enumerable: false, writable: false, configurable: true });
+    const accessor = host[key];
+    expect(accessor()).toBe(host);
+    await session.teardown();
+    expect(accessor()).toBeNull();
+    expect(Object.getOwnPropertyDescriptor(host, key)).toEqual(existing ? old : undefined);
+    await session.teardown();
+    expect(vmTeardown).toHaveBeenCalledOnce();
+  }
+});
+
+test('lifecycle: environment restores bridge and releases accessors when teardown rejects', async () => {
+  const key = Symbol.for('notion-chrome.backgroundVmContext');
+  const host = vm.createContext({});
+  const old = { configurable: true, enumerable: true, writable: true, value: () => 'old' };
+  Object.defineProperty(host, key, old);
+  const teardownError = new Error('VM teardown failed');
+  const vmTeardown = vi.fn(async () => {
+    throw teardownError;
+  });
+  const environment = createBackgroundVmEnvironment({
+    setupVM: async () => ({ getVmContext: () => host, teardown: vmTeardown }),
+    setup: async () => {},
+  });
+
+  const session = await environment.setupVM();
+  const accessor = Object.getOwnPropertyDescriptor(host, key).value;
+  expect(accessor()).toBe(host);
+
+  await expect(session.teardown()).rejects.toBe(teardownError);
+
+  expect(Object.getOwnPropertyDescriptor(host, key)).toEqual(old);
+  expect(accessor()).toBeNull();
+  await session.teardown();
+  expect(vmTeardown).toHaveBeenCalledOnce();
 });

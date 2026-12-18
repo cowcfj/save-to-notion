@@ -1,8 +1,8 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 import * as NextJsDataResolver from '../../../../scripts/content/extractors/NextJsDataResolver.js';
 import { NEXTJS_CONFIG } from '../../../../scripts/config/shared/content.js';
 import Logger from '../../../../scripts/utils/Logger.js';
@@ -187,12 +187,12 @@ describe('NextJsDataResolver candidate search modes', () => {
 
 describe('NextJsDataResolver getPagesRouterData logging', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
-    jest.spyOn(Logger, 'warn').mockImplementation(() => {});
+    vi.clearAllMocks();
+    vi.spyOn(Logger, 'warn').mockImplementation(() => {});
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('logs structured context when __NEXT_DATA__ is empty or too large', () => {

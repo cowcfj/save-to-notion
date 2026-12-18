@@ -17,8 +17,8 @@ describe('StorageService - Highlights', () => {
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
-    jest.restoreAllMocks();
+    vi.clearAllMocks();
+    vi.restoreAllMocks();
   });
 
   describe('getHighlights', () => {
@@ -320,7 +320,7 @@ describe('StorageService - Highlights', () => {
         [`${HIGHLIGHTS_PREFIX}https://example.com/page`]: ['old_h1'],
       });
       mockStorage.local.remove.mockRejectedValue(new Error('Remove highlights failed'));
-      mockLogger.debug = jest.fn();
+      mockLogger.debug = vi.fn();
 
       await service.updateHighlights('https://example.com/page', ['h1']);
 

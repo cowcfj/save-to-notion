@@ -1,16 +1,16 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 import { StorageManager } from '../../../pages/options/StorageManager';
 import { URL_ALIAS_PREFIX } from '../../../scripts/config/shared/storage.js';
 import { UI_MESSAGES } from '../../../scripts/config/shared/messages.js';
 import Logger from '../../../scripts/utils/Logger';
 import {
-  buildChromeMock,
-  buildStorageManagerTestDom,
   installBlobPolyfill,
+  setupStorageManagerTestEnvironment,
+  teardownStorageManagerTestEnvironment,
 } from './storageManagerTestHarness.js';
 
 installBlobPolyfill();
@@ -18,36 +18,16 @@ installBlobPolyfill();
 describe('StorageManager — 使用量與健康狀態', () => {
   let storageManager = null;
   let mockGet = null;
-  let mockRemove = null;
 
   beforeEach(() => {
-    buildStorageManagerTestDom();
-
-    mockGet = jest.fn();
-    mockRemove = jest.fn((keys, cb) => cb?.());
-    globalThis.chrome = buildChromeMock(
-      mockGet,
-      jest.fn((d, cb) => cb?.()),
-      mockRemove
-    );
-    globalThis.URL.createObjectURL = jest.fn(() => 'blob:url');
-    globalThis.URL.revokeObjectURL = jest.fn();
-
-    jest.spyOn(Logger, 'info').mockImplementation(() => {});
-    jest.spyOn(Logger, 'error').mockImplementation(() => {});
-    jest.spyOn(Logger, 'warn').mockImplementation(() => {});
-    jest.spyOn(Logger, 'debug').mockImplementation(() => {});
-    jest.spyOn(Logger, 'start').mockImplementation(() => {});
-    jest.spyOn(Logger, 'success').mockImplementation(() => {});
-
-    storageManager = new StorageManager({ showStatus: jest.fn() });
-    storageManager.init();
+    ({ storageManager, mockGet } = setupStorageManagerTestEnvironment({
+      StorageManagerClass: StorageManager,
+      Logger,
+      mockGet: vi.fn(),
+    }));
   });
 
-  afterEach(() => {
-    jest.restoreAllMocks();
-    delete globalThis.chrome;
-  });
+  afterEach(teardownStorageManagerTestEnvironment);
 
   // ── updateUsageDisplay ───────────────────────────────────────────────
 
@@ -72,7 +52,7 @@ describe('StorageManager — 使用量與健康狀態', () => {
     });
 
     test('usedMB > 100 時應顯示 error 等級警告', () => {
-      const showDataStatusSpy = jest.spyOn(storageManager, 'showDataStatus');
+      const showDataStatusSpy = vi.spyOn(storageManager, 'showDataStatus');
       storageManager.updateUsageDisplay({
         total: 105 * 1024 * 1024,
         usedMB: '105.00',
@@ -90,7 +70,7 @@ describe('StorageManager — 使用量與健康狀態', () => {
     });
 
     test('usedMB > 80 (且 <= 100) 時應顯示 warning 等級警告', () => {
-      const showDataStatusSpy = jest.spyOn(storageManager, 'showDataStatus');
+      const showDataStatusSpy = vi.spyOn(storageManager, 'showDataStatus');
       storageManager.updateUsageDisplay({
         total: 85 * 1024 * 1024,
         usedMB: '85.00',
@@ -108,7 +88,7 @@ describe('StorageManager — 使用量與健康狀態', () => {
     });
 
     test('usedMB <= 50 時不應顯示警告', () => {
-      const showDataStatusSpy = jest.spyOn(storageManager, 'showDataStatus');
+      const showDataStatusSpy = vi.spyOn(storageManager, 'showDataStatus');
       storageManager.updateUsageDisplay({
         percentage: 30,
         usedMB: '30.00',
@@ -304,18 +284,12 @@ describe('StorageManager — showDataStatus', () => {
   let storageManager = null;
 
   beforeEach(() => {
-    buildStorageManagerTestDom();
-    globalThis.chrome = buildChromeMock(jest.fn((k, cb) => cb?.({})));
-    globalThis.URL.createObjectURL = jest.fn(() => 'blob:url');
-    globalThis.URL.revokeObjectURL = jest.fn();
-    storageManager = new StorageManager({ showStatus: jest.fn() });
-    storageManager.init();
+    ({ storageManager } = setupStorageManagerTestEnvironment({
+      StorageManagerClass: StorageManager,
+    }));
   });
 
-  afterEach(() => {
-    jest.clearAllMocks();
-    delete globalThis.chrome;
-  });
+  afterEach(teardownStorageManagerTestEnvironment);
 
   test('應正確顯示成功狀態與文字', () => {
     storageManager.showDataStatus('操作成功', 'success');

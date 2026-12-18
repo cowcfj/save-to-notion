@@ -1,18 +1,18 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, vi, test } from 'vitest';
 
 const loggerMock = {
-  debug: jest.fn(),
-  error: jest.fn(),
-  info: jest.fn(),
-  warn: jest.fn(),
+  debug: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  warn: vi.fn(),
 };
 
 const errorHandlerMock = {
-  logError: jest.fn(),
+  logError: vi.fn(),
 };
 
 const originalBrowserSchedulingGlobals = {
@@ -21,13 +21,13 @@ const originalBrowserSchedulingGlobals = {
   requestAnimationFrame: globalThis.requestAnimationFrame,
 };
 
-await jest.unstable_mockModule('../../../scripts/utils/Logger.js', () => ({
+await vi.doMock('../../../scripts/utils/Logger.js', () => ({
   __esModule: true,
   default: loggerMock,
   ...loggerMock,
 }));
 
-await jest.unstable_mockModule('../../../scripts/utils/ErrorHandler.js', () => ({
+await vi.doMock('../../../scripts/utils/ErrorHandler.js', () => ({
   ErrorHandler: errorHandlerMock,
 }));
 
@@ -39,9 +39,9 @@ function installChromeRuntime() {
   globalThis.chrome = {
     runtime: {
       lastError: null,
-      sendMessage: jest.fn((_message, callback) => callback?.({ ok: true })),
+      sendMessage: vi.fn((_message, callback) => callback?.({ ok: true })),
       onMessage: {
-        addListener: jest.fn(listener => listeners.push(listener)),
+        addListener: vi.fn(listener => listeners.push(listener)),
       },
     },
   };
@@ -49,7 +49,7 @@ function installChromeRuntime() {
 }
 
 async function importFreshPreloader() {
-  jest.resetModules();
+  vi.resetModules();
   await import('../../../scripts/performance/preloader.js');
 }
 
@@ -62,14 +62,8 @@ function restoreGlobalValue(key, value) {
 }
 
 function restoreBrowserSchedulingGlobals() {
-  restoreGlobalValue(
-    'requestIdleCallback',
-    originalBrowserSchedulingGlobals.requestIdleCallback
-  );
-  restoreGlobalValue(
-    'cancelIdleCallback',
-    originalBrowserSchedulingGlobals.cancelIdleCallback
-  );
+  restoreGlobalValue('requestIdleCallback', originalBrowserSchedulingGlobals.requestIdleCallback);
+  restoreGlobalValue('cancelIdleCallback', originalBrowserSchedulingGlobals.cancelIdleCallback);
   restoreGlobalValue(
     'requestAnimationFrame',
     originalBrowserSchedulingGlobals.requestAnimationFrame
@@ -108,13 +102,13 @@ function createBatchItems(count, processed) {
 beforeEach(() => {
   document.body.innerHTML = '';
   resetPreloaderGlobals();
-  jest.clearAllMocks();
-  jest.useFakeTimers();
+  vi.clearAllMocks();
+  vi.useFakeTimers();
 });
 
 afterEach(() => {
   resetPreloaderGlobals();
-  jest.useRealTimers();
+  vi.useRealTimers();
   restoreBrowserSchedulingGlobals();
 });
 
@@ -175,7 +169,7 @@ describe('preloader native ESM lifecycle depth', () => {
     );
 
     const listener = listeners[0];
-    const pingResponse = jest.fn();
+    const pingResponse = vi.fn();
     expect(listener({ action: 'PING' }, {}, pingResponse)).toBe(true);
     expect(pingResponse).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -185,16 +179,16 @@ describe('preloader native ESM lifecycle depth', () => {
       })
     );
 
-    const initResponse = jest.fn();
+    const initResponse = vi.fn();
     expect(listener({ action: 'INIT_BUNDLE' }, {}, initResponse)).toBe(true);
     expect(initResponse).toHaveBeenCalledWith({ ready: true, bufferedEvents: 1 });
 
-    const replayResponse = jest.fn();
+    const replayResponse = vi.fn();
     expect(listener({ action: 'REPLAY_BUFFERED_EVENTS' }, {}, replayResponse)).toBe(true);
     expect(replayResponse).toHaveBeenCalledWith({
       events: [expect.objectContaining({ type: 'shortcut', timestamp: expect.any(Number) })],
     });
-    expect(listener({ action: 'UNKNOWN' }, {}, jest.fn())).toBe(false);
+    expect(listener({ action: 'UNKNOWN' }, {}, vi.fn())).toBe(false);
   });
 
   test('no-ops safely without optional runtime APIs and lets ready bundle handle ping', async () => {
@@ -209,7 +203,7 @@ describe('preloader native ESM lifecycle depth', () => {
     globalThis.__NOTION_BUNDLE_READY__ = true;
     await importFreshPreloader();
 
-    expect(listeners[0]({ action: 'PING' }, {}, jest.fn())).toBe(false);
+    expect(listeners[0]({ action: 'PING' }, {}, vi.fn())).toBe(false);
   });
 });
 
@@ -222,7 +216,7 @@ describe('PerformanceOptimizer native ESM lifecycle depth', () => {
     );
 
     const wrappedBatch = batchProcess([{ src: 'x' }], image => image.src);
-    jest.advanceTimersByTime(16);
+    vi.advanceTimersByTime(16);
     await expect(wrappedBatch).resolves.toEqual(['x']);
 
     const noCacheOptimizer = new PerformanceOptimizer({ enableCache: false });
@@ -237,7 +231,7 @@ describe('PerformanceOptimizer native ESM lifecycle depth', () => {
     ).resolves.toEqual(['A', 'B']);
 
     const cleanupOptimizer = new PerformanceOptimizer({ cacheTTL: 50 });
-    const clearExpiredSpy = jest.spyOn(cleanupOptimizer, 'clearExpiredCache');
+    const clearExpiredSpy = vi.spyOn(cleanupOptimizer, 'clearExpiredCache');
     cleanupOptimizer.clearCache({ maxAge: 25 });
     expect(clearExpiredSpy).toHaveBeenCalledWith({ maxAge: 25 });
     cleanupOptimizer.clearCache();
@@ -249,7 +243,7 @@ describe('PerformanceOptimizer native ESM lifecycle depth', () => {
       expect.objectContaining({
         type: 'dom_error',
         context: 'DOM query: [[invalid',
-        originalError: expect.any(Error),
+        originalError: expect.objectContaining({ name: 'SyntaxError' }),
       })
     );
   });
@@ -296,7 +290,7 @@ describe('PerformanceOptimizer native ESM lifecycle depth', () => {
     ).toBe(false);
     expect(
       optimizer._migrateCacheItem(
-        { nodeType: 1, ownerDocument: document, matches: jest.fn(() => true) },
+        { nodeType: 1, ownerDocument: document, matches: vi.fn(() => true) },
         'article',
         Date.now()
       )
@@ -527,13 +521,13 @@ describe('PerformanceOptimizer native ESM lifecycle depth', () => {
   test('uses timer fallback for batch processing, handles processor errors, and destroy clears timers', async () => {
     const optimizer = new PerformanceOptimizer({ batchDelay: 25 });
     const success = optimizer.batchProcessImages([{ src: 'a' }], image => image.src.toUpperCase());
-    jest.advanceTimersByTime(25);
+    vi.advanceTimersByTime(25);
     await expect(success).resolves.toEqual(['A']);
 
     const failure = optimizer.batchProcessImages([{ src: 'b' }], () => {
       throw new Error('processor failed');
     });
-    jest.advanceTimersByTime(25);
+    vi.advanceTimersByTime(25);
     await expect(failure).resolves.toEqual([]);
     expect(errorHandlerMock.logError).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -547,18 +541,18 @@ describe('PerformanceOptimizer native ESM lifecycle depth', () => {
     expect(optimizer.batchTimer).not.toBeNull();
     optimizer.destroy();
     expect(optimizer.batchTimer).toBeNull();
-    jest.advanceTimersByTime(25);
+    vi.advanceTimersByTime(25);
     await expect(Promise.race([pending, Promise.resolve('still pending')])).resolves.toBe(
       'still pending'
     );
   });
 
   test('uses requestIdleCallback scheduling and retry failure metadata', async () => {
-    globalThis.requestIdleCallback = jest.fn(callback => {
+    globalThis.requestIdleCallback = vi.fn(callback => {
       callback();
       return 7;
     });
-    globalThis.cancelIdleCallback = jest.fn();
+    globalThis.cancelIdleCallback = vi.fn();
 
     const optimizer = new PerformanceOptimizer({ batchDelay: 10 });
     await expect(
@@ -586,7 +580,7 @@ describe('PerformanceOptimizer native ESM lifecycle depth', () => {
       }
     );
     await Promise.resolve();
-    jest.advanceTimersByTime(1);
+    vi.advanceTimersByTime(1);
     const { results, meta } = await retryPromise;
     expect(results).toBeNull();
     expect(meta).toEqual(
@@ -646,13 +640,13 @@ describe('PerformanceOptimizer native ESM lifecycle depth', () => {
 
   test('yields to the main thread with timeout fallback', async () => {
     const timeoutYield = PerformanceOptimizer._yieldToMain();
-    jest.advanceTimersByTime(1);
+    vi.advanceTimersByTime(1);
     await expect(timeoutYield).resolves.toBeUndefined();
   });
 
   test('processes additional batch chunks with requestAnimationFrame', () => {
     const optimizer = new PerformanceOptimizer();
-    globalThis.requestAnimationFrame = jest.fn(callback => {
+    globalThis.requestAnimationFrame = vi.fn(callback => {
       callback();
       return 1;
     });
@@ -667,9 +661,7 @@ describe('PerformanceOptimizer native ESM lifecycle depth', () => {
     const optimizer = new PerformanceOptimizer({ batchDelay: 30 });
 
     optimizer.batchTimer = 123;
-    optimizer.batchQueue = [
-      { images: [], processor: jest.fn(), resolve: jest.fn(), reject: jest.fn() },
-    ];
+    optimizer.batchQueue = [{ images: [], processor: vi.fn(), resolve: vi.fn(), reject: vi.fn() }];
     optimizer._scheduleBatchProcessing();
     expect(optimizer.batchTimer).toBe(123);
     expect(optimizer.batchQueue).toHaveLength(1);
@@ -690,12 +682,12 @@ describe('PerformanceOptimizer native ESM lifecycle depth', () => {
     const processed = [];
     optimizer._processBatchItems(createBatchItems(11, processed), performance.now());
     expect(processed).toHaveLength(10);
-    jest.advanceTimersByTime(0);
+    vi.advanceTimersByTime(0);
     expect(processed).toHaveLength(11);
   });
 
   test('yields to the main thread with requestIdleCallback', async () => {
-    globalThis.requestIdleCallback = jest.fn(callback => {
+    globalThis.requestIdleCallback = vi.fn(callback => {
       callback();
       return 9;
     });
@@ -707,7 +699,7 @@ describe('PerformanceOptimizer native ESM lifecycle depth', () => {
     const retry = await batchProcessWithRetry([1], value => value, {
       maxAttempts: 2,
       baseDelay: 0,
-      customBatchFn: jest
+      customBatchFn: vi
         .fn()
         .mockRejectedValueOnce(Object.assign(new Error('first failure'), { failedIndices: [0] }))
         .mockResolvedValueOnce([1]),

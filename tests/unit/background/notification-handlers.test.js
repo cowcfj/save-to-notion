@@ -11,32 +11,32 @@ describe('Background 通知處理器', () => {
     // 設置 Chrome API mock
     mockChrome = {
       runtime: {
-        getURL: jest.fn(),
+        getURL: vi.fn(),
         lastError: null,
       },
       tabs: {
-        create: jest.fn(),
-        sendMessage: jest.fn(),
+        create: vi.fn(),
+        sendMessage: vi.fn(),
       },
     };
     globalThis.chrome = mockChrome;
 
     // 設置 Logger mock
     mockLogger = {
-      log: jest.fn(),
-      error: jest.fn(),
-      warn: jest.fn(),
+      log: vi.fn(),
+      error: vi.fn(),
+      warn: vi.fn(),
     };
     globalThis.Logger = mockLogger;
 
     // 清除 console mock - 靜默 console.error 輸出以保持測試輸出清晰
-    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
   });
 
   afterEach(() => {
     delete globalThis.chrome;
     delete globalThis.Logger;
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   describe('showUpdateNotification 邏輯測試', () => {
@@ -121,7 +121,7 @@ describe('Background 通知處理器', () => {
     test('應該成功打開 Notion 頁面', () => {
       // Arrange
       const request = { url: 'https://notion.so/test-page' };
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const mockTab = { id: 123, url: 'https://notion.so/test-page' };
 
       mockChrome.tabs.create.mockImplementation((options, callback) => {
@@ -149,7 +149,7 @@ describe('Background 通知處理器', () => {
     test('應該處理缺少 URL 的請求', () => {
       // Arrange
       const request = {};
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       // Act
       handleOpenNotionPage(request, sendResponse);
@@ -165,7 +165,7 @@ describe('Background 通知處理器', () => {
     test('應該處理空 URL', () => {
       // Arrange
       const request = { url: '' };
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       // Act
       handleOpenNotionPage(request, sendResponse);
@@ -180,7 +180,7 @@ describe('Background 通知處理器', () => {
     test('應該處理 null URL', () => {
       // Arrange
       const request = { url: null };
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       // Act
       handleOpenNotionPage(request, sendResponse);
@@ -195,7 +195,7 @@ describe('Background 通知處理器', () => {
     test('應該處理標籤頁創建失敗', () => {
       // Arrange
       const request = { url: 'https://notion.so/test-page' };
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const error = { message: 'Permission denied' };
 
       mockChrome.runtime.lastError = error;
@@ -217,7 +217,7 @@ describe('Background 通知處理器', () => {
     test('應該處理異常錯誤', () => {
       // Arrange
       const request = { url: 'https://notion.so/test-page' };
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const error = new Error('Unexpected error');
 
       mockChrome.tabs.create.mockImplementation(() => {
@@ -245,7 +245,7 @@ describe('Background 通知處理器', () => {
 
       testUrls.forEach((url, index) => {
         const request = { url };
-        const sendResponse = jest.fn();
+        const sendResponse = vi.fn();
         const mockTab = { id: index + 1, url };
 
         mockChrome.tabs.create.mockImplementation((options, callback) => {
@@ -266,7 +266,7 @@ describe('Background 通知處理器', () => {
     test('應該處理非 Notion URL', () => {
       // Arrange
       const request = { url: 'https://google.com' };
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const mockTab = { id: 999, url: 'https://google.com' };
 
       mockChrome.tabs.create.mockImplementation((options, callback) => {
@@ -321,7 +321,7 @@ describe('Background 通知處理器', () => {
 
       // 然後打開 Notion 頁面
       const notionRequest = { url: 'https://notion.so/new-feature' };
-      const notionResponse = jest.fn();
+      const notionResponse = vi.fn();
 
       mockChrome.tabs.create.mockImplementation((options, sendTab) => {
         sendTab({ id: 200, url: options.url });

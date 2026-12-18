@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 
 export function installBlobPolyfill() {
   if (globalThis.Blob !== undefined) {
@@ -33,7 +33,7 @@ export function installBlobPolyfill() {
   };
 }
 
-export function buildStorageManagerTestDom() {
+function buildStorageManagerTestDom() {
   document.body.innerHTML = `
     <button id="export-data-button"></button>
     <button id="import-data-button"></button>
@@ -56,27 +56,27 @@ export function buildChromeMock(mockGet, mockSet, mockRemove) {
   return {
     storage: {
       local: {
-        get: mockGet ?? jest.fn(),
+        get: mockGet ?? vi.fn(),
         set:
           mockSet ??
-          jest.fn((_data, cb) => {
+          vi.fn((_data, cb) => {
             cb?.();
             return Promise.resolve();
           }),
-        remove: mockRemove ?? jest.fn(),
+        remove: mockRemove ?? vi.fn(),
       },
     },
     runtime: {
       lastError: null,
-      getManifest: jest.fn(() => ({ version: '2.0.0' })),
-      sendMessage: jest.fn(),
+      getManifest: vi.fn(() => ({ version: '2.0.0' })),
+      sendMessage: vi.fn(),
     },
   };
 }
 
 export function buildFileEvent(data) {
   const text = JSON.stringify({ data });
-  const fileLike = { text: jest.fn().mockResolvedValue(text) };
+  const fileLike = { text: vi.fn().mockResolvedValue(text) };
 
   const input = document.querySelector('#import-data-file');
   if (input) {
@@ -93,6 +93,37 @@ export function buildFileEvent(data) {
   }
 
   return { target: { files: [fileLike] } };
+}
+
+export function setupStorageManagerTestEnvironment({
+  StorageManagerClass,
+  Logger: LoggerModule = null,
+  mockGet = vi.fn((keys, cb) => cb?.({})),
+  mockSet = vi.fn((_data, cb) => {
+    cb?.();
+    return Promise.resolve();
+  }),
+  mockRemove = vi.fn((keys, cb) => cb?.()),
+} = {}) {
+  buildStorageManagerTestDom();
+  globalThis.chrome = buildChromeMock(mockGet, mockSet, mockRemove);
+  globalThis.URL.createObjectURL = vi.fn(() => 'blob:url');
+  globalThis.URL.revokeObjectURL = vi.fn();
+
+  if (LoggerModule) {
+    for (const method of ['info', 'error', 'warn', 'debug', 'start', 'success']) {
+      vi.spyOn(LoggerModule, method).mockImplementation(() => {});
+    }
+  }
+
+  const storageManager = new StorageManagerClass({ showStatus: vi.fn() });
+  storageManager.init();
+  return { storageManager, mockGet, mockSet, mockRemove };
+}
+
+export function teardownStorageManagerTestEnvironment() {
+  vi.restoreAllMocks();
+  delete globalThis.chrome;
 }
 
 export function getModeButton(storageManager, mode) {

@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
 import {
@@ -128,7 +128,7 @@ describe('DOM Utils Coverage Tests', () => {
       document.body.append(div);
 
       // Mock getBoundingClientRect
-      div.getBoundingClientRect = jest.fn(() => ({
+      div.getBoundingClientRect = vi.fn(() => ({
         top: 0,
         left: 0,
         bottom: 100,
@@ -144,7 +144,7 @@ describe('DOM Utils Coverage Tests', () => {
       const div = document.createElement('div');
       document.body.append(div);
 
-      div.getBoundingClientRect = jest.fn(() => ({
+      div.getBoundingClientRect = vi.fn(() => ({
         top: window.innerHeight + 100,
         left: 0,
         bottom: window.innerHeight + 200,
@@ -160,7 +160,7 @@ describe('DOM Utils Coverage Tests', () => {
       const div = document.createElement('div');
       document.body.append(div);
 
-      div.getBoundingClientRect = jest.fn(() => ({
+      div.getBoundingClientRect = vi.fn(() => ({
         top: 0,
         left: window.innerWidth + 100,
         bottom: 100,

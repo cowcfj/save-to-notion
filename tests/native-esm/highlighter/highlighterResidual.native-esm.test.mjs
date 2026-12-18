@@ -1,8 +1,8 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, vi, test } from 'vitest';
 
 const originalElementAnimate = Element.prototype.animate;
 const originalMatchMedia = globalThis.matchMedia;
@@ -22,41 +22,41 @@ function restoreGlobalBrowserMocks() {
 }
 
 const loggerMock = {
-  debug: jest.fn(),
-  error: jest.fn(),
-  info: jest.fn(),
-  log: jest.fn(),
-  warn: jest.fn(),
+  debug: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  log: vi.fn(),
+  warn: vi.fn(),
 };
 
 const gatewayMock = {
-  clearHighlights: jest.fn(),
-  loadHighlights: jest.fn(),
-  saveHighlights: jest.fn(),
+  clearHighlights: vi.fn(),
+  loadHighlights: vi.fn(),
+  saveHighlights: vi.fn(),
 };
 
-await jest.unstable_mockModule('../../../scripts/utils/Logger.js', () => ({
+await vi.doMock('../../../scripts/utils/Logger.js', () => ({
   default: loggerMock,
 }));
 
-await jest.unstable_mockModule('../../../scripts/utils/LogSanitizer.js', () => ({
-  sanitizeUrlForLogging: jest.fn(url => `safe:${url}`),
+await vi.doMock('../../../scripts/utils/LogSanitizer.js', () => ({
+  sanitizeUrlForLogging: vi.fn(url => `safe:${url}`),
 }));
 
-await jest.unstable_mockModule('../../../scripts/utils/urlUtils.js', () => ({
-  isSafeStableUrl: jest.fn(url => typeof url === 'string' && url.startsWith('https://')),
-  normalizeUrl: jest.fn(url => String(url || '').replace(/#.*$/, '')),
+await vi.doMock('../../../scripts/utils/urlUtils.js', () => ({
+  isSafeStableUrl: vi.fn(url => typeof url === 'string' && url.startsWith('https://')),
+  normalizeUrl: vi.fn(url => String(url || '').replace(/#.*$/, '')),
 }));
 
-await jest.unstable_mockModule('../../../scripts/utils/ApiErrorSanitizer.js', () => ({
-  sanitizeApiError: jest.fn(err => err),
+await vi.doMock('../../../scripts/utils/ApiErrorSanitizer.js', () => ({
+  sanitizeApiError: vi.fn(err => err),
 }));
 
-await jest.unstable_mockModule('../../../scripts/utils/ErrorHandler.js', () => ({
+await vi.doMock('../../../scripts/utils/ErrorHandler.js', () => ({
   ErrorHandler: {
-    handleError: jest.fn(),
-    captureException: jest.fn(),
-    formatUserMessage: jest.fn(String),
+    handleError: vi.fn(),
+    captureException: vi.fn(),
+    formatUserMessage: vi.fn(String),
   },
   ErrorTypes: {
     VALIDATION_ERROR: 'VALIDATION_ERROR',
@@ -69,7 +69,7 @@ await jest.unstable_mockModule('../../../scripts/utils/ErrorHandler.js', () => (
   },
 }));
 
-await jest.unstable_mockModule('../../../styles/ui-token-constants.js', () => ({
+await vi.doMock('../../../styles/ui-token-constants.js', () => ({
   hexToRgba: (hex, alpha) => `rgba(${hex}, ${alpha})`,
   UI_TOKENS: {
     color: {
@@ -118,30 +118,22 @@ await jest.unstable_mockModule('../../../styles/ui-token-constants.js', () => ({
   },
 }));
 
-await jest.unstable_mockModule('../../../scripts/highlighter/core/HighlightStorageGateway.js', () => ({
+await vi.doMock('../../../scripts/highlighter/core/HighlightStorageGateway.js', () => ({
   HighlightStorageGateway: gatewayMock,
 }));
 
-const { CONTENT_BRIDGE_ACTIONS } = await import(
-  '../../../scripts/config/runtimeActions/contentBridgeActions.js'
-);
-const { HIGHLIGHTER_ACTIONS } = await import(
-  '../../../scripts/config/runtimeActions/highlighterActions.js'
-);
-const { createLateStableUrlRestoreController } = await import(
-  '../../../scripts/highlighter/autoInit/lateStableUrlRestore.js'
-);
-const { createPersistentListeners } = await import(
-  '../../../scripts/highlighter/autoInit/persistentListeners.js'
-);
-const { createRailInitializationController } = await import(
-  '../../../scripts/highlighter/autoInit/railInitialization.js'
-);
-const {
-  applyResolvedStableUrl,
-  resolveStableUrlForInit,
-  waitForStableUrl,
-} = await import('../../../scripts/highlighter/autoInit/stableUrlResolution.js');
+const { CONTENT_BRIDGE_ACTIONS } =
+  await import('../../../scripts/config/runtimeActions/contentBridgeActions.js');
+const { HIGHLIGHTER_ACTIONS } =
+  await import('../../../scripts/config/runtimeActions/highlighterActions.js');
+const { createLateStableUrlRestoreController } =
+  await import('../../../scripts/highlighter/autoInit/lateStableUrlRestore.js');
+const { createPersistentListeners } =
+  await import('../../../scripts/highlighter/autoInit/persistentListeners.js');
+const { createRailInitializationController } =
+  await import('../../../scripts/highlighter/autoInit/railInitialization.js');
+const { applyResolvedStableUrl, resolveStableUrlForInit, waitForStableUrl } =
+  await import('../../../scripts/highlighter/autoInit/stableUrlResolution.js');
 const {
   deserializeRange,
   findRangeByTextContent,
@@ -150,23 +142,21 @@ const {
   validateRange,
 } = await import('../../../scripts/highlighter/core/Range.js');
 const { StyleManager } = await import('../../../scripts/highlighter/core/StyleManager.js');
-const { HighlightStorage, RestoreManager } = await import(
-  '../../../scripts/highlighter/core/HighlightStorage.js'
-);
-const { HighlightInteraction } = await import(
-  '../../../scripts/highlighter/core/HighlightInteraction.js'
-);
-const { HighlightMigration } = await import('../../../scripts/highlighter/core/HighlightMigration.js');
-const { FloatingRailStateManager, RailStates } = await import(
-  '../../../scripts/highlighter/ui/FloatingRailState.js'
-);
+const { HighlightStorage, RestoreManager } =
+  await import('../../../scripts/highlighter/core/HighlightStorage.js');
+const { HighlightInteraction } =
+  await import('../../../scripts/highlighter/core/HighlightInteraction.js');
+const { HighlightMigration } =
+  await import('../../../scripts/highlighter/core/HighlightMigration.js');
+const { FloatingRailStateManager, RailStates } =
+  await import('../../../scripts/highlighter/ui/FloatingRailState.js');
 const { Toast } = await import('../../../scripts/highlighter/ui/Toast.js');
 const { mountWindowAPI } = await import('../../../scripts/highlighter/windowAPI.js');
 
 function createListenerTarget() {
   return {
-    addListener: jest.fn(),
-    removeListener: jest.fn(),
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
   };
 }
 
@@ -178,7 +168,7 @@ async function flushPromises() {
 beforeEach(() => {
   document.body.innerHTML = '';
   document.head.innerHTML = '';
-  jest.clearAllMocks();
+  vi.clearAllMocks();
   gatewayMock.clearHighlights.mockResolvedValue(undefined);
   gatewayMock.loadHighlights.mockResolvedValue([]);
   gatewayMock.saveHighlights.mockResolvedValue(undefined);
@@ -188,13 +178,13 @@ beforeEach(() => {
   delete globalThis.HighlighterV2;
   delete globalThis.notionHighlighter;
   delete globalThis.__NOTION_STABLE_URL__;
-  globalThis.normalizeUrl = jest.fn(url => String(url || '').replace(/#.*$/, ''));
+  globalThis.normalizeUrl = vi.fn(url => String(url || '').replace(/#.*$/, ''));
   localStorage.clear();
   sessionStorage.clear();
 });
 
 afterEach(() => {
-  jest.useRealTimers();
+  vi.useRealTimers();
   delete globalThis.chrome;
   delete globalThis.CSS;
   delete globalThis.Highlight;
@@ -207,7 +197,7 @@ afterEach(() => {
 
 describe('highlighter residual native ESM diagnostics', () => {
   test('autoInit controllers route stable URL, persistent messages, and rail readiness', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     const runtimeTarget = createListenerTarget();
     const storageTarget = createListenerTarget();
     const globalScope = {
@@ -216,13 +206,13 @@ describe('highlighter residual native ESM diagnostics', () => {
         storage: { onChanged: storageTarget },
       },
       HighlighterV2: {
-        manager: { getCount: jest.fn(() => 0), updateStyleMode: jest.fn() },
-        restoreManager: { restore: jest.fn().mockResolvedValue(undefined) },
+        manager: { getCount: vi.fn(() => 0), updateStyleMode: vi.fn() },
+        restoreManager: { restore: vi.fn().mockResolvedValue(undefined) },
       },
     };
 
     const lateRestore = createLateStableUrlRestoreController({ globalScope, logger: loggerMock });
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
     expect(
       lateRestore.handleSetStableUrl({ stableUrl: 'https://example.com/stable' }, sendResponse)
     ).toBe(true);
@@ -234,7 +224,7 @@ describe('highlighter residual native ESM diagnostics', () => {
     const listeners = createPersistentListeners({
       globalScope,
       getStableUrl: () => globalScope.__NOTION_STABLE_URL__,
-      onLegacyShowToolbar: jest.fn(response => response({ success: true })),
+      onLegacyShowToolbar: vi.fn(response => response({ success: true })),
       onSetStableUrl: lateRestore.handleSetStableUrl,
     });
     listeners.register();
@@ -243,9 +233,9 @@ describe('highlighter residual native ESM diagnostics', () => {
       persistentMessageHandler({ action: CONTENT_BRIDGE_ACTIONS.GET_STABLE_URL }, {}, sendResponse)
     ).toBe(true);
     expect(sendResponse).toHaveBeenLastCalledWith({ stableUrl: 'https://example.com/stable' });
-    expect(persistentMessageHandler({ action: HIGHLIGHTER_ACTIONS.SHOW_TOOLBAR }, {}, sendResponse)).toBe(
-      true
-    );
+    expect(
+      persistentMessageHandler({ action: HIGHLIGHTER_ACTIONS.SHOW_TOOLBAR }, {}, sendResponse)
+    ).toBe(true);
     const storageHandler = storageTarget.addListener.mock.calls[0][0];
     storageHandler({ highlightStyle: { newValue: 'underline' } }, 'sync');
     expect(globalScope.HighlighterV2.manager.updateStyleMode).toHaveBeenCalledWith('underline');
@@ -258,7 +248,7 @@ describe('highlighter residual native ESM diagnostics', () => {
       contentBridgeActions: CONTENT_BRIDGE_ACTIONS,
       logger: loggerMock,
     });
-    jest.advanceTimersByTime(20);
+    vi.advanceTimersByTime(20);
     await expect(waitPromise).resolves.toBeNull();
 
     await expect(
@@ -289,7 +279,8 @@ describe('highlighter residual native ESM diagnostics', () => {
   });
 
   test('core modules serialize ranges, manage styles, storage, interaction, and migration helpers', async () => {
-    document.body.innerHTML = '<main><p id="a">Prefix Native ESM suffix</p><p>Second paragraph</p></main>';
+    document.body.innerHTML =
+      '<main><p id="a">Prefix Native ESM suffix</p><p>Second paragraph</p></main>';
     const textNode = document.querySelector('#a').firstChild;
     const range = document.createRange();
     range.setStart(textNode, 7);
@@ -298,21 +289,23 @@ describe('highlighter residual native ESM diagnostics', () => {
     const serialized = serializeRange(range);
     expect(serialized.prefix).toContain('Prefix');
     expect(deserializeRange(serialized, 'Native ESM').toString()).toBe('Native ESM');
-    await expect(restoreRangeWithRetry(serialized, 'Native ESM')).resolves.toEqual(expect.any(Range));
+    await expect(restoreRangeWithRetry(serialized, 'Native ESM')).resolves.toEqual(
+      expect.any(Range)
+    );
     expect(findRangeByTextContent('Second paragraph').toString()).toBe('Second paragraph');
     expect(validateRange(range, 'Native ESM')).toBe(true);
 
     globalThis.chrome = { runtime: { id: 'native-esm-test' } };
     globalThis.CSS = { highlights: new Map() };
     globalThis.Highlight = function Highlight() {
-      this.clear = jest.fn();
+      this.clear = vi.fn();
     };
     globalThis.Highlight.toString = () => 'function Highlight() { [native code] }';
     const styleManager = new StyleManager({ styleMode: 'text' });
     styleManager.initialize();
-    expect(document.querySelector('#notion-highlight-styles-native-esm-test').textContent).toContain(
-      '::highlight(notion-native-esm-test-yellow)'
-    );
+    expect(
+      document.querySelector('#notion-highlight-styles-native-esm-test').textContent
+    ).toContain('::highlight(notion-native-esm-test-yellow)');
     styleManager.updateMode('underline');
     expect(styleManager.getStyleMode()).toBe('underline');
     styleManager.clearAllHighlights();
@@ -320,11 +313,14 @@ describe('highlighter residual native ESM diagnostics', () => {
     expect(globalThis.CSS.highlights.size).toBe(0);
 
     const manager = {
-      clearAll: jest.fn(),
+      clearAll: vi.fn(),
       highlights: new Map([
-        ['h1', { color: 'yellow', id: 'h1', rangeInfo: serialized, text: 'Native ESM', timestamp: 1 }],
+        [
+          'h1',
+          { color: 'yellow', id: 'h1', rangeInfo: serialized, text: 'Native ESM', timestamp: 1 },
+        ],
       ]),
-      restoreLocalHighlight: jest.fn().mockResolvedValue(true),
+      restoreLocalHighlight: vi.fn().mockResolvedValue(true),
     };
     globalThis.__NOTION_STABLE_URL__ = 'https://example.com/article';
     const storage = new HighlightStorage(manager);
@@ -333,9 +329,9 @@ describe('highlighter residual native ESM diagnostics', () => {
       'https://example.com/article',
       expect.objectContaining({ highlights: [expect.objectContaining({ id: 'h1' })] })
     );
-    gatewayMock.loadHighlights.mockResolvedValueOnce([]).mockResolvedValueOnce([
-      { color: 'blue', id: 'h2', text: 'fallback', timestamp: 2 },
-    ]);
+    gatewayMock.loadHighlights
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ color: 'blue', id: 'h2', text: 'fallback', timestamp: 2 }]);
     globalThis.__NOTION_STABLE_URL__ = 'https://example.com/stable';
     await expect(storage.restore()).resolves.toBe(true);
     expect(manager.clearAll).toHaveBeenCalledWith({ skipStorage: true });
@@ -346,11 +342,19 @@ describe('highlighter residual native ESM diagnostics', () => {
       highlights: new Map([
         ['h1', { range: { getClientRects: () => [{ bottom: 20, left: 0, right: 30, top: 0 }] } }],
       ]),
-      removeHighlight: jest.fn(),
+      removeHighlight: vi.fn(),
     });
-    const clickEvent = { clientX: 10, clientY: 10, ctrlKey: true, preventDefault: jest.fn(), stopPropagation: jest.fn() };
+    const clickEvent = {
+      clientX: 10,
+      clientY: 10,
+      ctrlKey: true,
+      preventDefault: vi.fn(),
+      stopPropagation: vi.fn(),
+    };
     expect(interaction.handleClick(clickEvent)).toBe(true);
-    expect(HighlightInteraction.isPointInRect({ bottom: 1, left: 0, right: 1, top: 0 }, 1, 1)).toBe(true);
+    expect(HighlightInteraction.isPointInRect({ bottom: 1, left: 0, right: 1, top: 0 }, 1, 1)).toBe(
+      true
+    );
 
     localStorage.setItem('highlights_https://example.com/article', JSON.stringify(['Native ESM']));
     expect(HighlightMigration._tryParseHighlightArray('["Native ESM"]')).toEqual(['Native ESM']);
@@ -363,8 +367,8 @@ describe('highlighter residual native ESM diagnostics', () => {
   });
 
   test('ui state, toast, and window API execute under native ESM jsdom', () => {
-    jest.useFakeTimers();
-    const listener = jest.fn();
+    vi.useFakeTimers();
+    const listener = vi.fn();
     const state = new FloatingRailStateManager();
     state.addListener(listener);
     state.initialize();
@@ -378,7 +382,7 @@ describe('highlighter residual native ESM diagnostics', () => {
 
     const toast = new Toast();
     toast.show('HIGHLIGHT_DELETED', { durationMs: 50, level: 'warning' });
-    jest.advanceTimersByTime(0);
+    vi.advanceTimersByTime(0);
     expect(toast.container.classList.contains('toast--visible')).toBe(true);
     toast.show('UNKNOWN_KEY', { customMessage: '自訂訊息', durationMs: 50 });
     expect(toast.container.textContent).toContain('自訂訊息');
@@ -388,13 +392,13 @@ describe('highlighter residual native ESM diagnostics', () => {
     expect(document.querySelector('#notion-toast-host')).toBeNull();
 
     const manager = {
-      clearAll: jest.fn(),
-      collectHighlightsForNotion: jest.fn(() => [{ id: 'h1' }]),
-      getCount: jest.fn(() => 1),
+      clearAll: vi.fn(),
+      collectHighlightsForNotion: vi.fn(() => [{ id: 'h1' }]),
+      getCount: vi.fn(() => 1),
     };
-    const restoreManager = { restore: jest.fn() };
+    const restoreManager = { restore: vi.fn() };
     mountWindowAPI({
-      fns: { init: jest.fn(() => manager) },
+      fns: { init: vi.fn(() => manager) },
       manager,
       storage: restoreManager,
       toast,
@@ -405,9 +409,9 @@ describe('highlighter residual native ESM diagnostics', () => {
     globalThis.clearPageHighlights();
     expect(manager.clearAll).toHaveBeenCalledWith({ skipStorage: true });
     globalThis.HighlighterV2.rail = {
-      hide: jest.fn(),
+      hide: vi.fn(),
       host: { style: { display: 'block' } },
-      show: jest.fn(),
+      show: vi.fn(),
       stateManager: { currentState: RailStates.EXPANDED },
     };
     expect(globalThis.notionHighlighter.isActive()).toBe(true);
@@ -417,46 +421,48 @@ describe('highlighter residual native ESM diagnostics', () => {
 
   test('highlighter UI elements (FloatingRail, Container, Animations, styles) execute under native ESM jsdom', async () => {
     // Mock Element.prototype.animate to prevent jsdom crashes
-    Element.prototype.animate = Element.prototype.animate || jest.fn(() => ({
-      finished: Promise.resolve(),
-      cancel: jest.fn(),
-    }));
+    Element.prototype.animate =
+      Element.prototype.animate ||
+      vi.fn(() => ({
+        finished: Promise.resolve(),
+        cancel: vi.fn(),
+      }));
 
     // Mock matchMedia
-    globalThis.matchMedia = globalThis.matchMedia || jest.fn(() => ({
-      matches: false,
-    }));
+    globalThis.matchMedia =
+      globalThis.matchMedia ||
+      vi.fn(() => ({
+        matches: false,
+      }));
 
     // Setup global chrome mock
     globalThis.chrome = {
       storage: {
         sync: {
-          get: jest.fn(async () => ({})),
-          onChanged: { addListener: jest.fn() },
+          get: vi.fn(async () => ({})),
+          onChanged: { addListener: vi.fn() },
         },
         local: {
-          get: jest.fn(async () => ({})),
+          get: vi.fn(async () => ({})),
         },
-        onChanged: { addListener: jest.fn() },
+        onChanged: { addListener: vi.fn() },
       },
       runtime: {
         id: 'test',
-        sendMessage: jest.fn(async () => ({})),
-        onMessage: { addListener: jest.fn() },
+        sendMessage: vi.fn(async () => ({})),
+        onMessage: { addListener: vi.fn() },
       },
     };
 
     // 1. styles
-    const { getRailThemeVars, getFloatingRailCSS } = await import(
-      '../../../scripts/highlighter/ui/styles/floatingRailStyles.js'
-    );
+    const { getRailThemeVars, getFloatingRailCSS } =
+      await import('../../../scripts/highlighter/ui/styles/floatingRailStyles.js');
     expect(getRailThemeVars()).toContain(':host');
     expect(getFloatingRailCSS()).toContain(':host');
 
     // 2. Animations
-    const { playLaunchAnimation, playFailAnimation, playFireworkAnimation } = await import(
-      '../../../scripts/highlighter/ui/FloatingRailAnimations.js'
-    );
+    const { playLaunchAnimation, playFailAnimation, playFireworkAnimation } =
+      await import('../../../scripts/highlighter/ui/FloatingRailAnimations.js');
     const btn = document.createElement('button');
     const anim = playLaunchAnimation(btn);
     expect(anim).toBeDefined();
@@ -469,17 +475,16 @@ describe('highlighter residual native ESM diagnostics', () => {
     await playFireworkAnimation(btn);
 
     // 3. Container
-    const { createFloatingRailContainer } = await import(
-      '../../../scripts/highlighter/ui/components/FloatingRailContainer.js'
-    );
+    const { createFloatingRailContainer } =
+      await import('../../../scripts/highlighter/ui/components/FloatingRailContainer.js');
     const container = createFloatingRailContainer();
     expect(container.className).toContain('rail-container');
 
     // 4. FloatingRail 主類別
     const { FloatingRail } = await import('../../../scripts/highlighter/ui/FloatingRail.js');
     const mockManager = {
-      collectHighlightsForNotion: jest.fn(() => []),
-      handleDocumentClick: jest.fn(),
+      collectHighlightsForNotion: vi.fn(() => []),
+      handleDocumentClick: vi.fn(),
     };
 
     const rail = new FloatingRail(mockManager);
@@ -501,17 +506,17 @@ describe('highlighter residual native ESM diagnostics', () => {
     rail.setColor('blue');
 
     // 5. FloatingRailRuntime
-    const { checkPageStatus, savePageFromRail, syncHighlights, openSidePanel } = await import(
-      '../../../scripts/highlighter/ui/FloatingRailRuntime.js'
-    );
-    globalThis.chrome.runtime.sendMessage = jest.fn(async () => ({ success: true }));
+    const { checkPageStatus, savePageFromRail, syncHighlights, openSidePanel } =
+      await import('../../../scripts/highlighter/ui/FloatingRailRuntime.js');
+    globalThis.chrome.runtime.sendMessage = vi.fn(async () => ({ success: true }));
     await expect(checkPageStatus()).resolves.toEqual({ success: true });
     await expect(savePageFromRail()).resolves.toEqual({ success: true });
     await expect(syncHighlights([])).resolves.toEqual({ success: true });
     await expect(openSidePanel()).resolves.toEqual({ success: true });
 
     // 6. index.js setup
-    const { setupHighlighter, initHighlighter } = await import('../../../scripts/highlighter/index.js');
+    const { setupHighlighter, initHighlighter } =
+      await import('../../../scripts/highlighter/index.js');
     const h = initHighlighter({ skipRestore: true });
     expect(h).toBeDefined();
 

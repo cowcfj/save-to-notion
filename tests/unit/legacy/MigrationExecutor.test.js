@@ -4,18 +4,20 @@
  * Tests for migration executor static methods and pure logic
  */
 
+import { vi } from 'vitest';
+
 let MigrationExecutor = null;
 let MigrationPhase = null;
 
 const loggerMock = {
-  log: jest.fn(),
-  info: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
+  log: vi.fn(),
+  info: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
 };
 
 const colorMock = {
-  convertBgColorToName: jest.fn(bgColor => {
+  convertBgColorToName: vi.fn(bgColor => {
     const colorMap = {
       'rgb(255, 243, 205)': 'yellow',
       '#fff3cd': 'yellow',
@@ -27,18 +29,17 @@ const colorMock = {
 };
 
 const urlUtilsMock = {
-  normalizeUrl: jest.fn(url => url),
+  normalizeUrl: vi.fn(url => url),
 };
 
-jest.unstable_mockModule('../../../scripts/utils/Logger.js', () => ({
-  __esModule: true,
+vi.doMock('../../../scripts/utils/Logger.js', () => ({
   default: loggerMock,
   ...loggerMock,
 }));
 
-jest.unstable_mockModule('../../../scripts/highlighter/utils/color.js', () => colorMock);
+vi.doMock('../../../scripts/highlighter/utils/color.js', () => colorMock);
 
-jest.unstable_mockModule('../../../scripts/utils/urlUtils.js', () => urlUtilsMock);
+vi.doMock('../../../scripts/utils/urlUtils.js', () => urlUtilsMock);
 
 beforeAll(async () => {
   ({ MigrationExecutor, MigrationPhase } =
@@ -159,9 +160,9 @@ describe('MigrationExecutor Extended', () => {
     mockChrome = {
       storage: {
         local: {
-          get: jest.fn(() => Promise.resolve({})),
-          set: jest.fn(() => Promise.resolve()),
-          remove: jest.fn(() => Promise.resolve()),
+          get: vi.fn(() => Promise.resolve({})),
+          set: vi.fn(() => Promise.resolve()),
+          remove: vi.fn(() => Promise.resolve()),
         },
       },
     };
@@ -172,8 +173,8 @@ describe('MigrationExecutor Extended', () => {
 
     // Mock HighlightManager
     mockHighlightManager = {
-      addHighlight: jest.fn(() => 'mock-highlight-id'),
-      getCount: jest.fn(() => 3),
+      addHighlight: vi.fn(() => 'mock-highlight-id'),
+      getCount: vi.fn(() => 3),
     };
 
     // Note: window.location is already mocked by jsdom
@@ -183,7 +184,7 @@ describe('MigrationExecutor Extended', () => {
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     document.body.innerHTML = '';
     delete globalThis.CSS;
   });

@@ -1,17 +1,17 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { afterEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, describe, expect, vi, test } from 'vitest';
 
-await jest.unstable_mockModule('../../../../scripts/utils/Logger.js', () => ({
+await vi.doMock('../../../../scripts/utils/Logger.js', () => ({
   default: {
-    error: jest.fn(),
-    warn: jest.fn(),
+    error: vi.fn(),
+    warn: vi.fn(),
   },
 }));
 
-await jest.unstable_mockModule('../../../../scripts/utils/LogSanitizer.js', () => ({
+await vi.doMock('../../../../scripts/utils/LogSanitizer.js', () => ({
   LogSanitizer: {
     _sanitizeString: String,
   },
@@ -80,7 +80,7 @@ describe('image pipeline native ESM diagnostics', () => {
     );
 
     globalThis.SrcsetParser = {
-      parse: jest.fn(() => 'https://example.com/images/parser.jpg'),
+      parse: vi.fn(() => 'https://example.com/images/parser.jpg'),
     };
     expect(parseWithSrcsetParser('ignored.jpg 1x')).toBe('https://example.com/images/parser.jpg');
     expect(validateSrcsetUrl('https://example.com/images/parser.jpg')).toBe(

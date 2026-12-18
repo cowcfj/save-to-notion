@@ -49,7 +49,7 @@ describe('StorageService - Notion State', () => {
     });
 
   const mockClearNotionStateSequence = (...results) => {
-    const clearSpy = jest.spyOn(service, 'clearNotionState');
+    const clearSpy = vi.spyOn(service, 'clearNotionState');
     results.forEach(result => {
       if (result instanceof Error) {
         clearSpy.mockRejectedValueOnce(result);
@@ -82,8 +82,8 @@ describe('StorageService - Notion State', () => {
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
-    jest.restoreAllMocks();
+    vi.clearAllMocks();
+    vi.restoreAllMocks();
   });
 
   describe('clearNotionState', () => {

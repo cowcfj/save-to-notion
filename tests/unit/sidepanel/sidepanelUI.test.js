@@ -4,7 +4,7 @@
  * 測試所有純 UI 函數的 DOM 行為，不需要 mock Chrome API。
  */
 
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   getElements,
   extractDomain,
@@ -96,8 +96,8 @@ function appendPageCardsForTest({
 } = {}) {
   const elements = getElements();
   const resolvedCallbacks = {
-    onOpen: jest.fn(),
-    onDelete: jest.fn(),
+    onOpen: vi.fn(),
+    onDelete: vi.fn(),
     ...callbacks,
   };
 
@@ -120,7 +120,7 @@ describe('sidepanelUI', () => {
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     delete globalThis.chrome;
   });
 
@@ -296,7 +296,7 @@ describe('sidepanelUI', () => {
         { id: '1', text: 'Hi', color: 'yellow' },
         { id: '2', text: 'Bye', color: 'green' },
       ];
-      const onDelete = jest.fn();
+      const onDelete = vi.fn();
 
       renderList(elements, highlights, 'highlights_https://test.com', onDelete);
 
@@ -307,7 +307,7 @@ describe('sidepanelUI', () => {
       const elements = getElements();
       const highlights = [{ id: 'hl-1', text: 'Delete me', color: 'red' }];
       const storageKey = 'highlights_https://test.com';
-      const onDelete = jest.fn();
+      const onDelete = vi.fn();
 
       renderList(elements, highlights, storageKey, onDelete);
 
@@ -319,14 +319,14 @@ describe('sidepanelUI', () => {
 
     it('應正確設定顏色指示條的背景顏色', () => {
       const elements = getElements();
-      renderList(elements, [{ id: '1', text: 'test', color: 'blue' }], 'key', jest.fn());
+      renderList(elements, [{ id: '1', text: 'test', color: 'blue' }], 'key', vi.fn());
       const indicator = elements.highlightsList.querySelector('.highlight-color-indicator');
       expect(indicator.style.backgroundColor).toBe('rgb(147, 197, 253)');
     });
 
     it('遇到非法顏色時應回退為 yellow 背景色', () => {
       const elements = getElements();
-      renderList(elements, [{ id: '1', text: 'legacy', color: 'purple' }], 'key', jest.fn());
+      renderList(elements, [{ id: '1', text: 'legacy', color: 'purple' }], 'key', vi.fn());
       const indicator = elements.highlightsList.querySelector('.highlight-color-indicator');
 
       expect(indicator.style.backgroundColor).toBe('rgb(253, 224, 71)');
@@ -335,7 +335,7 @@ describe('sidepanelUI', () => {
     it('多筆標註應重用同一份 computed style 結果，避免重複讀取 root style', () => {
       const elements = getElements();
       const originalGetComputedStyle = globalThis.getComputedStyle;
-      const getPropertyValue = jest.fn(token => {
+      const getPropertyValue = vi.fn(token => {
         const colors = {
           '--hl-yellow': '#fde047',
           '--hl-green': '#86efac',
@@ -346,7 +346,7 @@ describe('sidepanelUI', () => {
         return colors[token] || '';
       });
 
-      globalThis.getComputedStyle = jest.fn(() => ({ getPropertyValue }));
+      globalThis.getComputedStyle = vi.fn(() => ({ getPropertyValue }));
 
       try {
         renderList(
@@ -357,7 +357,7 @@ describe('sidepanelUI', () => {
             { id: '3', text: 'Three', color: 'red' },
           ],
           'key',
-          jest.fn()
+          vi.fn()
         );
 
         expect(globalThis.getComputedStyle).toHaveBeenCalledTimes(1);
@@ -437,8 +437,8 @@ describe('sidepanelUI', () => {
         startIndex: 0,
         count: 1,
         callbacks: {
-          onOpen: jest.fn(),
-          onDelete: jest.fn(),
+          onOpen: vi.fn(),
+          onDelete: vi.fn(),
         },
       });
 
@@ -480,7 +480,7 @@ describe('sidepanelUI', () => {
     });
 
     it('點擊開啟按鈕應呼叫 onOpen 回調', () => {
-      const onOpen = jest.fn();
+      const onOpen = vi.fn();
 
       const { elements } = appendPageCardsForTest({
         callbacks: {
@@ -495,7 +495,7 @@ describe('sidepanelUI', () => {
     });
 
     it('點擊刪除按鈕應呼叫 onDelete 回調並傳入正確參數', () => {
-      const onDelete = jest.fn();
+      const onDelete = vi.fn();
 
       const { elements } = appendPageCardsForTest({
         callbacks: {
@@ -542,8 +542,8 @@ describe('sidepanelUI', () => {
           startIndex: 0,
           count: 1,
           callbacks: {
-            onOpen: jest.fn(),
-            onDelete: jest.fn(),
+            onOpen: vi.fn(),
+            onDelete: vi.fn(),
           },
         })
       ).not.toThrow();

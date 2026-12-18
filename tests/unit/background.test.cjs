@@ -1,398 +1,37 @@
 /**
- * @jest-environment ./tests/native-esm/background/BackgroundVmEnvironment.mjs
+ * @vitest-environment ./tests/native-esm/background/VitestBackgroundVmEnvironment.mjs
  */
 /**
  * Background Script Lifecycle Tests
  */
 
-// Mock all dependencies FIRST before requiring the module
-const mockLogger = {
-  ready: jest.fn(),
-  success: jest.fn(),
-  info: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
-};
-
-jest.doMock('../../scripts/utils/Logger.js', () => ({
-  __esModule: true,
-  default: mockLogger,
-  ready: mockLogger.ready,
-  success: mockLogger.success,
-  info: mockLogger.info,
-  warn: mockLogger.warn,
-  error: mockLogger.error,
-}));
-
-jest.doMock('../../scripts/utils/urlUtils.js', () => ({
-  normalizeUrl: jest.fn(),
-  computeStableUrl: jest.fn(),
-}));
-
-jest.doMock('../../scripts/config/shared/core.js', () => ({
-  TAB_SERVICE: { LOADING_TIMEOUT_MS: 1000 },
-}));
-
-// Mock Services - return objects with setupListeners
-const mockServiceInstance = {
-  setupListeners: jest.fn(),
-  getConfig: jest.fn().mockResolvedValue({}),
-  getSavedPageData: jest.fn(),
-  clearPageState: jest.fn(),
-  setSavedPageData: jest.fn(),
-  checkPageExists: jest.fn(),
-  savePageDataAndHighlights: jest.fn().mockResolvedValue({}),
-  updateHighlights: jest.fn().mockResolvedValue({}),
-};
-
-jest.doMock('../../scripts/background/services/StorageService.js', () => ({
-  StorageService: jest.fn().mockImplementation(() => mockServiceInstance),
-}));
-
-jest.doMock('../../scripts/background/services/NotionService.js', () => ({
-  NotionService: jest.fn().mockImplementation(() => mockServiceInstance),
-}));
-
-jest.doMock('../../scripts/background/services/InjectionService.js', () => ({
-  InjectionService: jest.fn().mockImplementation(() => mockServiceInstance),
-  isRestrictedInjectionUrl: jest.fn(),
-  isRecoverableInjectionError: jest.fn(),
-}));
-
-jest.doMock('../../scripts/background/services/PageContentService.js', () => ({
-  PageContentService: jest.fn().mockImplementation(() => mockServiceInstance),
-}));
-
-jest.doMock('../../scripts/background/services/TabService.js', () => ({
-  TabService: jest.fn().mockImplementation(() => mockServiceInstance),
-}));
-
-jest.doMock('../../scripts/background/services/MigrationService.js', () => ({
-  MigrationService: jest.fn().mockImplementation(() => mockServiceInstance),
-}));
-
-// Mock Handlers
-jest.doMock('../../scripts/background/handlers/MessageHandler.js', () => ({
-  MessageHandler: jest.fn().mockImplementation(() => ({
-    registerAll: jest.fn(),
-    setupListener: jest.fn(),
-  })),
-}));
-
-jest.doMock('../../scripts/background/handlers/saveHandlers.js', () => ({
-  createSaveHandlers: jest.fn().mockReturnValue({}),
-}));
-jest.doMock('../../scripts/background/handlers/highlightHandlers.js', () => ({
-  createHighlightHandlers: jest.fn().mockReturnValue({}),
-}));
-jest.doMock('../../scripts/background/handlers/migrationHandlers.js', () => ({
-  createMigrationHandlers: jest.fn().mockReturnValue({}),
-}));
-jest.doMock('../../scripts/background/handlers/logHandlers.js', () => ({
-  createLogHandlers: jest.fn().mockReturnValue({}),
-}));
-jest.doMock('../../scripts/background/handlers/notionHandlers.js', () => ({
-  createNotionHandlers: jest.fn().mockReturnValue({}),
-}));
-jest.doMock('../../scripts/background/handlers/accountAuthHandler.js', () => ({
-  createAccountAuthHandler: jest.fn().mockReturnValue({
-    setupListeners: jest.fn(),
-  }),
-}));
-
-// Phase B: mock markDriveDirty 以避免 dirty tracking wrapper 污染 storageService mock
-jest.doMock('../../scripts/auth/driveClient.js', () => ({
-  DRIVE_SYNC_FREQUENCIES: ['off', 'daily', 'weekly', 'monthly'],
-  DRIVE_SYNC_STORAGE_KEYS: { FREQUENCY: 'frequency' },
-  markDriveDirty: jest.fn().mockResolvedValue(undefined),
-}));
-
-jest.doMock('../../scripts/background/handlers/driveAutoSync.js', () => ({
-  runAutoUpload: jest.fn().mockResolvedValue(undefined),
-}));
-
-jest.doMock('../../scripts/background/handlers/driveAlarmScheduler.js', () => ({
-  DRIVE_AUTO_SYNC_ALARM: 'drive-auto-sync',
-  FREQUENCY_PERIOD_MINUTES: { daily: 1440, weekly: 10_080, monthly: 43_200 },
-  setupDriveAlarm: jest.fn().mockResolvedValue(undefined),
-}));
-
-const loadBackgroundLifecycleSurfaceModule = () =>
-  require('../../scripts/background/backgroundLifecycleTestSurface.js');
-const isNativeDefaultRuntime = () =>
-  (process.env.NODE_OPTIONS ?? '').includes('--experimental-vm-modules');
-const BACKGROUND_ENTRYPOINT_PATH = '../../scripts/background.js';
-let nativeBackgroundMocksRegistered = false;
-let nativeRunAutoUploadMock = jest.fn().mockResolvedValue(undefined);
-const nativeSetupDriveAlarmMock = jest.fn().mockResolvedValue(undefined);
-const nativeMarkDriveDirtyMock = jest.fn().mockResolvedValue(undefined);
-
-async function registerNativeBackgroundEntrypointMocks() {
-  if (nativeBackgroundMocksRegistered || !isNativeDefaultRuntime()) {
-    return;
-  }
-
-  await jest.unstable_mockModule('../../scripts/utils/Logger.js', () => ({
-    __esModule: true,
-    default: mockLogger,
-    ...mockLogger,
-  }));
-  await jest.unstable_mockModule('../../scripts/utils/urlUtils.js', () => ({
-    __esModule: true,
-    normalizeUrl: jest.fn(url => url),
-    computeStableUrl: jest.fn(url => url),
-  }));
-  await jest.unstable_mockModule('../../scripts/utils/notionAuth.js', () => ({
-    getActiveNotionToken: jest.fn().mockResolvedValue({ token: 'test-oauth-token' }),
-  }));
-  await jest.unstable_mockModule('../../scripts/config/shared/core.js', () => ({
-    TAB_SERVICE: { LOADING_TIMEOUT_MS: 1000 },
-  }));
-
-  await jest.unstable_mockModule('../../scripts/background/services/StorageService.js', () => ({
-    StorageService: jest
-      .fn()
-      .mockImplementation(
-        () => globalThis.__backgroundTestStorageServiceInstance ?? mockServiceInstance
-      ),
-  }));
-  await jest.unstable_mockModule('../../scripts/background/services/NotionService.js', () => ({
-    NotionService: jest
-      .fn()
-      .mockImplementation(
-        () => globalThis.__backgroundTestNotionServiceInstance ?? mockServiceInstance
-      ),
-  }));
-  await jest.unstable_mockModule('../../scripts/background/services/InjectionService.js', () => ({
-    InjectionService: jest.fn().mockImplementation(() => mockServiceInstance),
-    isRestrictedInjectionUrl: jest.fn(url =>
-      (globalThis.__backgroundTestIsRestrictedInjectionUrl ?? jest.fn())(url)
-    ),
-    isRecoverableInjectionError: jest.fn(error =>
-      (globalThis.__backgroundTestIsRecoverableInjectionError ?? jest.fn())(error)
-    ),
-  }));
-  await jest.unstable_mockModule('../../scripts/background/services/PageContentService.js', () => ({
-    PageContentService: jest.fn().mockImplementation(() => mockServiceInstance),
-  }));
-  await jest.unstable_mockModule('../../scripts/background/services/TabService.js', () => ({
-    TabService: jest.fn().mockImplementation(options => {
-      globalThis.__backgroundTestActualTabServiceDeps = options;
-      return { setupListeners: jest.fn() };
-    }),
-  }));
-  await jest.unstable_mockModule('../../scripts/background/services/MigrationService.js', () => ({
-    MigrationService: jest.fn().mockImplementation(() => mockServiceInstance),
-  }));
-  await jest.unstable_mockModule(
-    '../../scripts/background/services/StorageMigrationScanner.js',
-    () => ({
-      StorageMigrationScanner: jest.fn().mockImplementation(() => mockServiceInstance),
-    })
-  );
-  await jest.unstable_mockModule('../../scripts/background/handlers/MessageHandler.js', () => ({
-    MessageHandler: jest.fn().mockImplementation(() => ({
-      registerAll: jest.fn(),
-      setupListener: jest.fn(),
-    })),
-  }));
-
-  for (const [modulePath, exportName] of [
-    ['../../scripts/background/handlers/saveHandlers.js', 'createSaveHandlers'],
-    ['../../scripts/background/handlers/highlightHandlers.js', 'createHighlightHandlers'],
-    ['../../scripts/background/handlers/migrationHandlers.js', 'createMigrationHandlers'],
-    ['../../scripts/background/handlers/logHandlers.js', 'createLogHandlers'],
-    ['../../scripts/background/handlers/notionHandlers.js', 'createNotionHandlers'],
-    ['../../scripts/background/handlers/sidepanelHandlers.js', 'createSidepanelHandlers'],
-    ['../../scripts/background/handlers/driveSyncHandlers.js', 'createDriveSyncHandlers'],
-  ]) {
-    await jest.unstable_mockModule(modulePath, () => ({ [exportName]: jest.fn(() => ({})) }));
-  }
-
-  await jest.unstable_mockModule('../../scripts/background/handlers/accountAuthHandler.js', () => ({
-    createAccountAuthHandler: jest
-      .fn()
-      .mockImplementation(
-        () => globalThis.__backgroundTestAccountAuthHandler ?? { setupListeners: jest.fn() }
-      ),
-  }));
-  await jest.unstable_mockModule('../../scripts/background/handlers/driveAutoSync.js', () => ({
-    runAutoUpload: (...args) => nativeRunAutoUploadMock(...args),
-  }));
-  await jest.unstable_mockModule(
-    '../../scripts/background/handlers/driveAlarmScheduler.js',
-    () => ({
-      DRIVE_AUTO_SYNC_ALARM: 'drive-auto-sync',
-      FREQUENCY_PERIOD_MINUTES: { daily: 1440, weekly: 10_080, monthly: 43_200 },
-      setupDriveAlarm: (...args) => nativeSetupDriveAlarmMock(...args),
-    })
-  );
-  await jest.unstable_mockModule('../../scripts/auth/driveClient.js', () => ({
-    DRIVE_SYNC_FREQUENCIES: ['off', 'daily', 'weekly', 'monthly'],
-    DRIVE_SYNC_STORAGE_KEYS: { FREQUENCY: 'frequency' },
-    markDriveDirty: (...args) => nativeMarkDriveDirtyMock(...args),
-  }));
-  await jest.unstable_mockModule('../../scripts/destinations/ProfileStore.js', () => ({
-    AccountGatedDestinationEntitlementProvider: jest.fn(),
-    LocalDestinationProfileRepository: jest.fn(),
-  }));
-  await jest.unstable_mockModule('../../scripts/destinations/ProfileResolver.js', () => ({
-    ProfileResolver: jest.fn().mockImplementation(() => ({
-      resolve: jest.fn().mockResolvedValue({ id: 'default' }),
-    })),
-  }));
-
-  nativeBackgroundMocksRegistered = true;
-}
-
 const DRIVE_ALARM_RESTORE_CALL = ['daily', { initialDelayInMinutes: 0.5 }];
+const DRIVE_SYNC_FREQUENCY_KEY = 'frequency';
 
-function loadBackgroundLifecycleTestSurface() {
-  require(BACKGROUND_ENTRYPOINT_PATH);
-  return loadBackgroundLifecycleSurfaceModule().getBackgroundLifecycleTestSurface();
-}
+const mockLogger = {
+  ready: vi.fn(),
+  success: vi.fn(),
+  info: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+};
 
-async function loadNativeBackgroundLifecycleTestSurface(chromeMock = globalThis.chrome) {
-  await registerNativeBackgroundEntrypointMocks();
-  globalThis.module = { exports: {} };
-  globalThis.chrome = chromeMock;
-  globalThis.Logger = mockLogger;
-  globalThis.URL = URL;
-  const { importBackgroundEntrypoint, setupBackgroundEntrypointGlobals, unwrapTestExports } =
-    await import('../native-esm/background/backgroundLifecycleHarness.mjs');
-  setupBackgroundEntrypointGlobals({ chrome: chromeMock, logger: mockLogger });
-  return unwrapTestExports(await importBackgroundEntrypoint());
-}
+const createDefaultServiceInstance = () => ({
+  setupListeners: vi.fn(),
+  getConfig: vi.fn(async () => ({})),
+  getSavedPageData: vi.fn(),
+  clearPageState: vi.fn(),
+  setSavedPageData: vi.fn(),
+  checkPageExists: vi.fn(),
+  savePageDataAndHighlights: vi.fn(async () => ({})),
+  updateHighlights: vi.fn(async () => ({})),
+});
 
-async function loadBackgroundLifecycleTestSurfaceForRuntime(chromeMock = globalThis.chrome) {
-  if (isNativeDefaultRuntime()) {
-    return loadNativeBackgroundLifecycleTestSurface(chromeMock);
-  }
-  return loadBackgroundLifecycleTestSurface();
-}
-
-async function loadDriveAutoSyncAlarmCallback(runAutoUploadMock) {
-  jest.resetModules();
-  const alarmsAddListener = jest.fn();
-  globalThis.chrome = {
-    runtime: { onInstalled: { addListener: jest.fn() } },
-    alarms: { onAlarm: { addListener: alarmsAddListener } },
-    storage: {
-      local: {
-        get: jest.fn().mockResolvedValue({}),
-      },
-    },
-  };
-
-  const driveAutoSyncMock = { runAutoUpload: runAutoUploadMock };
-  jest.doMock('../../scripts/background/handlers/driveAutoSync.js', () => driveAutoSyncMock);
-
-  if (isNativeDefaultRuntime()) {
-    nativeRunAutoUploadMock = runAutoUploadMock;
-    await loadBackgroundLifecycleTestSurfaceForRuntime(globalThis.chrome);
-  } else {
-    require(BACKGROUND_ENTRYPOINT_PATH);
-  }
-
-  return {
-    alarmCallback: alarmsAddListener.mock.calls[0][0],
-    driveAutoSyncMock,
-  };
-}
-
-function createDriveAlarmStartupChromeMock({ frequency = 'daily', alarm = null } = {}) {
-  const { DRIVE_SYNC_STORAGE_KEYS } = require('../../scripts/auth/driveClient.js');
-
-  return {
-    runtime: {
-      getManifest: jest.fn(),
-      getURL: jest.fn(path => `chrome-extension://id/${path}`),
-      onInstalled: { addListener: jest.fn() },
-      onMessage: { addListener: jest.fn() },
-    },
-    tabs: {
-      create: jest.fn().mockResolvedValue(undefined),
-      sendMessage: jest.fn(),
-      onUpdated: { addListener: jest.fn(), removeListener: jest.fn() },
-      onRemoved: { addListener: jest.fn(), removeListener: jest.fn() },
-      get: jest.fn(),
-    },
-    windows: { create: jest.fn() },
-    alarms: {
-      create: jest.fn().mockResolvedValue(undefined),
-      clear: jest.fn().mockResolvedValue(true),
-      get: jest.fn().mockResolvedValue(alarm),
-      onAlarm: { addListener: jest.fn(), removeListener: jest.fn() },
-    },
-    storage: {
-      local: {
-        get: jest.fn().mockResolvedValue({ [DRIVE_SYNC_STORAGE_KEYS.FREQUENCY]: frequency }),
-      },
-    },
-  };
-}
-
-async function loadBackgroundWithDriveAlarmStartup(options) {
-  jest.resetModules();
-
-  const driveAlarmScheduler = isNativeDefaultRuntime()
-    ? { setupDriveAlarm: nativeSetupDriveAlarmMock }
-    : require('../../scripts/background/handlers/driveAlarmScheduler.js');
-  globalThis.chrome = createDriveAlarmStartupChromeMock(options);
-  globalThis.Logger = mockLogger;
-
-  if (isNativeDefaultRuntime()) {
-    nativeSetupDriveAlarmMock.mockClear();
-    await loadBackgroundLifecycleTestSurfaceForRuntime(globalThis.chrome);
-  } else {
-    require(BACKGROUND_ENTRYPOINT_PATH);
-  }
-  await new Promise(resolve => setTimeout(resolve, 0));
-
-  return driveAlarmScheduler;
-}
-
-function createTabServiceDependencyMocks() {
-  const mockStorage = {
-    getSavedPageData: jest.fn().mockResolvedValue('data'),
-    clearPageState: jest.fn().mockResolvedValue('cleared1'),
-    clearNotionState: jest.fn().mockResolvedValue('cleared2'),
-    setSavedPageData: jest.fn().mockResolvedValue('set'),
-    savePageDataAndHighlights: jest.fn().mockResolvedValue('saved'),
-    updateHighlights: jest.fn().mockResolvedValue('updated'),
-  };
-
-  return {
-    mockStorage,
-    mockNotion: {
-      checkPageExists: jest.fn().mockResolvedValue(true),
-    },
-    restrictedUrlMock: jest.fn().mockReturnValue(true),
-    recoverableErrorMock: jest.fn().mockReturnValue(false),
-  };
-}
-
-function snapshotUnderlyingStorageMocks(mockStorage) {
-  return {
-    clearPageState: mockStorage.clearPageState,
-    clearNotionState: mockStorage.clearNotionState,
-    setSavedPageData: mockStorage.setSavedPageData,
-    savePageDataAndHighlights: mockStorage.savePageDataAndHighlights,
-    updateHighlights: mockStorage.updateHighlights,
-  };
-}
-
-function exposeNativeTabServiceDependencyMocks({
-  mockStorage,
-  mockNotion,
-  restrictedUrlMock,
-  recoverableErrorMock,
-}) {
-  globalThis.__backgroundTestStorageServiceInstance = mockStorage;
-  globalThis.__backgroundTestNotionServiceInstance = mockNotion;
-  globalThis.__backgroundTestIsRestrictedInjectionUrl = restrictedUrlMock;
-  globalThis.__backgroundTestIsRecoverableInjectionError = recoverableErrorMock;
-}
+let harness;
+let backgroundMocksRegistered = false;
+let currentRunAutoUploadMock = vi.fn(async () => undefined);
+const setupDriveAlarmMock = vi.fn(async () => undefined);
+const markDriveDirtyMock = vi.fn(async () => undefined);
 
 const BACKGROUND_TEST_GLOBALS = [
   '__backgroundTestStorageServiceInstance',
@@ -409,6 +48,138 @@ function cleanupBackgroundTestGlobals() {
   }
 }
 
+async function ensureBackgroundMocksRegistered() {
+  if (!harness) {
+    harness = await import('../native-esm/background/backgroundLifecycleHarness.mjs');
+  }
+  if (backgroundMocksRegistered) {
+    return;
+  }
+
+  const defaultServiceInstance = createDefaultServiceInstance();
+  harness.registerBackgroundEntrypointMocks({
+    logger: mockLogger,
+    createStorageService: () =>
+      globalThis.__backgroundTestStorageServiceInstance ?? defaultServiceInstance,
+    createNotionService: () =>
+      globalThis.__backgroundTestNotionServiceInstance ?? defaultServiceInstance,
+    createInjectionService: () => defaultServiceInstance,
+    getIsRestrictedInjectionUrl: () => globalThis.__backgroundTestIsRestrictedInjectionUrl,
+    getIsRecoverableInjectionError: () => globalThis.__backgroundTestIsRecoverableInjectionError,
+    createPageContentService: () => defaultServiceInstance,
+    createTabService: options => {
+      globalThis.__backgroundTestActualTabServiceDeps = options;
+      return { setupListeners: vi.fn() };
+    },
+    createMigrationService: () => defaultServiceInstance,
+    createStorageMigrationScanner: () => defaultServiceInstance,
+    createAccountAuthHandler: () =>
+      globalThis.__backgroundTestAccountAuthHandler ?? { setupListeners: vi.fn() },
+    getRunAutoUpload: () => currentRunAutoUploadMock,
+    getSetupDriveAlarm: () => setupDriveAlarmMock,
+    getMarkDriveDirty: () => markDriveDirtyMock,
+  });
+
+  backgroundMocksRegistered = true;
+}
+
+async function loadBackgroundLifecycleTestSurface(chromeMock = globalThis.chrome) {
+  await ensureBackgroundMocksRegistered();
+  globalThis.module = { exports: {} };
+  globalThis.chrome = chromeMock;
+  globalThis.Logger = mockLogger;
+  globalThis.URL = URL;
+  harness.setupBackgroundEntrypointGlobals({ chrome: chromeMock, logger: mockLogger });
+  return harness.unwrapTestExports(await harness.importBackgroundEntrypoint());
+}
+
+async function loadDriveAutoSyncAlarmCallback(runAutoUploadMock) {
+  const alarmsAddListener = vi.fn();
+  globalThis.chrome = {
+    runtime: { onInstalled: { addListener: vi.fn() } },
+    alarms: { onAlarm: { addListener: alarmsAddListener } },
+    storage: {
+      local: {
+        get: vi.fn(async () => ({})),
+      },
+    },
+  };
+
+  currentRunAutoUploadMock = runAutoUploadMock;
+  await loadBackgroundLifecycleTestSurface(globalThis.chrome);
+
+  return {
+    alarmCallback: alarmsAddListener.mock.calls[0][0],
+    driveAutoSyncMock: { runAutoUpload: runAutoUploadMock },
+  };
+}
+
+function createDriveAlarmStartupChromeMock({ frequency = 'daily', alarm = null } = {}) {
+  const chromeMock = harness.makeDefaultChrome();
+  chromeMock.runtime.getManifest.mockReturnValue(undefined);
+  chromeMock.runtime.getURL.mockImplementation(path => `chrome-extension://id/${path}`);
+  chromeMock.tabs.create.mockResolvedValue(undefined);
+  chromeMock.alarms.create.mockResolvedValue(undefined);
+  chromeMock.alarms.clear.mockResolvedValue(true);
+  chromeMock.alarms.get.mockResolvedValue(alarm);
+  chromeMock.storage.local.get.mockResolvedValue({ [DRIVE_SYNC_FREQUENCY_KEY]: frequency });
+  return chromeMock;
+}
+
+async function loadBackgroundWithDriveAlarmStartup(options) {
+  await ensureBackgroundMocksRegistered();
+  globalThis.chrome = createDriveAlarmStartupChromeMock(options);
+  globalThis.Logger = mockLogger;
+
+  setupDriveAlarmMock.mockClear();
+  await loadBackgroundLifecycleTestSurface(globalThis.chrome);
+  await new Promise(resolve => setTimeout(resolve, 0));
+
+  return { setupDriveAlarm: setupDriveAlarmMock };
+}
+
+function createTabServiceDependencyMocks() {
+  const mockStorage = {
+    getSavedPageData: vi.fn().mockResolvedValue('data'),
+    clearPageState: vi.fn().mockResolvedValue('cleared1'),
+    clearNotionState: vi.fn().mockResolvedValue('cleared2'),
+    setSavedPageData: vi.fn().mockResolvedValue('set'),
+    savePageDataAndHighlights: vi.fn().mockResolvedValue('saved'),
+    updateHighlights: vi.fn().mockResolvedValue('updated'),
+  };
+
+  return {
+    mockStorage,
+    mockNotion: {
+      checkPageExists: vi.fn().mockResolvedValue(true),
+    },
+    restrictedUrlMock: vi.fn().mockReturnValue(true),
+    recoverableErrorMock: vi.fn().mockReturnValue(false),
+  };
+}
+
+function snapshotUnderlyingStorageMocks(mockStorage) {
+  return {
+    clearPageState: mockStorage.clearPageState,
+    clearNotionState: mockStorage.clearNotionState,
+    setSavedPageData: mockStorage.setSavedPageData,
+    savePageDataAndHighlights: mockStorage.savePageDataAndHighlights,
+    updateHighlights: mockStorage.updateHighlights,
+  };
+}
+
+function exposeTabServiceDependencyMocks({
+  mockStorage,
+  mockNotion,
+  restrictedUrlMock,
+  recoverableErrorMock,
+}) {
+  globalThis.__backgroundTestStorageServiceInstance = mockStorage;
+  globalThis.__backgroundTestNotionServiceInstance = mockNotion;
+  globalThis.__backgroundTestIsRestrictedInjectionUrl = restrictedUrlMock;
+  globalThis.__backgroundTestIsRecoverableInjectionError = recoverableErrorMock;
+}
+
 let shouldShowUpdateNotification;
 let handleExtensionUpdate;
 let handleExtensionInstall;
@@ -417,7 +188,7 @@ describe('Background Script Lifecycle', () => {
   let mockChrome;
 
   beforeAll(async () => {
-    const lifecycleSurface = await loadBackgroundLifecycleTestSurfaceForRuntime(globalThis.chrome);
+    const lifecycleSurface = await loadBackgroundLifecycleTestSurface(globalThis.chrome);
     ({ shouldShowUpdateNotification, handleExtensionUpdate, handleExtensionInstall } =
       lifecycleSurface);
   });
@@ -429,47 +200,21 @@ describe('Background Script Lifecycle', () => {
   }
 
   async function loadOnInstalledCallback() {
-    await loadBackgroundLifecycleTestSurfaceForRuntime(mockChrome);
+    await loadBackgroundLifecycleTestSurface(mockChrome);
     return mockChrome.runtime.onInstalled.addListener.mock.calls[0][0];
   }
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
 
-    mockChrome = {
-      runtime: {
-        getManifest: jest.fn(),
-        getURL: jest.fn(path => `chrome-extension://id/${path}`),
-        onInstalled: {
-          addListener: jest.fn(),
-        },
-        onMessage: {
-          addListener: jest.fn(),
-        },
-      },
-      tabs: {
-        create: jest.fn().mockResolvedValue(undefined),
-        sendMessage: jest.fn(),
-        onUpdated: {
-          addListener: jest.fn(),
-          removeListener: jest.fn(),
-        },
-        onRemoved: {
-          addListener: jest.fn(),
-          removeListener: jest.fn(),
-        },
-        get: jest.fn(),
-      },
-      windows: {
-        create: jest.fn(),
-      },
-      // Phase B: alarm API mock
-      alarms: {
-        create: jest.fn().mockResolvedValue(undefined),
-        clear: jest.fn().mockResolvedValue(true),
-        onAlarm: { addListener: jest.fn(), removeListener: jest.fn() },
-      },
-    };
+    mockChrome = harness.makeDefaultChrome();
+    mockChrome.runtime.getManifest.mockReturnValue(undefined);
+    mockChrome.runtime.getURL.mockImplementation(path => `chrome-extension://id/${path}`);
+    mockChrome.tabs.create.mockResolvedValue(undefined);
+    mockChrome.alarms.create.mockResolvedValue(undefined);
+    mockChrome.alarms.clear.mockResolvedValue(true);
+    mockChrome.storage.local.get.mockResolvedValue({});
+
     globalThis.chrome = mockChrome;
     globalThis.Logger = mockLogger;
   });
@@ -503,18 +248,12 @@ describe('Background Script Lifecycle', () => {
     });
 
     test('應在啟動時註冊 account callback bridge listener', async () => {
-      jest.resetModules();
-
       const mockAccountAuthHandler = {
-        setupListeners: jest.fn(),
+        setupListeners: vi.fn(),
       };
       globalThis.__backgroundTestAccountAuthHandler = mockAccountAuthHandler;
 
-      jest.doMock('../../scripts/background/handlers/accountAuthHandler.js', () => ({
-        createAccountAuthHandler: jest.fn().mockReturnValue(mockAccountAuthHandler),
-      }));
-
-      await loadBackgroundLifecycleTestSurfaceForRuntime(mockChrome);
+      await loadBackgroundLifecycleTestSurface(mockChrome);
 
       expect(mockAccountAuthHandler.setupListeners).toHaveBeenCalledTimes(1);
     });
@@ -548,26 +287,19 @@ describe('Background Script Lifecycle', () => {
 
       try {
         process.env.NODE_ENV = 'production';
-        jest.resetModules();
-        lifecycleSurfaceModule = isNativeDefaultRuntime()
-          ? await import('../../scripts/background/backgroundLifecycleTestSurface.js')
-          : loadBackgroundLifecycleSurfaceModule();
+        lifecycleSurfaceModule =
+          await import('../../scripts/background/backgroundLifecycleTestSurface.js');
         originalSurface = lifecycleSurfaceModule.getBackgroundLifecycleTestSurface();
         lifecycleSurfaceModule.setBackgroundLifecycleTestSurface(sentinelSurface);
         globalThis.chrome = createDriveAlarmStartupChromeMock({ frequency: 'off' });
         globalThis.Logger = mockLogger;
 
-        if (isNativeDefaultRuntime()) {
-          await loadBackgroundLifecycleTestSurfaceForRuntime(globalThis.chrome);
-        } else {
-          require(BACKGROUND_ENTRYPOINT_PATH);
-        }
+        await loadBackgroundLifecycleTestSurface(globalThis.chrome);
 
         expect(lifecycleSurfaceModule.getBackgroundLifecycleTestSurface()).toBe(sentinelSurface);
       } finally {
         process.env.NODE_ENV = originalNodeEnv;
         lifecycleSurfaceModule?.setBackgroundLifecycleTestSurface(originalSurface);
-        jest.resetModules();
       }
     });
   });
@@ -608,85 +340,6 @@ describe('Background Script Lifecycle', () => {
   });
 
   describe('onInstalled listener', () => {
-    beforeEach(async () => {
-      jest.resetModules();
-
-      // 確保需要被依賴的 utils 都被 Mock
-      jest.doMock('../../scripts/utils/notionAuth.js', () => ({
-        getActiveNotionToken: jest.fn().mockResolvedValue({ token: 'test-oauth-token' }),
-      }));
-      jest.doMock('../../scripts/utils/Logger.js', () => ({
-        __esModule: true,
-        default: mockLogger,
-        ready: mockLogger.ready,
-        success: mockLogger.success,
-        info: mockLogger.info,
-        warn: mockLogger.warn,
-        error: mockLogger.error,
-      }));
-
-      // Service Mocks 要存在不然 background.js 會報錯
-      const mockServiceInstanceLocal = {
-        setupListeners: jest.fn(),
-      };
-
-      jest.doMock('../../scripts/background/services/StorageService.js', () => ({
-        StorageService: jest.fn().mockImplementation(() => mockServiceInstanceLocal),
-      }));
-      jest.doMock('../../scripts/background/services/NotionService.js', () => ({
-        NotionService: jest.fn().mockImplementation(() => mockServiceInstanceLocal),
-      }));
-      jest.doMock('../../scripts/background/services/InjectionService.js', () => ({
-        InjectionService: jest.fn().mockImplementation(() => mockServiceInstanceLocal),
-        isRestrictedInjectionUrl: jest.fn(),
-        isRecoverableInjectionError: jest.fn(),
-      }));
-      jest.doMock('../../scripts/background/services/PageContentService.js', () => ({
-        PageContentService: jest.fn().mockImplementation(() => mockServiceInstanceLocal),
-      }));
-      jest.doMock('../../scripts/background/services/TabService.js', () => ({
-        TabService: jest.fn().mockImplementation(() => mockServiceInstanceLocal),
-      }));
-      jest.doMock('../../scripts/background/services/MigrationService.js', () => ({
-        MigrationService: jest.fn().mockImplementation(() => mockServiceInstanceLocal),
-      }));
-      jest.doMock('../../scripts/background/handlers/MessageHandler.js', () => ({
-        MessageHandler: jest.fn().mockImplementation(() => ({
-          registerAll: jest.fn(),
-          setupListener: jest.fn(),
-        })),
-      }));
-
-      // Handler Mocks
-      jest.doMock('../../scripts/background/handlers/saveHandlers.js', () => ({
-        createSaveHandlers: jest.fn(),
-      }));
-      jest.doMock('../../scripts/background/handlers/highlightHandlers.js', () => ({
-        createHighlightHandlers: jest.fn(),
-      }));
-      jest.doMock('../../scripts/background/handlers/migrationHandlers.js', () => ({
-        createMigrationHandlers: jest.fn(),
-      }));
-      jest.doMock('../../scripts/background/handlers/logHandlers.js', () => ({
-        createLogHandlers: jest.fn(),
-      }));
-      jest.doMock('../../scripts/background/handlers/notionHandlers.js', () => ({
-        createNotionHandlers: jest.fn(),
-      }));
-      jest.doMock('../../scripts/background/handlers/sidepanelHandlers.js', () => ({
-        createSidepanelHandlers: jest.fn(),
-      }));
-
-      // 設定 chrome object
-      globalThis.chrome = mockChrome;
-      globalThis.Logger = mockLogger;
-    });
-
-    afterEach(() => {
-      // 復原 require 狀態
-      jest.resetModules();
-    });
-
     test('Should handle install reason', async () => {
       const callback = await loadOnInstalledCallback();
 
@@ -739,89 +392,24 @@ describe('Background Script Lifecycle', () => {
     let storageServiceMock, notionServiceMock, injectionServiceMock;
     let actualTabServiceDeps;
     /**
-     * 保存 wrapWithDriveDirtyTracking 執行前的原始 jest.fn() 參考，
-     * 讓我們能驗證底層 storage 確實收到 args（wrapper 本身不是 jest.fn）。
+     * 保存 wrapWithDriveDirtyTracking 執行前的原始 vi.fn() 參考，
+     * 讓我們能驗證底層 storage 確實收到 args（wrapper 本身不是 vi.fn）。
      */
     let underlyingStorageMocks;
 
-    function registerTabServiceDependencyMocks(dependencyMocks) {
-      const { mockStorage, mockNotion } = dependencyMocks;
-
-      jest.doMock('../../scripts/utils/notionAuth.js', () => ({
-        getActiveNotionToken: jest.fn().mockResolvedValue({ token: 'test-oauth-token' }),
-      }));
-      jest.doMock('../../scripts/utils/Logger.js', () => ({
-        __esModule: true,
-        default: mockLogger,
-      }));
-      jest.doMock('../../scripts/background/services/StorageService.js', () => ({
-        StorageService: jest.fn().mockImplementation(() => mockStorage),
-      }));
-      jest.doMock('../../scripts/background/services/NotionService.js', () => ({
-        NotionService: jest.fn().mockImplementation(() => mockNotion),
-      }));
-      jest.doMock('../../scripts/background/services/InjectionService.js', () => ({
-        InjectionService: jest.fn().mockImplementation(() => ({})),
-        isRestrictedInjectionUrl: jest.fn().mockReturnValue(true),
-        isRecoverableInjectionError: jest.fn().mockReturnValue(false),
-      }));
-      jest.doMock('../../scripts/background/services/PageContentService.js', () => ({
-        PageContentService: jest.fn().mockImplementation(() => ({})),
-      }));
-      jest.doMock('../../scripts/background/services/MigrationService.js', () => ({
-        MigrationService: jest.fn().mockImplementation(() => ({})),
-      }));
-      jest.doMock('../../scripts/background/services/TabService.js', () => ({
-        TabService: jest.fn().mockImplementation(options => {
-          actualTabServiceDeps = options;
-          return { setupListeners: jest.fn() };
-        }),
-      }));
-    }
-
-    async function loadTabServiceDependenciesForRuntime({
-      restrictedUrlMock,
-      recoverableErrorMock,
-    }) {
-      if (isNativeDefaultRuntime()) {
-        const surface = await loadBackgroundLifecycleTestSurfaceForRuntime(globalThis.chrome);
-
-        return {
-          actualTabServiceDeps: globalThis.__backgroundTestActualTabServiceDeps,
-          storageServiceMock: surface.storageService,
-          notionServiceMock: surface.notionService,
-          injectionServiceMock: {
-            isRestrictedInjectionUrl: restrictedUrlMock,
-            isRecoverableInjectionError: recoverableErrorMock,
-          },
-        };
-      }
-
-      require(BACKGROUND_ENTRYPOINT_PATH);
-
-      const storageModule = require('../../scripts/background/services/StorageService.js');
-      const notionModule = require('../../scripts/background/services/NotionService.js');
-      const injectionModule = require('../../scripts/background/services/InjectionService.js');
-
-      return {
-        actualTabServiceDeps,
-        storageServiceMock: new storageModule.StorageService(),
-        notionServiceMock: new notionModule.NotionService(),
-        injectionServiceMock: injectionModule,
-      };
-    }
-
     beforeEach(async () => {
-      // 重新 require 模組以捕捉傳給 TabService 的參數
-      jest.resetModules();
-
       const dependencyMocks = createTabServiceDependencyMocks();
       underlyingStorageMocks = snapshotUnderlyingStorageMocks(dependencyMocks.mockStorage);
-      exposeNativeTabServiceDependencyMocks(dependencyMocks);
-      registerTabServiceDependencyMocks(dependencyMocks);
+      exposeTabServiceDependencyMocks(dependencyMocks);
 
-      ({ actualTabServiceDeps, storageServiceMock, notionServiceMock, injectionServiceMock } =
-        await loadTabServiceDependenciesForRuntime(dependencyMocks));
+      const surface = await loadBackgroundLifecycleTestSurface(globalThis.chrome);
+      actualTabServiceDeps = globalThis.__backgroundTestActualTabServiceDeps;
+      storageServiceMock = surface.storageService;
+      notionServiceMock = surface.notionService;
+      injectionServiceMock = {
+        isRestrictedInjectionUrl: dependencyMocks.restrictedUrlMock,
+        isRecoverableInjectionError: dependencyMocks.recoverableErrorMock,
+      };
     });
 
     afterEach(() => {
@@ -859,7 +447,7 @@ describe('Background Script Lifecycle', () => {
 
     test('clearPageState maps to StorageService.clearPageState', async () => {
       await actualTabServiceDeps.clearPageState('url3');
-      // wrapWithDriveDirtyTracking 已包裝 clearPageState，需透過原始 jest.fn 驗證底層收到 args
+      // wrapWithDriveDirtyTracking 已包裝 clearPageState，需透過原始 vi.fn 驗證底層收到 args
       expect(underlyingStorageMocks.clearPageState).toHaveBeenCalledWith('url3');
     });
 
@@ -872,7 +460,7 @@ describe('Background Script Lifecycle', () => {
 
     test('clearNotionStateWithRetry maps to StorageService.clearNotionStateWithRetry', async () => {
       // Setup mock since it wasn't added to the shared mock storage
-      storageServiceMock.clearNotionStateWithRetry = jest.fn().mockResolvedValue('cleared3');
+      storageServiceMock.clearNotionStateWithRetry = vi.fn().mockResolvedValue('cleared3');
       await actualTabServiceDeps.clearNotionStateWithRetry('urlRetry', { opt: 1 });
       expect(storageServiceMock.clearNotionStateWithRetry).toHaveBeenCalledWith('urlRetry', {
         opt: 1,
@@ -886,18 +474,50 @@ describe('Background Script Lifecycle', () => {
       expect(underlyingStorageMocks.setSavedPageData).toHaveBeenCalledWith('url5', { data: 1 });
     });
 
-    async function expectDirtyTrackingForward({ methodName, args }) {
-      const bgModule = isNativeDefaultRuntime()
-        ? { storageService: storageServiceMock }
-        : loadBackgroundLifecycleTestSurface();
-      const driveClient = isNativeDefaultRuntime()
-        ? { markDriveDirty: nativeMarkDriveDirtyMock }
-        : require('../../scripts/auth/driveClient.js');
+    function resolveDirtyTrackedStorageMethod(methodName) {
+      switch (methodName) {
+        case 'savePageDataAndHighlights': {
+          return {
+            invoke: (...args) => storageServiceMock.savePageDataAndHighlights(...args),
+            underlyingMock: underlyingStorageMocks.savePageDataAndHighlights,
+          };
+        }
+        case 'updateHighlights': {
+          return {
+            invoke: (...args) => storageServiceMock.updateHighlights(...args),
+            underlyingMock: underlyingStorageMocks.updateHighlights,
+          };
+        }
+        case 'setSavedPageData': {
+          return {
+            invoke: (...args) => storageServiceMock.setSavedPageData(...args),
+            underlyingMock: underlyingStorageMocks.setSavedPageData,
+          };
+        }
+        case 'clearPageState': {
+          return {
+            invoke: (...args) => storageServiceMock.clearPageState(...args),
+            underlyingMock: underlyingStorageMocks.clearPageState,
+          };
+        }
+        case 'clearNotionState': {
+          return {
+            invoke: (...args) => storageServiceMock.clearNotionState(...args),
+            underlyingMock: underlyingStorageMocks.clearNotionState,
+          };
+        }
+        default: {
+          throw new Error(`Unsupported dirty-tracked storage method: ${methodName}`);
+        }
+      }
+    }
 
-      nativeMarkDriveDirtyMock.mockClear();
-      await bgModule.storageService[methodName](...args);
-      expect(underlyingStorageMocks[methodName]).toHaveBeenCalledWith(...args);
-      expect(driveClient.markDriveDirty).toHaveBeenCalled();
+    async function expectDirtyTrackingForward({ methodName, args }) {
+      const { invoke, underlyingMock } = resolveDirtyTrackedStorageMethod(methodName);
+      markDriveDirtyMock.mockClear();
+      await invoke(...args);
+      expect(underlyingMock).toHaveBeenCalledWith(...args);
+      expect(markDriveDirtyMock).toHaveBeenCalled();
     }
 
     // eslint-disable-next-line jest/expect-expect -- assertions live in expectDirtyTrackingForward.
@@ -927,7 +547,7 @@ describe('Background Script Lifecycle', () => {
 
     it('listens to DRIVE_AUTO_SYNC_ALARM and calls runAutoUpload', async () => {
       const { alarmCallback, driveAutoSyncMock } = await loadDriveAutoSyncAlarmCallback(
-        jest.fn().mockResolvedValue()
+        vi.fn().mockResolvedValue()
       );
       await alarmCallback({ name: 'drive-auto-sync', scheduledTime });
 
@@ -938,7 +558,7 @@ describe('Background Script Lifecycle', () => {
 
     it('logs error when runAutoUpload fails', async () => {
       const { alarmCallback } = await loadDriveAutoSyncAlarmCallback(
-        jest.fn().mockRejectedValue(new Error('auto upload broke'))
+        vi.fn().mockRejectedValue(new Error('auto upload broke'))
       );
       await alarmCallback({ name: 'drive-auto-sync', scheduledTime });
       // wait for promise rejection to propagate
@@ -951,7 +571,7 @@ describe('Background Script Lifecycle', () => {
     });
 
     it('loads alarm callback without startup recovery warning from incomplete chrome mock', async () => {
-      await loadDriveAutoSyncAlarmCallback(jest.fn().mockResolvedValue());
+      await loadDriveAutoSyncAlarmCallback(vi.fn().mockResolvedValue());
       await new Promise(resolve => setTimeout(resolve, 0));
 
       expect(mockLogger.warn).not.toHaveBeenCalledWith(

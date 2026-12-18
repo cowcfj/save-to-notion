@@ -1,52 +1,9 @@
 // NotionService.test.js
 // 1. Mocks MUST be at the very top
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
+import { createTestLoggerMock, registerNotionServiceMocks } from './serviceTestSupport.js';
 
-const createTestLoggerMock = (overrides = {}) => ({
-  debugEnabled: false,
-  success: jest.fn(),
-  start: jest.fn(),
-  ready: jest.fn(),
-  info: jest.fn(),
-  debug: jest.fn(),
-  log: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
-  getBuffer: jest.fn(() => []),
-  addLogToBuffer: jest.fn(),
-  ...overrides,
-});
-
-const mockGetActiveNotionToken = jest.fn();
-const mockRefreshOAuthToken = jest.fn();
-
-jest.mock('../../../../scripts/utils/Logger.js', () => {
-  const loggerMock = createTestLoggerMock({
-    debugEnabled: true,
-  });
-  return {
-    __esModule: true,
-    default: loggerMock,
-    ...loggerMock,
-  };
-});
-
-jest.mock('../../../../scripts/utils/notionAuth.js', () => ({
-  getActiveNotionToken: mockGetActiveNotionToken,
-  refreshOAuthToken: mockRefreshOAuthToken,
-}));
-
-if (typeof jest.unstable_mockModule === 'function') {
-  jest.unstable_mockModule('../../../../scripts/utils/Logger.js', () => ({
-    default: createTestLoggerMock({
-      debugEnabled: true,
-    }),
-  }));
-  jest.unstable_mockModule('../../../../scripts/utils/notionAuth.js', () => ({
-    getActiveNotionToken: mockGetActiveNotionToken,
-    refreshOAuthToken: mockRefreshOAuthToken,
-  }));
-}
+registerNotionServiceMocks();
 
 let NotionService;
 let NOTION_API;
@@ -83,14 +40,14 @@ describe('NotionService', () => {
   const originalFetch = globalThis.fetch;
 
   beforeEach(() => {
-    jest.useFakeTimers();
-    jest.clearAllMocks();
+    vi.useFakeTimers();
+    vi.clearAllMocks();
     getActiveNotionToken.mockResolvedValue({ token: 'test-api-key', mode: 'manual' });
     refreshOAuthToken.mockResolvedValue(null);
     mockLogger = createTestLoggerMock({
       debugEnabled: true,
     });
-    globalThis.fetch = jest.fn().mockResolvedValue(mockFetchResponse);
+    globalThis.fetch = vi.fn().mockResolvedValue(mockFetchResponse);
 
     service = new NotionService({
       apiKey: 'test-api-key',
@@ -100,7 +57,7 @@ describe('NotionService', () => {
 
   afterEach(() => {
     globalThis.fetch = originalFetch;
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   describe('constructor', () => {
@@ -161,7 +118,7 @@ describe('NotionService', () => {
       });
 
       const promise = service.checkPageExists('page-123');
-      await jest.advanceTimersByTimeAsync(10_000);
+      await vi.advanceTimersByTimeAsync(10_000);
       const result = await promise;
       expect(result).toBeNull();
     });
@@ -196,7 +153,7 @@ describe('NotionService', () => {
       });
 
       const promise = service.checkPageExists('page-123');
-      await jest.advanceTimersByTimeAsync(10_000);
+      await vi.advanceTimersByTimeAsync(10_000);
       const result = await promise;
       expect(result).toBeNull();
     });
@@ -242,7 +199,7 @@ describe('NotionService', () => {
         code: 'object_not_found',
         message: 'token=secret123 should not be logged',
       };
-      service._callNotionApiWithRetry = jest.fn().mockRejectedValue(rawError);
+      service._callNotionApiWithRetry = vi.fn().mockRejectedValue(rawError);
 
       const result = await service.createPage({ title: 'Test Page' });
 
@@ -278,7 +235,7 @@ describe('NotionService', () => {
         .mockResolvedValueOnce(createMockResponse({ message: 'Delete failed' }, false, 400));
 
       const promise = service.refreshPageContent('page-123', []);
-      await jest.advanceTimersByTimeAsync(10_000);
+      await vi.advanceTimersByTimeAsync(10_000);
       const result = await promise;
 
       expect(result.success).toBe(false);
@@ -296,7 +253,7 @@ describe('NotionService', () => {
       globalThis.fetch.mockRejectedValueOnce(new Error(deleteError));
 
       const promise = service.refreshPageContent('page-123', []);
-      await jest.advanceTimersByTimeAsync(10_000);
+      await vi.advanceTimersByTimeAsync(10_000);
       const result = await promise;
 
       expect(result.success).toBe(false);
@@ -317,7 +274,7 @@ describe('NotionService', () => {
         updateTitle: true,
         title: 'New Title',
       });
-      await jest.advanceTimersByTimeAsync(10_000);
+      await vi.advanceTimersByTimeAsync(10_000);
       const result = await promise;
 
       expect(result.success).toBe(true);
@@ -349,7 +306,7 @@ describe('NotionService', () => {
       const promise = service.refreshPageContent('page-123', [
         { type: 'paragraph', paragraph: { rich_text: [] } },
       ]);
-      await jest.advanceTimersByTimeAsync(10_000);
+      await vi.advanceTimersByTimeAsync(10_000);
       const result = await promise;
 
       expect(result.success).toBe(true);
@@ -358,11 +315,11 @@ describe('NotionService', () => {
     });
 
     it('應該優雅地處理例外狀況', async () => {
-      service.deleteAllBlocks = jest.fn().mockRejectedValue(new Error('Network error'));
+      service.deleteAllBlocks = vi.fn().mockRejectedValue(new Error('Network error'));
 
       const promise = service.refreshPageContent('page-123', []);
 
-      await jest.advanceTimersByTimeAsync(10_000);
+      await vi.advanceTimersByTimeAsync(10_000);
 
       const result = await promise;
 
@@ -399,7 +356,7 @@ describe('NotionService', () => {
         .mockResolvedValueOnce(createMockResponse({ results: [{}] }));
 
       const promise = service.updateHighlightsSection(pageId, highlightBlocks);
-      await jest.advanceTimersByTimeAsync(10_000);
+      await vi.advanceTimersByTimeAsync(10_000);
       const result = await promise;
       const appendRequest = JSON.parse(globalThis.fetch.mock.calls[3][1].body);
 
@@ -419,7 +376,7 @@ describe('NotionService', () => {
       );
 
       const promise = service.updateHighlightsSection(pageId, highlightBlocks);
-      await jest.advanceTimersByTimeAsync(10_000);
+      await vi.advanceTimersByTimeAsync(10_000);
       const result = await promise;
 
       expect(result.success).toBe(false);
@@ -444,7 +401,7 @@ describe('NotionService', () => {
         );
 
       const promise = service.updateHighlightsSection(pageId, highlightBlocks);
-      await jest.advanceTimersByTimeAsync(10_000);
+      await vi.advanceTimersByTimeAsync(10_000);
       const result = await promise;
 
       expect(result.success).toBe(false);
@@ -471,7 +428,7 @@ describe('NotionService', () => {
         .mockResolvedValueOnce(createMockResponse({ results: [] }));
 
       const promise = service.updateHighlightsSection(pageId, highlightBlocks);
-      await jest.advanceTimersByTimeAsync(10_000);
+      await vi.advanceTimersByTimeAsync(10_000);
       const result = await promise;
 
       expect(result.success).toBe(true);
@@ -497,7 +454,7 @@ describe('NotionService', () => {
         .mockResolvedValueOnce(createMockResponse({ object: 'block' }));
 
       const promise = service.updateHighlightsSection(pageId, []);
-      await jest.advanceTimersByTimeAsync(10_000);
+      await vi.advanceTimersByTimeAsync(10_000);
       const result = await promise;
 
       expect(globalThis.fetch).toHaveBeenCalledTimes(2);
@@ -527,7 +484,7 @@ describe('NotionService', () => {
         .mockResolvedValueOnce(createMockResponse({ message: 'Delete failed' }, false, 400));
 
       const promise = service.updateHighlightsSection(pageId, input);
-      await jest.advanceTimersByTimeAsync(10_000);
+      await vi.advanceTimersByTimeAsync(10_000);
       const result = await promise;
 
       expect(result).toEqual({
@@ -563,7 +520,7 @@ describe('NotionService', () => {
         .mockResolvedValueOnce(createMockResponse({ message: 'Delete failed' }, false, 400));
 
       const promise = service.updateHighlightsSection(pageId, highlightBlocks);
-      await jest.advanceTimersByTimeAsync(10_000);
+      await vi.advanceTimersByTimeAsync(10_000);
       const result = await promise;
 
       expect(result).toEqual({
@@ -596,7 +553,7 @@ describe('NotionService', () => {
   describe('內部方法與邊界情況', () => {
     describe('_getScopedClient', () => {
       it('應該優先使用傳入的 client', () => {
-        const mockClient = { request: jest.fn() };
+        const mockClient = { request: vi.fn() };
         const client = service._getScopedClient({ client: mockClient });
         expect(client).toBe(mockClient);
       });

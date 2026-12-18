@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+
 export class MockHeaders {
   constructor(map = {}) {
     this.map = Object.fromEntries(
@@ -52,7 +54,7 @@ export function createAbortController() {
 }
 
 export async function advance(ms) {
-  jest.advanceTimersByTime(ms);
+  vi.advanceTimersByTime(ms);
   await Promise.resolve();
   await Promise.resolve();
 }
@@ -73,7 +75,7 @@ export function createLoggerWithMethods(methodNames) {
   return Object.fromEntries(
     [...new Set([...REQUIRED_LOGGER_METHODS, ...methodNames])].map(methodName => [
       methodName,
-      jest.fn(),
+      vi.fn(),
     ])
   );
 }

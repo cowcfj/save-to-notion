@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  *
  * FloatingRailAnimations.js 單元測試
  */
@@ -16,8 +16,8 @@ let originalMatchMedia;
 beforeAll(() => {
   originalAnimate = Element.prototype.animate;
   originalMatchMedia = globalThis.matchMedia;
-  Element.prototype.animate = jest.fn(() => ({
-    cancel: jest.fn(function () {
+  Element.prototype.animate = vi.fn(() => ({
+    cancel: vi.fn(function () {
       this.playState = 'idle';
     }),
     playState: 'running',
@@ -68,7 +68,7 @@ describe('FloatingRailAnimations', () => {
 
     describe('prefers-reduced-motion', () => {
       beforeEach(() => {
-        globalThis.matchMedia = jest.fn().mockReturnValue({ matches: true });
+        globalThis.matchMedia = vi.fn().mockReturnValue({ matches: true });
       });
 
       afterEach(() => {
@@ -95,7 +95,7 @@ describe('FloatingRailAnimations', () => {
     let container;
 
     beforeEach(() => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       container = document.createElement('div');
       container.style.position = 'relative';
       button = document.createElement('button');
@@ -104,22 +104,22 @@ describe('FloatingRailAnimations', () => {
     });
 
     afterEach(() => {
-      jest.useRealTimers();
+      vi.useRealTimers();
       container.remove();
     });
 
     test('應回傳 Promise 且在動畫結束後 resolve', async () => {
       const resultPromise = playFireworkAnimation(button);
       // Flush microtasks so await bounce.finished resolves, then advance timers
-      await jest.advanceTimersByTimeAsync(1000);
+      await vi.advanceTimersByTimeAsync(1000);
       expect(resultPromise).toBeInstanceOf(Promise);
       await resultPromise;
     });
 
     test('應建立粒子元素並在動畫後清除', async () => {
-      const appendSpy = jest.spyOn(button, 'append');
+      const appendSpy = vi.spyOn(button, 'append');
       const resultPromise = playFireworkAnimation(button);
-      await jest.advanceTimersByTimeAsync(1000);
+      await vi.advanceTimersByTimeAsync(1000);
       await resultPromise;
       const particleAppends = appendSpy.mock.calls.filter(
         ([el]) => el instanceof HTMLElement && el.classList.contains('rail-particle')
@@ -131,9 +131,9 @@ describe('FloatingRailAnimations', () => {
     });
 
     test('prefers-reduced-motion 時應跳過粒子動畫', async () => {
-      globalThis.matchMedia = jest.fn().mockReturnValue({ matches: true });
+      globalThis.matchMedia = vi.fn().mockReturnValue({ matches: true });
       const resultPromise = playFireworkAnimation(button);
-      await jest.advanceTimersByTimeAsync(1000);
+      await vi.advanceTimersByTimeAsync(1000);
       await resultPromise;
       const particles = button.querySelectorAll('.rail-particle');
       expect(particles).toHaveLength(0);
@@ -147,7 +147,7 @@ describe('FloatingRailAnimations', () => {
     let tooltip;
 
     beforeEach(() => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       button = document.createElement('button');
       tooltip = document.createElement('span');
       tooltip.className = 'rail-error-tooltip';
@@ -156,7 +156,7 @@ describe('FloatingRailAnimations', () => {
     });
 
     afterEach(() => {
-      jest.useRealTimers();
+      vi.useRealTimers();
       button.remove();
       tooltip.remove();
     });
@@ -184,7 +184,7 @@ describe('FloatingRailAnimations', () => {
       const promise = playFailAnimation(button, tooltip);
       await promise;
       expect(tooltip.classList.contains('visible')).toBe(true);
-      await jest.advanceTimersByTimeAsync(3000);
+      await vi.advanceTimersByTimeAsync(3000);
       expect(tooltip.classList.contains('visible')).toBe(false);
     });
   });

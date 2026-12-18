@@ -1,8 +1,60 @@
 import { configDefaults, defineConfig } from 'vitest/config';
 
-// Wave 1 並存期僅探索純 Vitest 基礎設施測試，避免在未遷移 Jest suites 前導入全域 jest shim。
-// 後續於整合分支 feat/vitest-cutover（Wave 2A–4）將逐步納入全部 339 支已遷移套件與 7 支 Bucket B VM 測試。
-const vmBackgroundTests = ['tests/vitest-infra/backgroundVmEnv.vitest.test.mjs'];
+// 整合分支 feat/vitest-cutover 逐波擴張探索範圍，Wave 4 接入剩餘契約測試。
+const vmBackgroundTests = [
+  'tests/vitest-infra/backgroundVmEnv.vitest.test.mjs',
+  'tests/unit/background.test.cjs',
+  'tests/unit/background/extension-lifecycle.test.cjs',
+  'tests/native-esm/background/background-extension-lifecycle.native-esm.test.mjs',
+  'tests/native-esm/background/background-lifecycle-depth.native-esm.test.mjs',
+  'tests/native-esm/background/background-lifecycle.native-esm.test.mjs',
+  'tests/native-esm/background/background-tab-listeners.native-esm.test.mjs',
+  'tests/native-esm/background/background-vm-context.native-esm.test.mjs',
+];
+
+const wave2aTests = [
+  'tests/unit/auth/**/*.test.js',
+  'tests/unit/drive*.test.js',
+  'tests/unit/destinations/**/*.test.js',
+  'tests/unit/config/**/*.test.js',
+  'tests/unit/utils/**/*.test.js',
+  'tests/unit/imageExtraction/**/*.test.js',
+  'tests/unit/imageUtils*.test.js',
+  'tests/unit/logger*.test.js',
+  'tests/unit/pageComplexityDetector.test.js',
+  'tests/unit/performance/**/*.test.js',
+  'tests/unit/legacy/**/*.test.js',
+  'tests/unit/security/**/*.test.js',
+  'tests/unit/helpers/**/*.test.js',
+  'tests/unit/utils.dateFormat.test.js',
+];
+
+const wave2bTests = [
+  'tests/unit/options/**/*.test.js',
+  'tests/unit/sidepanel/**/*.test.js',
+  'tests/unit/onboarding/**/*.test.js',
+  'tests/unit/popup.test.js',
+  'tests/unit/content/**/*.test.js',
+  'tests/integration/background/**/*.test.js',
+  'tests/integration/content/**/*.test.js',
+  'tests/integration/highlighter.integration.test.js',
+];
+
+const wave2cTests = [
+  'tests/unit/background/**/*.test.js',
+  'tests/unit/background.imageUtils.test.js',
+];
+
+const wave2dTests = ['tests/unit/highlighter/**/*.test.js'];
+
+const wave3Tests = [
+  'tests/native-esm/**/*.native-esm.test.mjs',
+  'tests/unit/native-default/**/*.{test,spec}.{js,mjs,cjs}',
+  'tests/integration/native-default/**/*.{test,spec}.{js,mjs,cjs}',
+  'tests/unit/incumbent/**/*.{test,spec}.{js,mjs,cjs}',
+  'tests/integration/incumbent/**/*.{test,spec}.{js,mjs,cjs}',
+  'tests/contract/**/*.test.{js,mjs}',
+];
 
 const coverageExclude = [
   'scripts/config/index.js', // 純 re-export barrel file
@@ -62,7 +114,14 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'default',
-          include: ['tests/vitest-infra/**/*.vitest.test.mjs'],
+          include: [
+            'tests/vitest-infra/**/*.vitest.test.mjs',
+            ...wave2aTests,
+            ...wave2bTests,
+            ...wave2cTests,
+            ...wave2dTests,
+            ...wave3Tests,
+          ],
           exclude: [...configDefaults.exclude, ...vmBackgroundTests],
           globals: true,
           environment: 'jsdom',

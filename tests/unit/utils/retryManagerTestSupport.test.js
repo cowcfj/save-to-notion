@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+
 import {
   REQUIRED_LOGGER_METHODS,
   createLoggerWithMethods,
@@ -41,12 +43,12 @@ describe('RetryManager test support contracts', () => {
 
     for (const methodName of REQUIRED_LOGGER_METHODS) {
       expect(logger[methodName]).toEqual(expect.any(Function));
-      expect(jest.isMockFunction(logger[methodName])).toBe(true);
+      expect(vi.isMockFunction(logger[methodName])).toBe(true);
     }
   });
 
   test('expectStructuredRetryLog 應接受包含額外欄位的 structured metadata', () => {
-    const logMethod = jest.fn();
+    const logMethod = vi.fn();
     logMethod('重試 attempt scheduled', {
       action: 'retry',
       result: 'scheduled',

@@ -3,6 +3,7 @@
  * 使用最小化 mock（Readability、ImageUtils），並驗證它會產生
  * 合法的提取結果並暴露到 window.__notion_extraction_result。
  */
+import { vi } from 'vitest';
 import childProcess from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -30,35 +31,38 @@ function createExecutionContext({
   imageUtilitiesMock,
 }) {
   return vm.createContext(
-    Object.assign(Object.create(globalThis), {
-      window: browserWindow,
-      self: browserWindow,
-      document: browserWindow.document,
-      location: browserWindow.location,
-      navigator: browserWindow.navigator,
-      CustomEvent: browserWindow.CustomEvent,
-      Event: browserWindow.Event,
-      Node: browserWindow.Node,
-      Element: browserWindow.Element,
-      HTMLElement: browserWindow.HTMLElement,
-      Document: browserWindow.Document,
-      DOMParser: browserWindow.DOMParser,
-      XMLSerializer: browserWindow.XMLSerializer,
-      MutationObserver: browserWindow.MutationObserver,
-      URL: browserWindow.URL,
-      URLSearchParams: browserWindow.URLSearchParams,
-      addEventListener: browserWindow.addEventListener.bind(browserWindow),
-      removeEventListener: browserWindow.removeEventListener.bind(browserWindow),
-      dispatchEvent: browserWindow.dispatchEvent.bind(browserWindow),
-      getComputedStyle: browserWindow.getComputedStyle.bind(browserWindow),
-      setTimeout: browserWindow.setTimeout.bind(browserWindow),
-      clearTimeout: browserWindow.clearTimeout.bind(browserWindow),
-      chrome: chromeMock,
-      Logger: loggerMock,
-      Readability: readabilityMock,
-      ImageUtils: imageUtilitiesMock,
-      __UNIT_TESTING__: true,
-    })
+    Object.defineProperties(
+      Object.create(globalThis),
+      Object.getOwnPropertyDescriptors({
+        window: browserWindow,
+        self: browserWindow,
+        document: browserWindow.document,
+        location: browserWindow.location,
+        navigator: browserWindow.navigator,
+        CustomEvent: browserWindow.CustomEvent,
+        Event: browserWindow.Event,
+        Node: browserWindow.Node,
+        Element: browserWindow.Element,
+        HTMLElement: browserWindow.HTMLElement,
+        Document: browserWindow.Document,
+        DOMParser: browserWindow.DOMParser,
+        XMLSerializer: browserWindow.XMLSerializer,
+        MutationObserver: browserWindow.MutationObserver,
+        URL: browserWindow.URL,
+        URLSearchParams: browserWindow.URLSearchParams,
+        addEventListener: browserWindow.addEventListener.bind(browserWindow),
+        removeEventListener: browserWindow.removeEventListener.bind(browserWindow),
+        dispatchEvent: browserWindow.dispatchEvent.bind(browserWindow),
+        getComputedStyle: browserWindow.getComputedStyle.bind(browserWindow),
+        setTimeout: browserWindow.setTimeout.bind(browserWindow),
+        clearTimeout: browserWindow.clearTimeout.bind(browserWindow),
+        chrome: chromeMock,
+        Logger: loggerMock,
+        Readability: readabilityMock,
+        ImageUtils: imageUtilitiesMock,
+        __UNIT_TESTING__: true,
+      })
+    )
   );
 }
 
@@ -188,12 +192,12 @@ function loadContentTestPageHtml() {
 
 describe('內容腳本整合測試輔助函式', () => {
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   test('ensureFreshContentBundle 應刪除舊 bundle 並重新建置', () => {
-    const rmSyncSpy = jest.spyOn(fs, 'rmSync').mockImplementation(() => undefined);
-    const execSyncSpy = jest.spyOn(childProcess, 'execSync').mockImplementation(() => '');
+    const rmSyncSpy = vi.spyOn(fs, 'rmSync').mockImplementation(() => undefined);
+    const execSyncSpy = vi.spyOn(childProcess, 'execSync').mockImplementation(() => '');
 
     ensureFreshContentBundle();
 
@@ -219,13 +223,13 @@ describe('內容腳本整合測試', () => {
   let loggerMock;
 
   beforeEach(() => {
-    const sendMessage = jest.fn();
-    const onMessageAddListener = jest.fn();
-    const storageSyncGet = jest.fn((keys, callback) => {
+    const sendMessage = vi.fn();
+    const onMessageAddListener = vi.fn();
+    const storageSyncGet = vi.fn((keys, callback) => {
       const result = {};
       callback(result);
     });
-    const storageOnChangedAddListener = jest.fn();
+    const storageOnChangedAddListener = vi.fn();
 
     chromeMock = {
       runtime: {
@@ -245,19 +249,19 @@ describe('內容腳本整合測試', () => {
     };
 
     loggerMock = {
-      debug: jest.fn(),
-      info: jest.fn(),
-      warn: jest.fn(),
-      error: jest.fn(),
-      log: jest.fn(),
-      start: jest.fn(),
-      ready: jest.fn(),
-      success: jest.fn(),
+      debug: vi.fn(),
+      info: vi.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
+      log: vi.fn(),
+      start: vi.fn(),
+      ready: vi.fn(),
+      success: vi.fn(),
     };
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
 
     const browserWindow = document.defaultView;
 

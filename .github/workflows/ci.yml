@@ -31,7 +31,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
-          fetch-depth: 1
+          fetch-depth: 0
 
       - name: Detect source changes
         id: changes
@@ -43,7 +43,8 @@ jobs:
               - 'pages/**'
               - 'tests/**'
               - 'rollup/**'
-              - 'tools/run-jest-related.mjs'
+              - 'vitest.config.mjs'
+              - 'tools/assert-native-esm-line-hits.mjs'
               - '.github/workflows/coverage-gate.yml'
               - 'jest.config.js'
               - 'jest.config.*.js'
@@ -71,6 +72,8 @@ jobs:
               - '.github/workflows/ci.yml'
             ci-changed:
               - '.github/workflows/ci.yml'
+              - 'vitest.config.mjs'
+              - 'tools/assert-native-esm-line-hits.mjs'
               - 'jest.config.js'
               - 'jest.config.*.js'
               - 'jest.native-default.config.js'
@@ -170,7 +173,7 @@ jobs:
           echo "node-version=$NODE_VERSION" >> "$GITHUB_OUTPUT"
           echo "Node.js version: $NODE_VERSION"
           echo "npm version: $NPM_VERSION"
-          echo "Jest version: $(npm list jest | grep jest)"
+          echo "Vitest version: $(npx vitest --version)"
 
       - name: Lint (non-blocking)
         if: steps.changes.outputs.test-changed == 'true' || steps.changes.outputs.bundle-changed == 'true' || steps.changes.outputs.ci-changed == 'true'
@@ -185,25 +188,23 @@ jobs:
             echo "Created scripts/config/env/build.js from template for tests"
           fi
 
-      - name: Cache jest transform output
+      - name: Cache Vitest transform output
         if: steps.changes.outputs.test-changed == 'true' || steps.changes.outputs.ci-changed == 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: .jest-cache
-          key: ${{ runner.os }}-jest-swc-${{ steps.runtime.outputs.node-version }}-npm11.8.0-${{ hashFiles('jest.config.js', 'jest.config.*.js', 'jest.native-default.config.js', 'jest.native-esm.config.js', 'package-lock.json') }}
-          restore-keys: ${{ runner.os }}-jest-swc-${{ steps.runtime.outputs.node-version }}-npm11.8.0-
+          path: .tmp/vitest-cache
+          key: ${{ runner.os }}-vitest-${{ steps.runtime.outputs.node-version }}-npm11.8.0-${{ hashFiles('vitest.config.mjs', 'package-lock.json') }}
+          restore-keys: ${{ runner.os }}-vitest-${{ steps.runtime.outputs.node-version }}-npm11.8.0-
 
-      - name: Jest related tests
+      - name: Vitest changed tests
         if: github.event_name == 'pull_request' && (steps.changes.outputs.test-changed == 'true' || steps.changes.outputs.ci-changed == 'true')
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          git fetch --no-tags --depth=1 origin "$BASE_SHA"
-          node tools/run-jest-related.mjs --base="$BASE_SHA"
+        run: npx vitest run --changed "$BASE_SHA" --passWithNoTests --maxWorkers=2
 
-      - name: Jest config-change smoke suite
+      - name: Vitest suite listing
         if: github.event_name != 'pull_request' && (steps.changes.outputs.test-changed == 'true' || steps.changes.outputs.ci-changed == 'true')
-        run: npm test -- --listTests
+        run: npx vitest list --config vitest.config.mjs
 
       # E2E 測試從 CI 移除：Chrome headless 模式不支持 Extension Service Worker
       # （Chromium Issue #41309918）。E2E 可在本地用 npm run test:e2e 跑（headed 模式）。

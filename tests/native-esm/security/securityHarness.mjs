@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 import { installChromeRuntime } from '../utils/rootUtilsHarness.mjs';
 
 export function installSavePageChrome(options = {}) {
@@ -13,35 +13,35 @@ export function installSavePageChrome(options = {}) {
 export function createSaveHandlerServices(overrides = {}) {
   const services = {
     notionService: {
-      buildPageData: jest.fn(() => ({ pageData: { children: [] }, validBlocks: [] })),
-      createPage: jest.fn(async () => ({
+      buildPageData: vi.fn(() => ({ pageData: { children: [] }, validBlocks: [] })),
+      createPage: vi.fn(async () => ({
         success: true,
         pageId: 'notion-page-native',
         url: 'https://notion.so/notion-page-native',
       })),
-      checkPageExists: jest.fn(async () => false),
-      updateHighlightsSection: jest.fn(async () => ({ success: true })),
-      refreshPageContent: jest.fn(async () => ({ success: true })),
+      checkPageExists: vi.fn(async () => false),
+      updateHighlightsSection: vi.fn(async () => ({ success: true })),
+      refreshPageContent: vi.fn(async () => ({ success: true })),
     },
     storageService: {
-      getConfig: jest.fn(async () => ({
+      getConfig: vi.fn(async () => ({
         notionApiKey: 'trusted-storage-token',
         notionDataSourceId: 'data-source-native',
         notionDataSourceType: 'database',
       })),
-      getSavedPageData: jest.fn(async () => null),
-      setSavedPageData: jest.fn(async () => {}),
-      setUrlAlias: jest.fn(async () => {}),
-      removeSavedPageData: jest.fn(async () => {}),
-      clearNotionStateWithRetry: jest.fn(async () => {}),
+      getSavedPageData: vi.fn(async () => null),
+      setSavedPageData: vi.fn(async () => {}),
+      setUrlAlias: vi.fn(async () => {}),
+      removeSavedPageData: vi.fn(async () => {}),
+      clearNotionStateWithRetry: vi.fn(async () => {}),
     },
     injectionService: {
-      injectHighlighter: jest.fn(async () => {}),
-      collectHighlights: jest.fn(async () => []),
-      inject: jest.fn(async () => {}),
+      injectHighlighter: vi.fn(async () => {}),
+      collectHighlights: vi.fn(async () => []),
+      inject: vi.fn(async () => {}),
     },
     pageContentService: {
-      extractContent: jest.fn(async () => ({
+      extractContent: vi.fn(async () => ({
         extractionStatus: 'success',
         title: 'Native Security Page',
         blocks: [{ type: 'paragraph', paragraph: { rich_text: [] } }],
@@ -49,30 +49,30 @@ export function createSaveHandlerServices(overrides = {}) {
       })),
     },
     tabService: {
-      resolveTabUrl: jest.fn(async (_tabId, url) => ({
+      resolveTabUrl: vi.fn(async (_tabId, url) => ({
         stableUrl: url,
         originalUrl: url,
         migrated: false,
         hasStableUrl: false,
       })),
-      confirmRemotePageMissing: jest.fn(() => ({
+      confirmRemotePageMissing: vi.fn(() => ({
         shouldDelete: false,
         deletionPending: false,
       })),
-      resetRemotePageMissingState: jest.fn(() => ({
+      resetRemotePageMissingState: vi.fn(() => ({
         shouldDelete: false,
         deletionPending: false,
       })),
-      consumeDeletionConfirmation: jest.fn(() => ({
+      consumeDeletionConfirmation: vi.fn(() => ({
         shouldDelete: false,
         deletionPending: false,
       })),
     },
     migrationService: {
-      migrateStorageKey: jest.fn(async () => false),
+      migrateStorageKey: vi.fn(async () => false),
     },
     destinationProfileResolver: {
-      resolveProfileForSave: jest.fn(async () => ({
+      resolveProfileForSave: vi.fn(async () => ({
         id: 'default',
         name: 'Default',
         notionDataSourceId: 'data-source-native',

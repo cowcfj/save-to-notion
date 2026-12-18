@@ -1,7 +1,8 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
+import { vi } from 'vitest';
 import { domConverter } from '../../../../scripts/content/converters/DomConverter.js';
 
 // Mock dependencies
@@ -11,31 +12,31 @@ import Logger from '../../../../scripts/utils/Logger.js';
 globalThis.Logger = Logger;
 
 globalThis.ImageUtils = {
-  extractImageSrc: jest.fn(),
-  cleanImageUrl: jest.fn(url => url),
-  isNotionCompatibleImageUrl: jest.fn(() => true),
-  isValidCleanedImageUrl: jest.fn(() => true),
+  extractImageSrc: vi.fn(),
+  cleanImageUrl: vi.fn(url => url),
+  isNotionCompatibleImageUrl: vi.fn(() => true),
+  isValidCleanedImageUrl: vi.fn(() => true),
 };
 
 globalThis.ErrorHandler = {
-  logError: jest.fn(),
+  logError: vi.fn(),
 };
 
 describe('DomConverter', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
-    jest.spyOn(Logger, 'debug').mockImplementation(() => {});
-    jest.spyOn(Logger, 'success').mockImplementation(() => {});
-    jest.spyOn(Logger, 'start').mockImplementation(() => {});
-    jest.spyOn(Logger, 'ready').mockImplementation(() => {});
-    jest.spyOn(Logger, 'info').mockImplementation(() => {});
-    jest.spyOn(Logger, 'log').mockImplementation(() => {});
-    jest.spyOn(Logger, 'warn').mockImplementation(() => {});
-    jest.spyOn(Logger, 'error').mockImplementation(() => {});
+    vi.clearAllMocks();
+    vi.spyOn(Logger, 'debug').mockImplementation(() => {});
+    vi.spyOn(Logger, 'success').mockImplementation(() => {});
+    vi.spyOn(Logger, 'start').mockImplementation(() => {});
+    vi.spyOn(Logger, 'ready').mockImplementation(() => {});
+    vi.spyOn(Logger, 'info').mockImplementation(() => {});
+    vi.spyOn(Logger, 'log').mockImplementation(() => {});
+    vi.spyOn(Logger, 'warn').mockImplementation(() => {});
+    vi.spyOn(Logger, 'error').mockImplementation(() => {});
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   describe('Headings', () => {

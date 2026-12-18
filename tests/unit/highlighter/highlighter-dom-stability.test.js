@@ -96,11 +96,8 @@ describe('HighlightManager.waitForDOMStability', () => {
   let originalCancelIdleCallback = null;
 
   beforeEach(() => {
-    // 模擬 document 和 body
-    globalThis.document = {
-      body: document.createElement('div'),
-      querySelector: jest.fn(),
-    };
+    // 保留 jsdom document，僅模擬本測試需要的查詢邊界。
+    vi.spyOn(document, 'querySelector').mockReturnValue(null);
 
     // 保存原始的 requestIdleCallback 和 cancelIdleCallback
     originalRequestIdleCallback = globalThis.requestIdleCallback;
@@ -117,28 +114,36 @@ describe('HighlightManager.waitForDOMStability', () => {
     globalThis.cancelIdleCallback = originalCancelIdleCallback;
 
     // 清理
-    jest.clearAllMocks();
-    jest.clearAllTimers();
+    vi.clearAllMocks();
+    vi.clearAllTimers();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   describe('成功分支測試', () => {
     test('應該在 DOM 穩定時返回 true', async () => {
       // 模擬 MutationObserver
-      const mockDisconnect = jest.fn();
-      const mockObserve = jest.fn();
+      const mockDisconnect = vi.fn();
+      const mockObserve = vi.fn();
 
-      globalThis.MutationObserver = jest.fn(_callback => {
-        return {
-          observe: mockObserve,
-          disconnect: mockDisconnect,
-        };
-      });
+      vi.stubGlobal(
+        'MutationObserver',
+        vi.fn(
+          class {
+            constructor() {
+              this.observe = mockObserve;
+              this.disconnect = mockDisconnect;
+            }
+          }
+        )
+      );
 
       // 模擬 requestIdleCallback 不可用，使用 setTimeout
       globalThis.requestIdleCallback = undefined;
 
       // 使用 fake timers
-      jest.useFakeTimers();
+      vi.useFakeTimers();
 
       // 創建測試用的 HighlightManager 類
       const TestHighlightManager = {
@@ -154,7 +159,7 @@ describe('HighlightManager.waitForDOMStability', () => {
       });
 
       // 快進時間讓 DOM 穩定
-      jest.advanceTimersByTime(200);
+      vi.advanceTimersByTime(200);
 
       // 等待 Promise 解決
       const result = await promise;
@@ -170,7 +175,7 @@ describe('HighlightManager.waitForDOMStability', () => {
       );
       expect(mockDisconnect).toHaveBeenCalled();
 
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
 
     test('應該在指定容器穩定時返回 true', async () => {
@@ -178,23 +183,30 @@ describe('HighlightManager.waitForDOMStability', () => {
       const mockContainer = document.createElement('div');
       mockContainer.id = 'test-container';
 
-      globalThis.document.querySelector = jest.fn(selector => {
+      globalThis.document.querySelector = vi.fn(selector => {
         if (selector === '#test-container') {
           return mockContainer;
         }
         return null;
       });
 
-      const mockDisconnect = jest.fn();
-      const mockObserve = jest.fn();
+      const mockDisconnect = vi.fn();
+      const mockObserve = vi.fn();
 
-      globalThis.MutationObserver = jest.fn(() => ({
-        observe: mockObserve,
-        disconnect: mockDisconnect,
-      }));
+      vi.stubGlobal(
+        'MutationObserver',
+        vi.fn(
+          class {
+            constructor() {
+              this.observe = mockObserve;
+              this.disconnect = mockDisconnect;
+            }
+          }
+        )
+      );
 
       globalThis.requestIdleCallback = undefined;
-      jest.useFakeTimers();
+      vi.useFakeTimers();
 
       const TestHighlightManager = {
         waitForDOMStability(options = {}) {
@@ -207,7 +219,7 @@ describe('HighlightManager.waitForDOMStability', () => {
         stabilityThresholdMs: 150,
       });
 
-      jest.advanceTimersByTime(200);
+      vi.advanceTimersByTime(200);
       const result = await promise;
 
       expect(result).toBe(true);
@@ -220,26 +232,31 @@ describe('HighlightManager.waitForDOMStability', () => {
         })
       );
 
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
   });
 
   describe('超時分支測試', () => {
     test('應該在超時時返回 false', async () => {
-      const mockDisconnect = jest.fn();
-      const mockObserve = jest.fn();
+      const mockDisconnect = vi.fn();
+      const mockObserve = vi.fn();
       let mutationCallback = null;
 
-      globalThis.MutationObserver = jest.fn(callback => {
-        mutationCallback = callback;
-        return {
-          observe: mockObserve,
-          disconnect: mockDisconnect,
-        };
-      });
+      vi.stubGlobal(
+        'MutationObserver',
+        vi.fn(
+          class {
+            constructor(callback) {
+              mutationCallback = callback;
+              this.observe = mockObserve;
+              this.disconnect = mockDisconnect;
+            }
+          }
+        )
+      );
 
       globalThis.requestIdleCallback = undefined;
-      jest.useFakeTimers();
+      vi.useFakeTimers();
 
       const TestHighlightManager = {
         waitForDOMStability(options = {}) {
@@ -254,25 +271,25 @@ describe('HighlightManager.waitForDOMStability', () => {
 
       // 模擬持續的 DOM 變更（每 100ms 一次）
       for (let i = 0; i < 12; i++) {
-        jest.advanceTimersByTime(100);
+        vi.advanceTimersByTime(100);
         if (mutationCallback) {
           mutationCallback([]);
         }
       }
 
       // 快進到超時
-      jest.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1000);
 
       const result = await promise;
 
       expect(result).toBe(false);
       expect(mockDisconnect).toHaveBeenCalled();
 
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
 
     test('應該在找不到指定容器時返回 false', async () => {
-      globalThis.document.querySelector = jest.fn(() => null);
+      globalThis.document.querySelector = vi.fn(() => null);
 
       const TestHighlightManager = {
         waitForDOMStability(options = {}) {
@@ -348,22 +365,29 @@ describe('HighlightManager.waitForDOMStability', () => {
 
   describe('資源清理測試', () => {
     test('應該正確清理所有資源', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
 
-      const mockDisconnect = jest.fn();
-      const mockObserve = jest.fn();
+      const mockDisconnect = vi.fn();
+      const mockObserve = vi.fn();
       let clearTimeoutCallCount = 0;
       const originalClearTimeout = globalThis.clearTimeout;
 
-      globalThis.clearTimeout = jest.fn(timerId => {
+      globalThis.clearTimeout = vi.fn(timerId => {
         clearTimeoutCallCount++;
         return originalClearTimeout(timerId);
       });
 
-      globalThis.MutationObserver = jest.fn(() => ({
-        observe: mockObserve,
-        disconnect: mockDisconnect,
-      }));
+      vi.stubGlobal(
+        'MutationObserver',
+        vi.fn(
+          class {
+            constructor() {
+              this.observe = mockObserve;
+              this.disconnect = mockDisconnect;
+            }
+          }
+        )
+      );
 
       globalThis.requestIdleCallback = undefined;
 
@@ -376,7 +400,7 @@ describe('HighlightManager.waitForDOMStability', () => {
       const promise = TestHighlightManager.waitForDOMStability({ maxWaitMs: 200 });
 
       // 推進時間觸發超時
-      jest.advanceTimersByTime(200);
+      vi.advanceTimersByTime(200);
 
       await promise;
 
@@ -385,7 +409,7 @@ describe('HighlightManager.waitForDOMStability', () => {
       expect(clearTimeoutCallCount).toBeGreaterThan(0);
 
       globalThis.clearTimeout = originalClearTimeout;
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
   });
 });

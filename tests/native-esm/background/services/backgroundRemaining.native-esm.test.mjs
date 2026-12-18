@@ -1,30 +1,30 @@
-import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, vi, test } from 'vitest';
 
 const loggerMock = {
-  error: jest.fn(),
-  info: jest.fn(),
-  start: jest.fn(),
-  success: jest.fn(),
-  warn: jest.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  start: vi.fn(),
+  success: vi.fn(),
+  warn: vi.fn(),
 };
 
-const sanitizeUrlForLoggingMock = jest.fn();
-const isRootUrlMock = jest.fn();
+const sanitizeUrlForLoggingMock = vi.fn();
+const isRootUrlMock = vi.fn();
 
-await jest.unstable_mockModule('../../../../scripts/utils/Logger.js', () => ({
+await vi.doMock('../../../../scripts/utils/Logger.js', () => ({
   default: loggerMock,
 }));
 
-await jest.unstable_mockModule('../../../../scripts/utils/LogSanitizer.js', () => ({
+await vi.doMock('../../../../scripts/utils/LogSanitizer.js', () => ({
   sanitizeUrlForLogging: sanitizeUrlForLoggingMock,
 }));
 
-await jest.unstable_mockModule('../../../../scripts/utils/urlUtils.js', () => ({
-  computeStableUrl: jest.fn(url => `${String(url).split('?')[0]}#stable`),
+await vi.doMock('../../../../scripts/utils/urlUtils.js', () => ({
+  computeStableUrl: vi.fn(url => `${String(url).split('?')[0]}#stable`),
   isRootUrl: isRootUrlMock,
 }));
 
-await jest.unstable_mockModule('../../../../scripts/utils/imageUtils.js', () => ({
+await vi.doMock('../../../../scripts/utils/imageUtils.js', () => ({
   IMAGE_EXTENSIONS: /\.(?:avif|gif|jpe?g|png|svg|webp)$/i,
   IMAGE_PATH_PATTERNS: [/\/image\//i, /\/photo/i],
 }));
@@ -43,7 +43,7 @@ const { StorageMigrationScanner } =
 const originalChrome = globalThis.chrome;
 
 beforeEach(() => {
-  jest.clearAllMocks();
+  vi.clearAllMocks();
   sanitizeUrlForLoggingMock.mockImplementation(url => `[safe]${url}`);
   isRootUrlMock.mockImplementation(url => url === 'https://example.com/');
 });
@@ -68,7 +68,7 @@ describe('remaining background services native ESM diagnostics', () => {
       })
     );
 
-    const validator = jest.fn(url => url.endsWith('.png'));
+    const validator = vi.fn(url => url.endsWith('.png'));
     const service = new ImageService({
       cacheTtl: 60_000,
       logger: loggerMock,
@@ -94,7 +94,7 @@ describe('remaining background services native ESM diagnostics', () => {
       title: 'Extracted title',
     };
     const injectionService = {
-      injectWithResponse: jest.fn(async () => injectedResult),
+      injectWithResponse: vi.fn(async () => injectedResult),
     };
     const service = new PageContentService({ injectionService, logger: loggerMock });
 
@@ -136,7 +136,7 @@ describe('remaining background services native ESM diagnostics', () => {
       },
     };
     const scanner = new StorageMigrationScanner({
-      chromeStorage: { local: { get: jest.fn(async () => snapshot) } },
+      chromeStorage: { local: { get: vi.fn(async () => snapshot) } },
       logger: loggerMock,
     });
 
@@ -162,25 +162,25 @@ describe('remaining background services native ESM diagnostics', () => {
 
   test('SaveStatusCoordinator verifies saved pages and clears confirmed remote deletion', async () => {
     const deps = {
-      getActiveToken: jest.fn(async () => ({ token: 'token-1' })),
+      getActiveToken: vi.fn(async () => ({ token: 'token-1' })),
       logger: loggerMock,
       notionService: {
-        checkPageExists: jest.fn(async () => false),
+        checkPageExists: vi.fn(async () => false),
       },
       now: 500_000,
-      resolveCleanupUrl: jest.fn(async () => 'https://example.com/article'),
+      resolveCleanupUrl: vi.fn(async () => 'https://example.com/article'),
       storageService: {
-        clearNotionStateWithRetry: jest.fn(async () => ({ attempts: 1, cleared: true })),
-        getSavedPageData: jest.fn(async () => null),
-        setSavedPageData: jest.fn(async () => {}),
+        clearNotionStateWithRetry: vi.fn(async () => ({ attempts: 1, cleared: true })),
+        getSavedPageData: vi.fn(async () => null),
+        setSavedPageData: vi.fn(async () => {}),
       },
       tabService: {
-        consumeDeletionConfirmation: jest.fn(() => ({
+        consumeDeletionConfirmation: vi.fn(() => ({
           deletionPending: false,
           shouldDelete: true,
         })),
       },
-      wait: jest.fn(async () => {}),
+      wait: vi.fn(async () => {}),
     };
     const context = {
       forceRefresh: true,
@@ -212,14 +212,14 @@ describe('remaining background services native ESM diagnostics', () => {
 
   test('MigrationService normalizes highlights, supplements metadata, and finalizes batch data', async () => {
     const storageService = {
-      clearLegacyKeys: jest.fn(async () => {}),
-      getHighlights: jest.fn(async () => []),
-      getSavedPageData: jest.fn(async url =>
+      clearLegacyKeys: vi.fn(async () => {}),
+      getHighlights: vi.fn(async () => []),
+      getSavedPageData: vi.fn(async url =>
         url.includes('#stable') ? null : { notionPageId: 'legacy-page', title: 'Legacy' }
       ),
-      setSavedPageData: jest.fn(async () => {}),
-      setUrlAlias: jest.fn(async () => {}),
-      updateHighlights: jest.fn(async () => {}),
+      setSavedPageData: vi.fn(async () => {}),
+      setUrlAlias: vi.fn(async () => {}),
+      updateHighlights: vi.fn(async () => {}),
     };
     const service = new MigrationService(storageService, {}, {});
 

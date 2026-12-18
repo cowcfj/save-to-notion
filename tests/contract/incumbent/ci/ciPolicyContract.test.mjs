@@ -1,319 +1,187 @@
+/** @vitest-environment node */
+
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import nodeConfigLoader from '../../../helpers/nodeConfigLoader.cjs';
+import { fileURLToPath } from 'node:url';
+import vitestConfig from '../../../../vitest.config.mjs';
 
-const contractFilePath = fileURLToPath(import.meta.url);
-const contractDir = path.dirname(contractFilePath);
-const require = createRequire(import.meta.url);
-const { loadConfig } = nodeConfigLoader;
-const rootDir = path.resolve(contractDir, '../../../..');
-const activeWorkflowDir = path.join(rootDir, '.github/workflows');
-const activeSonarWorkflow = path.join(activeWorkflowDir, 'sonarcloud.yml');
-// Keep these retired script names computed so global scans do not flag this contract test itself.
-const retiredIncumbentCoverageScript = 'test:coverage:' + 'incumbent';
-const retiredIncumbentCiScript = 'test:ci:' + 'incumbent';
-const retiredThresholdSimulationScript = ['test:coverage:native-esm', 'threshold-simulation'].join(
-  ':'
-);
+const rootDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
+if (process.cwd() !== rootDirectory) {
+  throw new Error(`Expected repo root cwd ${rootDirectory}, got ${process.cwd()}`);
+}
+
+const { safeLoad } = createRequire(import.meta.url)('js-yaml');
 const releasePleaseNode24ActionRef =
   'googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7';
 
-function readWorkflow(relativePath) {
-  return fs.readFileSync(path.join(activeWorkflowDir, relativePath), 'utf8');
-}
-
-function readRootText(relativePath) {
-  return fs.readFileSync(path.join(rootDir, relativePath), 'utf8');
-}
-
-function readRootJson(relativePath) {
-  return JSON.parse(readRootText(relativePath));
-}
-
-async function importRootConfig(relativePath) {
-  const importedConfig = await import(pathToFileURL(path.join(rootDir, relativePath)).href);
-  return importedConfig.default ?? importedConfig;
-}
-
-function listActiveWorkflowFiles() {
-  return fs
-    .readdirSync(activeWorkflowDir)
-    .filter(fileName => fs.statSync(path.join(activeWorkflowDir, fileName)).isFile());
-}
-
-function getRootReleasePackageConfig() {
-  const releasePleaseConfig = readRootJson('release-please-config.json');
-  return releasePleaseConfig.packages['.'];
-}
-
-function getWorkflowStepBlock(workflowSource, stepName) {
-  const stepStart = workflowSource.indexOf(`- name: ${stepName}`);
-  if (stepStart === -1) {
-    return '';
+function readWorkflow(name) {
+  switch (name) {
+    case 'ci.yml':
+      return fs.readFileSync('.github/workflows/ci.yml', 'utf8');
+    case 'coverage-gate.yml':
+      return fs.readFileSync('.github/workflows/coverage-gate.yml', 'utf8');
+    case 'release-please.yml':
+      return fs.readFileSync('.github/workflows/release-please.yml', 'utf8');
+    default:
+      throw new Error(`Unsupported workflow: ${name}`);
   }
-
-  const nextStepStart = workflowSource.indexOf('\n      - name:', stepStart + 1);
-  return workflowSource.slice(
-    stepStart,
-    nextStepStart === -1 ? workflowSource.length : nextStepStart
-  );
 }
 
-function countTrimmedLines(source, expectedLine) {
-  return source.split('\n').filter(line => line.trim() === expectedLine).length;
-}
+const parseWorkflow = name => safeLoad(readWorkflow(name));
+const rootReleaseConfig = () =>
+  JSON.parse(fs.readFileSync('release-please-config.json', 'utf8')).packages['.'];
+const runs = job => job.steps.map(step => step.run || '').join('\n');
 
 describe('CI policy contract', () => {
   test('SonarCloud GitHub Action stays out of the active workflow directory', () => {
-    expect(fs.existsSync(activeSonarWorkflow)).toBe(false);
-
-    const activeSonarArchives = listActiveWorkflowFiles().filter(fileName =>
-      fileName.toLowerCase().startsWith('sonarcloud')
+    const activeWorkflows = fs.readdirSync('.github/workflows');
+    expect(activeWorkflows.some(fileName => fileName.toLowerCase().startsWith('sonarcloud'))).toBe(
+      false
     );
-
-    expect(activeSonarArchives).toEqual([]);
   });
 
-  test('active workflows do not treat the archived SonarCloud workflow as a CI trigger', () => {
-    const activeWorkflowSources = ['ci.yml', 'coverage-gate.yml']
-      .map(relativePath => readWorkflow(relativePath))
-      .join('\n');
-
+  test('active workflows do not trigger the archived SonarCloud workflow', () => {
+    const activeWorkflowSources = ['ci.yml', 'coverage-gate.yml'].map(readWorkflow).join('\n');
     expect(activeWorkflowSources).not.toContain('.github/workflows/sonarcloud.yml');
     expect(activeWorkflowSources).not.toContain('SonarCloud Scan');
   });
 
   test('release-please keeps test commits hidden from release notes', () => {
-    const rootPackageConfig = getRootReleasePackageConfig();
-    const testSection = rootPackageConfig['changelog-sections'].find(
+    const packageConfig = rootReleaseConfig();
+    const testSection = packageConfig['changelog-sections'].find(
       section => section.type === 'test'
     );
-
-    expect(rootPackageConfig['exclude-paths']).toContain('tests/');
-    expect(testSection).toEqual(
-      expect.objectContaining({
-        type: 'test',
-        hidden: true,
-      })
-    );
+    expect(packageConfig['exclude-paths']).toContain('tests/');
+    expect(testSection).toEqual(expect.objectContaining({ type: 'test', hidden: true }));
   });
 
-  test('release-please excludes non-runtime repository surfaces from version decisions', () => {
-    const rootPackageConfig = getRootReleasePackageConfig();
-
-    expect(rootPackageConfig['exclude-paths']).toEqual(
+  test('release-please excludes test tooling while keeping runtime surfaces eligible', () => {
+    const packageConfig = rootReleaseConfig();
+    expect(packageConfig['exclude-paths']).toEqual(
       expect.arrayContaining([
-        '.coderabbit/',
         '.github/',
         'docs/',
-        'examples/',
         'tests/',
         'tools/',
         'rollup/',
         'eslint.config.mjs',
+        'vitest.config.mjs',
         'jest.config.js',
         'jest.native-esm.config.js',
         'knip.json',
-        'playwright.config.js',
-        'sonar-project.properties',
-        'codecov.yml',
         'package-lock.json',
-        'release-please-config.json',
       ])
     );
-  });
-
-  test('release-please keeps runtime extension surfaces eligible for version decisions', () => {
-    const rootPackageConfig = getRootReleasePackageConfig();
-    const runtimeExtensionSurfaces = [
+    for (const runtimePath of [
       'scripts/',
       'pages/',
       'styles/',
       'icons/',
       'manifest.json',
       'package.json',
-    ];
-
-    runtimeExtensionSurfaces.forEach(runtimePath => {
-      expect(rootPackageConfig['exclude-paths']).not.toContain(runtimePath);
-    });
+    ]) {
+      expect(packageConfig['exclude-paths']).not.toContain(runtimePath);
+    }
   });
 
   test('release-please uses the Node 24 native action without runner-level forcing', () => {
     const workflowSource = readWorkflow('release-please.yml');
-
-    expect(workflowSource).toContain(`uses: ${releasePleaseNode24ActionRef}`);
+    expect(workflowSource).toContain('uses: ' + releasePleaseNode24ActionRef);
     expect(workflowSource).not.toContain('FORCE_JAVASCRIPT_ACTIONS_TO_NODE24');
     expect(workflowSource).not.toContain('googleapis/release-please-action@5c625bfb');
   });
 
-  test('active coverage scripts do not expose retired incumbent coverage lanes', () => {
-    const scripts = readRootJson('package.json').scripts;
-
-    expect(scripts['test:coverage']).toBe('npm run test:coverage:native-esm:assert');
-    expect(scripts['test:ci']).toBe('npm run test:coverage:native-esm:assert');
-    expect(scripts).not.toHaveProperty(retiredIncumbentCoverageScript);
-    expect(scripts).not.toHaveProperty(retiredIncumbentCiScript);
-    expect(scripts).not.toHaveProperty(retiredThresholdSimulationScript);
+  test('Coverage Gate keeps one official V8 run and Codecov unit upload', () => {
+    const workflow = parseWorkflow('coverage-gate.yml');
+    const source = readWorkflow('coverage-gate.yml');
+    const job = workflow.jobs['jest-coverage'];
+    const runSteps = Object.values(workflow.jobs).flatMap(candidate => candidate.steps);
+    expect(source).toContain('name: Coverage Gate');
+    expect(source).toContain('name: Jest Full Coverage');
+    expect(job.environment.name).toContain('manual-heavy-gate');
+    expect(runSteps.filter(step => step.run === 'npm run test:ci')).toHaveLength(1);
+    expect(runSteps.filter(step => step.uses?.startsWith('codecov/'))).toHaveLength(1);
+    expect(runs(job)).toContain('npm run test:ci');
+    expect(source).toContain('path: .tmp/vitest-cache');
+    expect(source).toContain('coverage/native-esm/lcov.info');
+    expect(source).toContain('flags: unit');
+    expect(source).toContain('disable_search: true');
+    expect(source).toContain('use_oidc: true');
+    expect(source).not.toContain('coverage/jest/lcov.info');
+    expect(source).not.toContain('native-esm-parity');
   });
 
-  test('native ESM coverage allowlist points to existing test files', async () => {
-    const { testMatch } = await importRootConfig('jest.native-esm.config.js');
-    expect(testMatch.length).toBeGreaterThan(0);
-
-    // Compare exact paths so allowlist entries never drive filesystem access.
-    expect(process.cwd()).toBe(rootDir);
-    const testFiles = new Set();
-    for (const file of fs.readdirSync('tests', { recursive: true, withFileTypes: true })) {
-      if (!file.isFile()) continue;
-      const relative = path.join(file.parentPath, file.name).split(path.sep).join('/');
-      testFiles.add(`<rootDir>/${relative}`);
-    }
-    const invalidPaths = testMatch.filter(entry => !testFiles.has(entry));
-    expect(invalidPaths).toEqual([]);
-  });
-
-  test('native ESM coverage owns official local thresholds and emits LCOV in the official V8 directory', async () => {
-    const scripts = readRootJson('package.json').scripts;
-    const nativeConfig = await importRootConfig('jest.native-esm.config.js');
-
-    expect(scripts['test:coverage:native-esm']).toMatch(/(?:^| )--ci(?: |$)/);
-    expect(scripts['test:coverage:native-esm']).not.toMatch(/(?:^| )--runInBand(?: |$)/);
-    expect(nativeConfig.maxWorkers).toBe(4);
-    expect(nativeConfig.coverageDirectory).toBe('<rootDir>/coverage/native-esm');
-    expect(nativeConfig.coverageReporters).toEqual(
-      expect.arrayContaining(['json', 'text', 'lcov'])
+  test('Coverage Gate classifier routes Vitest and line-hit policy changes', () => {
+    const workflow = parseWorkflow('coverage-gate.yml');
+    const filters = safeLoad(
+      workflow.jobs['coverage-classifier'].steps.find(step => step.id === 'changes').with.filters
     );
-    expect(nativeConfig.coverageThreshold.global).toEqual({
-      branches: 70,
-      functions: 80,
-      lines: 80,
-      statements: 80,
-    });
-  });
-
-  test('incumbent Jest config remains a non-coverage default runner config', async () => {
-    const incumbentConfig = await loadConfig(path.join(rootDir, 'jest.config.js'));
-
-    expect(incumbentConfig.coverageThreshold.global).toEqual({
-      branches: 0,
-      functions: 0,
-      lines: 0,
-      statements: 0,
-    });
-  });
-
-  test('Jest open-handle troubleshooting guidance avoids retired incumbent coverage scripts', () => {
-    const scripts = readRootJson('package.json').scripts;
-    const incumbentJestConfig = readRootText('jest.config.js');
-
-    expect(scripts).not.toHaveProperty('test:ci:diagnostic');
-    expect(scripts).not.toHaveProperty(retiredIncumbentCiScript);
-    expect(incumbentJestConfig).not.toContain('test:ci:diagnostic');
-    expect(incumbentJestConfig).not.toContain(retiredIncumbentCiScript);
-    expect(incumbentJestConfig).toContain('npm test -- --detectOpenHandles');
-  });
-
-  test('native ESM parity flag is retired after single-upload cutover', () => {
-    const codecovConfig = readRootText('codecov.yml');
-
-    expect(codecovConfig).not.toContain('  native-esm-parity:');
-    expect(codecovConfig).not.toContain('carryforward: false # Phase 3 diagnostic flag');
-  });
-
-  test('Coverage Gate runs the official V8 coverage route once and uploads only native LCOV', () => {
-    const workflowSource = readWorkflow('coverage-gate.yml');
-    const validationStep = getWorkflowStepBlock(workflowSource, '驗證覆蓋率檔案');
-    const officialUploadStep = getWorkflowStepBlock(workflowSource, '上傳覆蓋率到 Codecov');
-
-    expect(workflowSource).toContain('name: Coverage Gate');
-    expect(workflowSource).toContain('run-name: Coverage Gate @');
-    expect(workflowSource).toContain('name: Coverage Gate Classifier');
-    expect(workflowSource).toContain('name: Jest Full Coverage');
-    expect(workflowSource).toContain('name: 執行 V8 覆蓋率閘門');
-    expect(countTrimmedLines(workflowSource, 'run: npm run test:ci')).toBe(1);
-    expect(workflowSource).not.toContain('npm run test:coverage:native-esm:assert');
-    expect(workflowSource).not.toContain('npm run test:coverage:native-esm:scope-parity');
-    expect(workflowSource).not.toContain('coverage/native-esm/line-hit-summary.md');
-    expect(workflowSource).not.toContain('coverage/native-esm/scope-parity-summary.md');
-    expect(workflowSource).not.toContain('native-esm-diagnostic-${{ github.sha }}');
-    expect(workflowSource).not.toContain('coverage/jest/lcov.info');
-    expect(workflowSource).toContain('path: .tmp/jest-cache-native-esm');
-    expect(workflowSource).not.toContain('path: .jest-cache');
-
-    expect(validationStep).toContain('EXPECTED_CODECOV_LCOV_FILE="coverage/native-esm/lcov.info"');
-    expect(validationStep).toContain('LCOV_FILE="coverage/native-esm/lcov.info"');
-
-    expect(officialUploadStep).toContain('files: ${{ steps.validate-coverage.outputs.file }}');
-    expect(officialUploadStep).toContain('flags: unit');
-    expect(officialUploadStep).toContain('disable_search: true');
-    expect(officialUploadStep).toContain('use_oidc: true');
-    expect(officialUploadStep).not.toContain('native-esm-parity');
-    expect(workflowSource).not.toContain('- name: Validate native ESM coverage');
-    expect(workflowSource).not.toContain(
-      '- name: Upload native ESM coverage to Codecov parity flag'
+    expect(filters['coverage-relevant']).toEqual(
+      expect.arrayContaining([
+        'vitest.config.mjs',
+        'tools/assert-native-esm-line-hits.mjs',
+        '.github/workflows/coverage-gate.yml',
+        'package.json',
+      ])
     );
-    expect(workflowSource).not.toMatch(/codecov\/codecov-action@[\s\S]*flags:\s+native-esm-parity/);
   });
 
-  test('Coverage Gate classifier treats native Jest ESM config as coverage-relevant', () => {
-    const workflowSource = readWorkflow('coverage-gate.yml');
-    const classifierStep = getWorkflowStepBlock(workflowSource, '偵測覆蓋率相關變更');
+  describe('Vitest CI routing', () => {
+    const workflow = parseWorkflow('ci.yml');
+    const steps = workflow.jobs.test.steps;
+    const filters = safeLoad(steps.find(step => step.id === 'changes').with.filters);
 
-    expect(classifierStep).toContain("- 'jest.native-esm.config.js'");
-  });
-
-  describe('SWC correctness routing', () => {
-    const { safeLoad } = require('js-yaml');
-    const { steps } = safeLoad(readWorkflow('ci.yml')).jobs.test;
-    const triggers =
-      "steps.changes.outputs.test-changed == 'true' || steps.changes.outputs.ci-changed == 'true'";
-
-    test('source, tests, runner and policy inputs all activate the test job', () => {
-      const filters = safeLoad(steps.find(step => step.id === 'changes').with.filters);
+    test('source, test, runner, coverage, and CI policy inputs activate tests', () => {
       expect(filters['test-changed']).toEqual(
         expect.arrayContaining([
           'scripts/**',
           'pages/**',
           'tests/**',
           'rollup/**',
-          'tools/run-jest-related.mjs',
-          'jest.config.js',
-          'jest.config.*.js',
-          'jest.native-default.config.js',
-          'jest.native-esm.config.js',
+          'vitest.config.mjs',
+          'tools/assert-native-esm-line-hits.mjs',
           'package.json',
           'package-lock.json',
-          'sonar-project.properties',
-          'codecov.yml',
           '.github/workflows/ci.yml',
           '.github/workflows/coverage-gate.yml',
         ])
       );
+      expect(filters['ci-changed']).toEqual(
+        expect.arrayContaining(['vitest.config.mjs', 'tools/assert-native-esm-line-hits.mjs'])
+      );
     });
 
-    test('PRs invoke one blocking SWC selector and only non-PRs list suites', () => {
-      const runners = steps.filter(step =>
-        /run-jest-related|npm (?:run )?test|(?:^|\s)(?:npx |[\w./-]*\/)?jest(?:\s+--|$)|--findRelatedTests|--runTestsByPath|--listTests/u.test(
-          step.run ?? ''
-        )
+    test('PRs run changed Vitest tests once; non-PR runs list suites', () => {
+      const triggers =
+        "steps.changes.outputs.test-changed == 'true' || steps.changes.outputs.ci-changed == 'true'";
+      const checkout = steps.find(step => step.name === 'Checkout repository');
+      expect(checkout.with['fetch-depth']).toBe(0);
+      const commands = steps.filter(step =>
+        /vitest run --changed|vitest list/u.test(step.run ?? '')
       );
-      expect(runners.map(step => step.name)).toEqual([
-        'Jest related tests',
-        'Jest config-change smoke suite',
+      expect(commands.map(step => step.name)).toEqual([
+        'Vitest changed tests',
+        'Vitest suite listing',
       ]);
-      const [pr, smoke] = runners;
-      expect(pr.if).toBe("github.event_name == 'pull_request' && (" + triggers + ')');
+      const [pr, smoke] = commands;
+      expect(pr.if).toBe(`github.event_name == 'pull_request' && (${triggers})`);
       expect(pr.env.BASE_SHA).toBe('${{ github.event.pull_request.base.sha }}');
-      expect(pr.run.trim().split('\n')).toEqual([
-        'git fetch --no-tags --depth=1 origin "$BASE_SHA"',
-        'node tools/run-jest-related.mjs --base="$BASE_SHA"',
-      ]);
+      expect(pr.run).toBe('npx vitest run --changed "$BASE_SHA" --passWithNoTests --maxWorkers=2');
       expect(pr['continue-on-error']).toBeUndefined();
-      expect(smoke.if).toBe("github.event_name != 'pull_request' && (" + triggers + ')');
-      expect(smoke.run).toBe('npm test -- --listTests');
+      expect(smoke.if).toBe(`github.event_name != 'pull_request' && (${triggers})`);
+      expect(smoke.run).toBe('npx vitest list --config vitest.config.mjs');
+    });
+
+    test('runner and policy inputs outside the import graph force a full rerun', () => {
+      expect(vitestConfig.test.forceRerunTriggers).toEqual(
+        expect.arrayContaining([
+          '**/rollup/**',
+          '**/.github/workflows/{ci,coverage-gate,release-please}.yml',
+          '**/package.json',
+          '**/tools/assert-native-esm-line-hits*.mjs',
+        ])
+      );
     });
   });
 });

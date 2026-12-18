@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
 /* global chrome */
@@ -16,7 +16,7 @@
  * 針對 createActionHandlers 中的各種 handler 進行測試，包含 savePage 核心流程與其他輔助 handlers
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 
 let ErrorHandler;
 let ERROR_MESSAGES;
@@ -34,14 +34,14 @@ let createMigrationHandlers;
 
 const mockUrlUtils = {
   __esModule: true,
-  normalizeUrl: jest.fn(url => url),
-  computeStableUrl: jest.fn(() => null),
-  resolveStorageUrl: jest.fn(url => url),
+  normalizeUrl: vi.fn(url => url),
+  computeStableUrl: vi.fn(() => null),
+  resolveStorageUrl: vi.fn(url => url),
 };
 
 const mockBlockBuilder = {
   __esModule: true,
-  buildHighlightBlocks: jest.fn((highlights = []) =>
+  buildHighlightBlocks: vi.fn((highlights = []) =>
     highlights.map(highlight => ({ type: 'quote', quote: { text: highlight.text } }))
   ),
 };
@@ -54,12 +54,12 @@ const mockHighlightStyleMerger = {
     BOLD: 'BOLD',
     NONE: 'NONE',
   },
-  mergeHighlightsWithStyle: jest.fn(blocks => blocks),
+  mergeHighlightsWithStyle: vi.fn(blocks => blocks),
 };
 
 const mockInjectionService = {
   __esModule: true,
-  isRestrictedInjectionUrl: jest.fn(url => url?.startsWith('chrome://')),
+  isRestrictedInjectionUrl: vi.fn(url => url?.startsWith('chrome://')),
 };
 
 function mockSecurityFailure(error) {
@@ -95,7 +95,7 @@ function mockEvaluateSecurityRules(sender, rules) {
 }
 
 function mockCreateSenderValidator(rules) {
-  return jest.fn(sender => mockEvaluateSecurityRules(sender, rules));
+  return vi.fn(sender => mockEvaluateSecurityRules(sender, rules));
 }
 
 function mockCreateSecurityUtilsMock() {
@@ -119,8 +119,8 @@ function mockCreateSecurityUtilsMock() {
     validatePrivilegedRequest: mockCreateSenderValidator([
       { rejects: mockIsWrongExtension, error: errorMessages.privilegedOnly },
     ]),
-    isValidUrl: jest.fn(url => typeof url === 'string' && /^https?:/.test(url)),
-    isValidNotionUrl: jest.fn(() => true),
+    isValidUrl: vi.fn(url => typeof url === 'string' && /^https?:/.test(url)),
+    isValidNotionUrl: vi.fn(() => true),
   };
 }
 
@@ -129,14 +129,14 @@ const mockSecurityUtils = mockCreateSecurityUtilsMock();
 const mockLogSanitizer = {
   __esModule: true,
   LogSanitizer: {
-    sanitizeEntry: jest.fn((_message, context = {}) => ({ context })),
+    sanitizeEntry: vi.fn((_message, context = {}) => ({ context })),
   },
-  sanitizeUrlForLogging: jest.fn(url => url),
+  sanitizeUrlForLogging: vi.fn(url => url),
 };
 
 const mockApiErrorSanitizer = {
   __esModule: true,
-  sanitizeApiError: jest.fn(err => (err instanceof Error ? err.message : String(err))),
+  sanitizeApiError: vi.fn(err => (err instanceof Error ? err.message : String(err))),
 };
 
 const mockCoreConfig = {
@@ -152,49 +152,25 @@ const mockCoreConfig = {
 
 const mockNotionAuth = {
   __esModule: true,
-  getActiveNotionToken: jest.fn(),
-  ensureNotionApiKey: jest.fn(),
+  getActiveNotionToken: vi.fn(),
+  ensureNotionApiKey: vi.fn(),
 };
 
-if (process.env.NODE_OPTIONS?.includes('--experimental-vm-modules')) {
-  jest.unstable_mockModule('../../../../scripts/utils/urlUtils.js', () => mockUrlUtils);
-  jest.unstable_mockModule(
-    '../../../../scripts/background/utils/BlockBuilder.js',
-    () => mockBlockBuilder
-  );
-  jest.unstable_mockModule(
-    '../../../../scripts/background/utils/highlightStyleMerger.js',
-    () => mockHighlightStyleMerger
-  );
-  jest.unstable_mockModule(
-    '../../../../scripts/background/services/InjectionService.js',
-    () => mockInjectionService
-  );
-  jest.unstable_mockModule('../../../../scripts/utils/securityUtils.js', () => mockSecurityUtils);
-  jest.unstable_mockModule('../../../../scripts/utils/LogSanitizer.js', () => mockLogSanitizer);
-  jest.unstable_mockModule(
-    '../../../../scripts/utils/ApiErrorSanitizer.js',
-    () => mockApiErrorSanitizer
-  );
-  jest.unstable_mockModule('../../../../scripts/config/shared/core.js', () => mockCoreConfig);
-  jest.unstable_mockModule('../../../../scripts/utils/notionAuth.js', () => mockNotionAuth);
-} else {
-  jest.mock('../../../../scripts/utils/urlUtils.js', () => mockUrlUtils);
-  jest.mock('../../../../scripts/background/utils/BlockBuilder.js', () => mockBlockBuilder);
-  jest.mock(
-    '../../../../scripts/background/utils/highlightStyleMerger.js',
-    () => mockHighlightStyleMerger
-  );
-  jest.mock(
-    '../../../../scripts/background/services/InjectionService.js',
-    () => mockInjectionService
-  );
-  jest.mock('../../../../scripts/utils/securityUtils.js', () => mockSecurityUtils);
-  jest.mock('../../../../scripts/utils/LogSanitizer.js', () => mockLogSanitizer);
-  jest.mock('../../../../scripts/utils/ApiErrorSanitizer.js', () => mockApiErrorSanitizer);
-  jest.mock('../../../../scripts/config/shared/core.js', () => mockCoreConfig);
-  jest.mock('../../../../scripts/utils/notionAuth.js', () => mockNotionAuth);
-}
+vi.doMock('../../../../scripts/utils/urlUtils.js', () => mockUrlUtils);
+vi.doMock('../../../../scripts/background/utils/BlockBuilder.js', () => mockBlockBuilder);
+vi.doMock(
+  '../../../../scripts/background/utils/highlightStyleMerger.js',
+  () => mockHighlightStyleMerger
+);
+vi.doMock(
+  '../../../../scripts/background/services/InjectionService.js',
+  () => mockInjectionService
+);
+vi.doMock('../../../../scripts/utils/securityUtils.js', () => mockSecurityUtils);
+vi.doMock('../../../../scripts/utils/LogSanitizer.js', () => mockLogSanitizer);
+vi.doMock('../../../../scripts/utils/ApiErrorSanitizer.js', () => mockApiErrorSanitizer);
+vi.doMock('../../../../scripts/config/shared/core.js', () => mockCoreConfig);
+vi.doMock('../../../../scripts/utils/notionAuth.js', () => mockNotionAuth);
 
 const MOCK_EXTENSION_ID = 'mock-ext-id';
 const DEFAULT_TAB_ID = 1;
@@ -221,33 +197,33 @@ const WRONG_EXTENSION_ID = 'wrong-id';
 // Mock chrome API
 globalThis.chrome = {
   tabs: {
-    query: jest.fn(),
-    sendMessage: jest.fn().mockReturnValue(Promise.resolve()),
-    create: jest.fn(),
+    query: vi.fn(),
+    sendMessage: vi.fn().mockReturnValue(Promise.resolve()),
+    create: vi.fn(),
   },
   storage: {
     sync: {
       // _runSaveFlow 需要讀取 highlightContentStyle 設定
-      get: jest.fn().mockResolvedValue({ highlightContentStyle: DEFAULT_HIGHLIGHT_STYLE }),
+      get: vi.fn().mockResolvedValue({ highlightContentStyle: DEFAULT_HIGHLIGHT_STYLE }),
     },
   },
   runtime: {
     id: MOCK_EXTENSION_ID,
     lastError: null,
-    getManifest: jest.fn(() => ({ version: 'test' })),
+    getManifest: vi.fn(() => ({ version: 'test' })),
   },
 };
 
 globalThis.Logger = {
-  warn: jest.fn(),
-  error: jest.fn(),
-  log: jest.fn(),
-  success: jest.fn(),
-  start: jest.fn(),
-  ready: jest.fn(),
-  info: jest.fn(),
-  debug: jest.fn(),
-  addLogToBuffer: jest.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+  log: vi.fn(),
+  success: vi.fn(),
+  start: vi.fn(),
+  ready: vi.fn(),
+  info: vi.fn(),
+  debug: vi.fn(),
+  addLogToBuffer: vi.fn(),
 };
 
 beforeAll(async () => {
@@ -349,12 +325,12 @@ function createContentScriptSender(overrides = {}) {
 
 function createNotionServiceMock() {
   return {
-    setApiKey: jest.fn(),
-    checkPageExists: jest.fn(),
-    updateHighlightsSection: jest.fn(),
-    refreshPageContent: jest.fn(),
-    createPage: jest.fn(),
-    buildPageData: jest.fn(() => ({
+    setApiKey: vi.fn(),
+    checkPageExists: vi.fn(),
+    updateHighlightsSection: vi.fn(),
+    refreshPageContent: vi.fn(),
+    createPage: vi.fn(),
+    buildPageData: vi.fn(() => ({
       pageData: {},
     })),
   };
@@ -362,39 +338,39 @@ function createNotionServiceMock() {
 
 function createStorageServiceMock() {
   return {
-    getConfig: jest.fn(),
-    getSavedPageData: jest.fn(),
-    setSavedPageData: jest.fn(),
-    clearPageState: jest.fn(),
-    clearNotionState: jest.fn(),
-    clearNotionStateWithRetry: jest.fn().mockResolvedValue({ cleared: true, attempts: 1 }),
-    setUrlAlias: jest.fn().mockResolvedValue(),
-    removeSavedPageData: jest.fn().mockResolvedValue(),
+    getConfig: vi.fn(),
+    getSavedPageData: vi.fn(),
+    setSavedPageData: vi.fn(),
+    clearPageState: vi.fn(),
+    clearNotionState: vi.fn(),
+    clearNotionStateWithRetry: vi.fn().mockResolvedValue({ cleared: true, attempts: 1 }),
+    setUrlAlias: vi.fn().mockResolvedValue(),
+    removeSavedPageData: vi.fn().mockResolvedValue(),
   };
 }
 
 function createInjectionServiceMock() {
   return {
-    injectHighlighter: jest.fn(),
-    ensureBundleInjected: jest.fn().mockResolvedValue(true),
-    inject: jest.fn(),
-    collectHighlights: jest.fn().mockResolvedValue([]),
+    injectHighlighter: vi.fn(),
+    ensureBundleInjected: vi.fn().mockResolvedValue(true),
+    inject: vi.fn(),
+    collectHighlights: vi.fn().mockResolvedValue([]),
   };
 }
 
 function createTabServiceMock() {
   return {
-    getPreloaderData: jest.fn().mockResolvedValue(null),
-    confirmRemotePageMissing: jest
+    getPreloaderData: vi.fn().mockResolvedValue(null),
+    confirmRemotePageMissing: vi
       .fn()
       .mockReturnValue({ shouldDelete: false, deletionPending: false }),
-    resetRemotePageMissingState: jest
+    resetRemotePageMissingState: vi
       .fn()
       .mockReturnValue({ shouldDelete: false, deletionPending: false }),
-    consumeDeletionConfirmation: jest
+    consumeDeletionConfirmation: vi
       .fn()
       .mockReturnValue({ shouldDelete: false, deletionPending: false }),
-    resolveTabUrl: jest.fn().mockImplementation((_tabId, url) =>
+    resolveTabUrl: vi.fn().mockImplementation((_tabId, url) =>
       Promise.resolve({
         stableUrl: url,
         originalUrl: url,
@@ -406,13 +382,13 @@ function createTabServiceMock() {
 
 function createMigrationServiceMock() {
   return {
-    migrateStorageKey: jest.fn().mockResolvedValue(false),
+    migrateStorageKey: vi.fn().mockResolvedValue(false),
   };
 }
 
 function createDestinationProfileResolverMock() {
   return {
-    resolveProfileForSave: jest.fn().mockResolvedValue(createDefaultProfile()),
+    resolveProfileForSave: vi.fn().mockResolvedValue(createDefaultProfile()),
   };
 }
 
@@ -446,7 +422,7 @@ describe('actionHandlers 覆蓋率補強', () => {
   const csSender = createContentScriptSender();
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     chrome.tabs.query.mockReset();
     chrome.tabs.create.mockReset();
     chrome.tabs.sendMessage.mockReset().mockResolvedValue(undefined);
@@ -462,7 +438,7 @@ describe('actionHandlers 覆蓋率補強', () => {
     mockNotionService = createNotionServiceMock();
     mockStorageService = createStorageServiceMock();
     mockInjectionService = createInjectionServiceMock();
-    mockPageContentService = { extractContent: jest.fn() };
+    mockPageContentService = { extractContent: vi.fn() };
     mockTabService = createTabServiceMock();
     mockMigrationService = createMigrationServiceMock();
     mockDestinationProfileResolver = createDestinationProfileResolverMock();
@@ -549,7 +525,7 @@ describe('actionHandlers 覆蓋率補強', () => {
       const result = processContentResult(rawResult, highlights);
 
       expect(buildHighlightBlocks).toHaveBeenCalledWith(highlights);
-      // buildHighlightBlocks 為 jest.mock，返回 [{ type: 'quote', quote: { text: ... } }]
+      // buildHighlightBlocks 為 vi.mock，返回 [{ type: 'quote', quote: { text: ... } }]
       // 因此 mergedBlocks 應包含 1 個 highlight block
       expect(result.blocks).toHaveLength(1);
       expect(result.blocks[0].type).toBe('quote');
@@ -571,7 +547,7 @@ describe('actionHandlers 覆蓋率補強', () => {
     });
 
     test('非法 highlightContentStyle 應回退 COLOR_SYNC', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       chrome.storage.sync.get.mockResolvedValueOnce({ highlightContentStyle: 'INVALID_STYLE' });
       mockStorageService.getSavedPageData.mockResolvedValue(null);
       mockNotionService.createPage.mockResolvedValue(createPageSuccess());
@@ -584,7 +560,7 @@ describe('actionHandlers 覆蓋率補強', () => {
     });
 
     test('應該在受限頁面（如 chrome://extensions/）返回明確錯誤訊息', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       chrome.tabs.query.mockResolvedValue([createMockTab({ url: RESTRICTED_EXTENSIONS_URL })]);
 
       await handlers.savePage({}, internalSender, sendResponse);
@@ -595,7 +571,7 @@ describe('actionHandlers 覆蓋率補強', () => {
     });
 
     test('應該在無法獲取 active tab 時失敗', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       chrome.tabs.query.mockResolvedValue([]);
 
       await handlers.savePage({}, internalSender, sendResponse);
@@ -606,7 +582,7 @@ describe('actionHandlers 覆蓋率補強', () => {
     });
 
     test('應該在缺少 API Key 時失敗', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       arrangeMissingApiKeyConfig();
 
       await handlers.savePage({}, internalSender, sendResponse);
@@ -617,7 +593,7 @@ describe('actionHandlers 覆蓋率補強', () => {
     });
 
     test('應該在有 API Key 但缺少 Data Source ID 時失敗', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       mockStorageService.getConfig.mockResolvedValue({ notionApiKey: 'valid-key' });
       mockDestinationProfileResolver.resolveProfileForSave.mockRejectedValue(
         new Error('尚未設定保存目標')
@@ -628,7 +604,7 @@ describe('actionHandlers 覆蓋率補強', () => {
     });
 
     test('應該在內容提取失敗時失敗', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       mockPageContentService.extractContent.mockRejectedValue(new Error('Extract failed'));
 
       await handlers.savePage({}, internalSender, sendResponse);
@@ -638,7 +614,7 @@ describe('actionHandlers 覆蓋率補強', () => {
 
     // 測試 determineAndExecuteSaveAction：新頁面流程
     test('新頁面：應該調用 createPage', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       mockStorageService.getSavedPageData.mockResolvedValue(null); // No saved data
       mockNotionService.createPage.mockResolvedValue(createPageSuccess());
 
@@ -653,7 +629,7 @@ describe('actionHandlers 覆蓋率補強', () => {
     });
 
     test('新頁面保存成功時，PAGE_SAVE_HINT 失敗不應中斷主流程', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       mockStorageService.getSavedPageData.mockResolvedValue(null);
       mockNotionService.createPage.mockResolvedValue(createPageSuccess());
       chrome.tabs.sendMessage.mockReturnValueOnce(Promise.reject(new Error('hint failed')));
@@ -669,7 +645,7 @@ describe('actionHandlers 覆蓋率補強', () => {
     });
 
     test('setUrlAlias 失敗時應忽略錯誤並保持成功回應', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       mockStorageService.getSavedPageData.mockResolvedValue(null);
       mockStorageService.setUrlAlias.mockRejectedValue(new Error('alias failed'));
       mockNotionService.createPage.mockResolvedValue(
@@ -691,7 +667,7 @@ describe('actionHandlers 覆蓋率補強', () => {
     });
 
     test('清理 originalUrl 舊資料失敗時應忽略錯誤並保持成功回應', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       mockStorageService.getSavedPageData
         .mockResolvedValueOnce(null)
         .mockResolvedValueOnce({ notionPageId: 'old-page-id' });
@@ -713,7 +689,7 @@ describe('actionHandlers 覆蓋率補強', () => {
 
     // 測試 determineAndExecuteSaveAction：已有頁面流程 - 更新標註
     test('已有頁面：有新標註時應該調用 updateHighlightsSection', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       arrangeExistingRemotePage({ highlights: [{ text: 'new highlight' }] });
       mockNotionService.updateHighlightsSection.mockResolvedValue({ success: true });
 
@@ -728,7 +704,7 @@ describe('actionHandlers 覆蓋率補強', () => {
     });
 
     test('已有頁面：標註更新失敗時應走統一錯誤回應', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       arrangeExistingRemotePage({ highlights: [{ text: 'new highlight' }] });
       mockNotionService.updateHighlightsSection.mockResolvedValue({
         success: false,
@@ -746,7 +722,7 @@ describe('actionHandlers 覆蓋率補強', () => {
 
     // 測試 determineAndExecuteSaveAction：已有頁面流程 - 刷新內容
     test('已有頁面：無新標註時應該調用 refreshPageContent', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       arrangeExistingRemotePage({ highlights: [] });
       mockNotionService.refreshPageContent.mockResolvedValue({ success: true });
 
@@ -758,7 +734,7 @@ describe('actionHandlers 覆蓋率補強', () => {
 
     // 測試 determineAndExecuteSaveAction：頁面已刪除
     test('已有頁面但 Notion 中已刪除：應該重新創建頁面', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       arrangeDeletedRemotePage();
 
       await handlers.savePage({}, internalSender, sendResponse);
@@ -769,7 +745,7 @@ describe('actionHandlers 覆蓋率補強', () => {
     });
 
     test('檢查頁面存在性失敗時應報錯', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       mockStorageService.getSavedPageData.mockResolvedValue(
         createSavedPageData({ notionPageId: 'id' })
       );
@@ -784,7 +760,7 @@ describe('actionHandlers 覆蓋率補強', () => {
      * 覆蓋 saveHandlers.js:245-265
      */
     test('頁面已刪除時應清理狀態並重新創建', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       arrangeDeletedRemotePage();
 
       await handlers.savePage({}, internalSender, sendResponse);
@@ -805,7 +781,7 @@ describe('actionHandlers 覆蓋率補強', () => {
     });
 
     test('應該在不是 Content Script 的情況下拒絕', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       await handlers.SAVE_PAGE_FROM_TOOLBAR({}, createInternalSender(), sendResponse);
       expectFailureResponse(sendResponse, expect.stringContaining('必須在標籤頁上下文中'));
       expect(globalThis.Logger.warn).toHaveBeenCalledWith(
@@ -818,7 +794,7 @@ describe('actionHandlers 覆蓋率補強', () => {
     });
 
     test('應該在缺少 sender.tab 時回傳 NO_ACTIVE_TAB 友善訊息', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       validateContentScriptRequest.mockReturnValueOnce(null);
 
       await handlers.SAVE_PAGE_FROM_TOOLBAR({}, createInternalSender(), sendResponse);
@@ -830,7 +806,7 @@ describe('actionHandlers 覆蓋率補強', () => {
     });
 
     test('應該在 sender.tab.url 為空字串時回傳 NO_ACTIVE_TAB 並提前中止', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       await handlers.SAVE_PAGE_FROM_TOOLBAR(
         {},
@@ -847,7 +823,7 @@ describe('actionHandlers 覆蓋率補強', () => {
     });
 
     test('SAVE_PAGE_FROM_TOOLBAR 應該在受限頁面返回錯誤', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       await handlers.SAVE_PAGE_FROM_TOOLBAR(
         {},
         createContentScriptSender({
@@ -863,7 +839,7 @@ describe('actionHandlers 覆蓋率補強', () => {
     });
 
     test('應該在缺少 API Key 時失敗', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       arrangeMissingApiKeyConfig();
       await handlers.SAVE_PAGE_FROM_TOOLBAR({}, csSender, sendResponse);
       expectFailureResponse(
@@ -873,7 +849,7 @@ describe('actionHandlers 覆蓋率補強', () => {
     });
 
     test('應該在有 API Key 但缺少 Data Source ID 時失敗', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       mockStorageService.getConfig.mockResolvedValue({ notionApiKey: 'valid-key' });
       mockDestinationProfileResolver.resolveProfileForSave.mockRejectedValue(
         new Error('尚未設定保存目標')
@@ -883,7 +859,7 @@ describe('actionHandlers 覆蓋率補強', () => {
     });
 
     test('正常保存新頁面', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       mockStorageService.getSavedPageData.mockResolvedValue(null);
       mockNotionService.createPage.mockResolvedValue(createPageSuccess());
 
@@ -894,7 +870,7 @@ describe('actionHandlers 覆蓋率補強', () => {
     });
 
     test('保存時內容提取失敗', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       mockPageContentService.extractContent.mockRejectedValue(new Error('Extract failed'));
       await handlers.SAVE_PAGE_FROM_TOOLBAR({}, csSender, sendResponse);
 
@@ -912,7 +888,7 @@ describe('actionHandlers 覆蓋率補強', () => {
     });
 
     test('應該在不是 Content Script 的情況下拒絕', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       await handlers.SAVE_PAGE_FROM_RAIL({}, createInternalSender(), sendResponse);
       expectFailureResponse(sendResponse, expect.stringContaining('必須在標籤頁上下文中'));
       expect(globalThis.Logger.warn).toHaveBeenCalledWith(
@@ -925,7 +901,7 @@ describe('actionHandlers 覆蓋率補強', () => {
     });
 
     test('應該在缺少 sender.tab 時回傳 NO_ACTIVE_TAB 友善訊息', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       validateContentScriptRequest.mockReturnValueOnce(null);
 
       await handlers.SAVE_PAGE_FROM_RAIL({}, createInternalSender(), sendResponse);
@@ -937,7 +913,7 @@ describe('actionHandlers 覆蓋率補強', () => {
     });
 
     test('正常保存新頁面', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       mockStorageService.getSavedPageData.mockResolvedValue(null);
       mockNotionService.createPage.mockResolvedValue(createPageSuccess());
 
@@ -952,7 +928,7 @@ describe('actionHandlers 覆蓋率補強', () => {
 
   describe('devLogSink handler', () => {
     test('應該處理 warn, error, info, log 級別日誌', () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       // 測試 warn 級別
       handlers.devLogSink({ level: 'warn', message: 'test warn' }, csSender, sendResponse);
@@ -978,7 +954,7 @@ describe('actionHandlers 覆蓋率補強', () => {
     });
 
     test('應該處理帶有 args 的日誌', () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       handlers.devLogSink(
         { level: 'log', message: 'test with args', args: ['arg1', 'arg2'] },
@@ -989,7 +965,7 @@ describe('actionHandlers 覆蓋率補強', () => {
     });
 
     test('應該處理空消息', () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       handlers.devLogSink({ level: 'log' }, csSender, sendResponse);
       expect(sendResponse).toHaveBeenCalledWith({ success: true });
@@ -998,7 +974,7 @@ describe('actionHandlers 覆蓋率補強', () => {
 
   describe('checkNotionPageExists handler', () => {
     test('應該在缺少參數時報錯', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       await handlers.checkNotionPageExists({}, internalSender, sendResponse);
       expectFailureResponse(
         sendResponse,
@@ -1007,7 +983,7 @@ describe('actionHandlers 覆蓋率補強', () => {
     });
 
     test('應該正常工作', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       mockStorageService.getConfig.mockResolvedValue({ notionApiKey: VALID_API_KEY });
       mockNotionService.checkPageExists.mockResolvedValue(true);
       await handlers.checkNotionPageExists({ pageId: '123' }, internalSender, sendResponse);
@@ -1015,7 +991,7 @@ describe('actionHandlers 覆蓋率補強', () => {
     });
 
     test('應該在 API Key 未設置時報錯', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       mockStorageService.getConfig.mockResolvedValue({}); // No API Key
       ensureNotionApiKey.mockRejectedValueOnce(new Error(ERROR_MESSAGES.TECHNICAL.MISSING_API_KEY));
       const formattedMessage = ErrorHandler.formatUserMessage(
@@ -1034,14 +1010,14 @@ describe('actionHandlers 覆蓋率補強', () => {
     });
 
     test('應該處理未保存頁面', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       mockStorageService.getSavedPageData.mockResolvedValue(null);
       await handlers.openNotionPage({ url: HTTP_TEST_URL }, internalSender, sendResponse);
       expectResponseContaining(sendResponse, { success: false });
     });
 
     test('應該打開 Notion 頁面', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       mockStorageService.getSavedPageData.mockResolvedValue({ notionPageId: SAVED_PAGE_ID });
       chrome.tabs.create.mockResolvedValue({ id: DEFAULT_TAB_ID });
 
@@ -1055,14 +1031,14 @@ describe('actionHandlers 覆蓋率補強', () => {
 
   describe('startHighlight handler', () => {
     test('應該處理無法獲取 tab', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       chrome.tabs.query.mockResolvedValue([]);
       await handlers.startHighlight({}, internalSender, sendResponse);
       expectResponseContaining(sendResponse, { success: false });
     });
 
     test('應該成功注入並啟動', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       chrome.tabs.query.mockResolvedValue([createTabContext(HTTP_TEST_URL)]);
       chrome.tabs.sendMessage.mockImplementation((_id, msg, cb) => {
         if (msg.action === 'PING') {
@@ -1077,7 +1053,7 @@ describe('actionHandlers 覆蓋率補強', () => {
     });
 
     test('當啟動訊息失敗時應該回傳錯誤且不回退到 legacy injectHighlighter', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       chrome.tabs.query.mockResolvedValue([createTabContext(HTTP_TEST_URL)]);
 
       chrome.tabs.sendMessage.mockImplementation((_id, msg, cb) => {
@@ -1101,7 +1077,7 @@ describe('actionHandlers 覆蓋率補強', () => {
 
   describe('syncHighlights handler', () => {
     test('應該在頁面未保存時報錯', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       mockStorageService.getConfig.mockResolvedValue({ notionApiKey: VALID_API_KEY });
       mockStorageService.getSavedPageData.mockResolvedValue(null);
       // highlights must not be empty to trigger saved check
@@ -1114,7 +1090,7 @@ describe('actionHandlers 覆蓋率補強', () => {
     });
 
     test('應該成功同步', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       arrangeSavedPageForRemoteHighlightUpdate();
 
       await handlers.syncHighlights({ highlights: [{ text: 'hi' }] }, csSender, sendResponse);
@@ -1124,7 +1100,7 @@ describe('actionHandlers 覆蓋率補強', () => {
 
   describe('checkPageStatus handler', () => {
     test('應該在緩存有效時返回本地狀態', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       chrome.tabs.query.mockResolvedValue([createTabContext()]);
       // 必須 mock config，因為 checkPageStatus 會獲取 config
       mockStorageService.getConfig.mockResolvedValue({ notionApiKey: PAGE_STATUS_API_KEY });
@@ -1140,7 +1116,7 @@ describe('actionHandlers 覆蓋率補強', () => {
     });
 
     test('應該在 API 檢查返回 null 時進行重試', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       arrangeExpiredPageStatusCheck();
       mockNotionService.checkPageExists.mockResolvedValueOnce(null);
       mockNotionService.checkPageExists.mockResolvedValueOnce(true);
@@ -1151,7 +1127,7 @@ describe('actionHandlers 覆蓋率補強', () => {
       expectResponseContaining(sendResponse, { success: true, isSaved: true });
     });
     test('checkPageStatus 在重試後仍返回 null 應暫時假設本地狀態正確', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       arrangeExpiredPageStatusCheck();
       mockNotionService.checkPageExists.mockResolvedValue(null);
 
@@ -1162,7 +1138,7 @@ describe('actionHandlers 覆蓋率補強', () => {
     });
 
     test('當 migratedFromOldKey 為 true 時應略過 TTL 快取並驗證頁面存在性', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       chrome.tabs.query.mockResolvedValue([createTabContext()]);
       mockStorageService.getConfig.mockResolvedValue({ notionApiKey: PAGE_STATUS_API_KEY });
 
@@ -1199,7 +1175,7 @@ describe('actionHandlers 覆蓋率補強', () => {
 
   describe('updateHighlights handler', () => {
     test('應該處理完整更新流程', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       arrangeSavedPageForRemoteHighlightUpdate();
       mockInjectionService.collectHighlights.mockResolvedValue([{ text: 'hi' }]);
 
@@ -1208,7 +1184,7 @@ describe('actionHandlers 覆蓋率補強', () => {
     });
 
     test('應該在 API Key 未設置時報錯', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       chrome.tabs.query.mockResolvedValue([createTabContext(HTTP_TEST_URL)]);
       mockStorageService.getConfig.mockResolvedValue({}); // No API Key
       ensureNotionApiKey.mockRejectedValueOnce(new Error(ERROR_MESSAGES.TECHNICAL.MISSING_API_KEY));
@@ -1232,21 +1208,21 @@ describe('actionHandlers 覆蓋率補強', () => {
     });
 
     test('應該在安全性驗證失敗時拒絕', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       // 模擬非 content script 請求 (缺少 tab)
       await handlers.USER_ACTIVATE_SHORTCUT({}, { id: WRONG_EXTENSION_ID }, sendResponse);
       expectFailureResponse(sendResponse, expect.stringContaining('拒絕訪問'));
     });
 
     test('應該處理缺少標籤頁上下文', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       await handlers.USER_ACTIVATE_SHORTCUT({}, createInternalSender(), sendResponse);
       // 觸發 validateContentScriptRequest 失敗
       expectFailureResponse(sendResponse, expect.stringContaining('必須在標籤頁上下文中調用'));
     });
 
     test('應該在受限頁面返回錯誤', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const restrictedSender = createContentScriptSender({
         tab: { id: DEFAULT_TAB_ID, url: RESTRICTED_EXTENSIONS_ORIGIN },
         url: undefined,
@@ -1256,8 +1232,8 @@ describe('actionHandlers 覆蓋率補強', () => {
     });
 
     test('應該處理 Bundle 注入失敗', async () => {
-      const sendResponse = jest.fn();
-      mockInjectionService.ensureBundleInjected = jest
+      const sendResponse = vi.fn();
+      mockInjectionService.ensureBundleInjected = vi
         .fn()
         .mockRejectedValue(new Error('Injection failed'));
 
@@ -1270,8 +1246,8 @@ describe('actionHandlers 覆蓋率補強', () => {
     // 已在 highlightHandlers.minimal.test.js 補完覆蓋率，移除此處不穩定的測試
 
     test('應該在顯示高亮工具失敗時返回錯誤', async () => {
-      const sendResponse = jest.fn();
-      mockInjectionService.ensureBundleInjected = jest.fn().mockResolvedValue();
+      const sendResponse = vi.fn();
+      mockInjectionService.ensureBundleInjected = vi.fn().mockResolvedValue();
 
       chrome.tabs.sendMessage.mockImplementation((id, msg, cb) => {
         if (msg.action === 'PING') {
@@ -1290,7 +1266,7 @@ describe('actionHandlers 覆蓋率補強', () => {
 
   describe('startHighlight handler (Security)', () => {
     test('應該在安全性驗證失敗時拒絕', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       // 模擬非內部請求 (有 tab 但 URL 不對)
       const evilSender = createContentScriptSender({
         tab: { id: DEFAULT_TAB_ID, url: 'https://evil.com' },
@@ -1301,7 +1277,7 @@ describe('actionHandlers 覆蓋率補強', () => {
     });
 
     test('應該在受限頁面返回錯誤', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       chrome.tabs.query.mockResolvedValue([createTabContext(CHROME_SETTINGS_URL)]);
       await handlers.startHighlight({}, createInternalSender(), sendResponse);
       expectFailureResponse(sendResponse, ERROR_MESSAGES.USER_MESSAGES.HIGHLIGHT_NOT_SUPPORTED);

@@ -1,12 +1,12 @@
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 
 export const loggerMock = {
-  debug: jest.fn(),
-  error: jest.fn(),
-  info: jest.fn(),
-  log: jest.fn(),
-  success: jest.fn(),
-  warn: jest.fn(),
+  debug: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  log: vi.fn(),
+  success: vi.fn(),
+  warn: vi.fn(),
 };
 
 export function cleanupHighlighterGlobals() {
@@ -23,8 +23,8 @@ export function cleanupHighlighterGlobals() {
 
 export function createListenerTarget() {
   return {
-    addListener: jest.fn(),
-    removeListener: jest.fn(),
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
   };
 }
 
@@ -34,16 +34,16 @@ export function createChromeMock() {
       id: 'native-esm-test',
       lastError: null,
       onMessage: createListenerTarget(),
-      sendMessage: jest.fn().mockResolvedValue({ success: true }),
+      sendMessage: vi.fn().mockResolvedValue({ success: true }),
     },
     storage: {
       local: {
-        get: jest.fn().mockResolvedValue({}),
-        remove: jest.fn().mockResolvedValue(undefined),
-        set: jest.fn().mockResolvedValue(undefined),
+        get: vi.fn().mockResolvedValue({}),
+        remove: vi.fn().mockResolvedValue(undefined),
+        set: vi.fn().mockResolvedValue(undefined),
       },
       sync: {
-        get: jest.fn().mockResolvedValue({}),
+        get: vi.fn().mockResolvedValue({}),
         onChanged: createListenerTarget(),
       },
       onChanged: createListenerTarget(),
@@ -53,29 +53,29 @@ export function createChromeMock() {
 
 export function createManagerMock() {
   return {
-    clearAll: jest.fn(),
-    collectHighlightsForNotion: jest.fn(() => [{ id: 'h1', text: 'Native ESM' }]),
-    getCount: jest.fn(() => 1),
-    initialize: jest.fn().mockResolvedValue(undefined),
-    setDependencies: jest.fn(),
+    clearAll: vi.fn(),
+    collectHighlightsForNotion: vi.fn(() => [{ id: 'h1', text: 'Native ESM' }]),
+    getCount: vi.fn(() => 1),
+    initialize: vi.fn().mockResolvedValue(undefined),
+    setDependencies: vi.fn(),
     toast: null,
   };
 }
 
 export function createStorageMock() {
   return {
-    restore: jest.fn().mockResolvedValue(undefined),
-    save: jest.fn().mockResolvedValue(undefined),
+    restore: vi.fn().mockResolvedValue(undefined),
+    save: vi.fn().mockResolvedValue(undefined),
   };
 }
 
 export function createRailMock({ currentState = 'expanded', display = 'block' } = {}) {
   return {
-    collapse: jest.fn(),
-    hide: jest.fn(),
+    collapse: vi.fn(),
+    hide: vi.fn(),
     host: { style: { display } },
-    minimize: jest.fn(),
-    show: jest.fn(),
+    minimize: vi.fn(),
+    show: vi.fn(),
     stateManager: { currentState },
   };
 }

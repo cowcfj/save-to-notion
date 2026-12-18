@@ -1,9 +1,10 @@
 /**
- * Background.js - 錯誤分支整合測試（require 真實腳本 + 事件觸發）
+ * Background.js - 錯誤分支整合測試（動態 import 真實腳本 + 事件觸發）
  */
 
 /* global chrome */
 
+import { vi } from 'vitest';
 import { ErrorHandler } from '../../../scripts/utils/ErrorHandler.js';
 import {
   ERROR_MESSAGES,
@@ -189,7 +190,7 @@ function isChildrenPatch(requestUrl, init, pageIdPattern = '.+') {
  * Helper to mock whole updateNotionPage fetch routing flow.
  */
 function mockUpdatePageFetchFlow({ pageIdPattern, patchResponse, fallbackResponse }) {
-  globalThis.fetch = jest.fn((requestUrl, init) => {
+  globalThis.fetch = vi.fn((requestUrl, init) => {
     if (isNotionPageGet(requestUrl, init)) {
       return buildNotionPageExistsResponse();
     }
@@ -227,8 +228,8 @@ describe('background error branches (integration)', () => {
 
   // 已移除過寬的 API_ERROR_REGEX，改用具體斷言
 
-  beforeEach(() => {
-    jest.resetModules();
+  beforeEach(async () => {
+    vi.resetModules();
     mockSyncStorage = {};
     originalChrome = globalThis.chrome;
     originalFetch = globalThis.fetch;
@@ -240,10 +241,10 @@ describe('background error branches (integration)', () => {
 
     // Override specific mocks for this test suite
     chromeMock.runtime.id = 'test';
-    chromeMock.tabs.get = jest.fn((tabId, mockCb) =>
+    chromeMock.tabs.get = vi.fn((tabId, mockCb) =>
       mockCb?.({ id: tabId, url: 'https://example.com' })
     );
-    chromeMock.storage.sync.get = jest.fn((keys, mockCb) => {
+    chromeMock.storage.sync.get = vi.fn((keys, mockCb) => {
       const res = { ...mockSyncStorage };
       mockCb?.(res);
       return Promise.resolve(res);
@@ -255,13 +256,13 @@ describe('background error branches (integration)', () => {
     // The test accesses chrome.runtime.onMessage._emit directly which is supported by our helper
 
     // 載入背景腳本（註冊 onMessage）
-    require('../../../scripts/background.js');
+    await import('../../../scripts/background.js');
   });
 
   afterEach(() => {
     globalThis.chrome = originalChrome;
     globalThis.fetch = originalFetch;
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   const internalSender = { id: 'test', url: 'chrome-extension://test/popup.html' };
@@ -538,7 +539,7 @@ describe('background error branches (integration)', () => {
     setupScriptMock(contentResult);
 
     // 模擬 Notion API 回覆 400 非 image 錯誤
-    globalThis.fetch = jest.fn(() =>
+    globalThis.fetch = vi.fn(() =>
       Promise.resolve({
         ok: false,
         status: 400,
@@ -559,7 +560,7 @@ describe('background error branches (integration)', () => {
   });
 
   test('savePage：Notion API image validation_error → 返回友善錯誤（不自動重試）', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
 
     const url = 'https://example.com/article-retry';
     mockActiveTab({ id: 12, url });
@@ -581,7 +582,7 @@ describe('background error branches (integration)', () => {
     setupScriptMock(contentResult);
 
     let fetchCall = 0;
-    globalThis.fetch = jest.fn((requestUrl, init) => {
+    globalThis.fetch = vi.fn((requestUrl, init) => {
       const method = getFetchMethod(init);
       if (method === 'GET') {
         return buildNotionPageExistsResponse();
@@ -601,7 +602,7 @@ describe('background error branches (integration)', () => {
     expect(resp.error).toBe(ErrorHandler.formatUserMessage('IMAGE_VALIDATION_ERROR'));
     expect(fetchCall).toBe(1);
 
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   test.each([

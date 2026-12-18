@@ -1,15 +1,19 @@
 /**
- * @jest-environment node
+ * @vitest-environment node
  */
 /* eslint-disable sonarjs/no-os-command-from-path */
 
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const { spawnSync } = require('node:child_process');
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const testDirectory = path.dirname(fileURLToPath(import.meta.url));
+const rootDirectory = path.resolve(testDirectory, '../../../..');
 
 describe('tools/check-message-boundaries.mjs', () => {
-  const scriptPath = path.resolve(__dirname, '../../../../tools/check-message-boundaries.mjs');
+  const scriptPath = path.join(rootDirectory, 'tools/check-message-boundaries.mjs');
   let tempRoot;
 
   const writeFakeBundle = (relativePath, content) => {
@@ -22,7 +26,7 @@ describe('tools/check-message-boundaries.mjs', () => {
 
   const runCli = (args = []) => {
     const result = spawnSync('node', [scriptPath, tempRoot, ...args], {
-      cwd: path.resolve(__dirname, '../../../..'),
+      cwd: rootDirectory,
       encoding: 'utf8',
     });
     const combinedOutput = result.stdout + result.stderr;

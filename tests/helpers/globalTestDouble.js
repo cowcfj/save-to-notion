@@ -1,15 +1,20 @@
-function restoreGlobalProperty(name, originalValue) {
-  if (originalValue === undefined) {
+function restoreGlobalProperty(name, originalDescriptor) {
+  if (originalDescriptor === undefined) {
     delete globalThis[name];
     return;
   }
-  globalThis[name] = originalValue;
+  Object.defineProperty(globalThis, name, originalDescriptor);
 }
 
 export function withGlobalTestDouble(name, value, assertionBlock) {
-  const originalValue = globalThis[name];
-  globalThis[name] = value;
-  const restore = () => restoreGlobalProperty(name, originalValue);
+  const originalDescriptor = Object.getOwnPropertyDescriptor(globalThis, name);
+  Object.defineProperty(globalThis, name, {
+    value,
+    writable: true,
+    enumerable: true,
+    configurable: true,
+  });
+  const restore = () => restoreGlobalProperty(name, originalDescriptor);
 
   try {
     const result = assertionBlock(value);

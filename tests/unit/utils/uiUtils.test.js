@@ -1,21 +1,23 @@
+import { vi } from 'vitest';
+
 let createSpriteIcon;
 let injectIcons;
 let Logger;
 let validateSafeSvg;
 
 const securityUtilsMock = {
-  validateSafeSvg: jest.fn().mockReturnValue(true),
-  isSafeSvgAttribute: jest.fn().mockReturnValue(true),
+  validateSafeSvg: vi.fn().mockReturnValue(true),
+  isSafeSvgAttribute: vi.fn().mockReturnValue(true),
 };
 const loggerMock = {
-  success: jest.fn(),
-  start: jest.fn(),
-  ready: jest.fn(),
-  info: jest.fn(),
-  debug: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
-  log: jest.fn(),
+  success: vi.fn(),
+  start: vi.fn(),
+  ready: vi.fn(),
+  info: vi.fn(),
+  debug: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+  log: vi.fn(),
 };
 const loggerMockModule = {
   __esModule: true,
@@ -24,10 +26,8 @@ const loggerMockModule = {
 };
 
 function registerUiUtilsMocks() {
-  jest.unstable_mockModule('../../../scripts/utils/securityUtils.js', () => securityUtilsMock);
-  jest.unstable_mockModule('../../../scripts/utils/Logger.js', () => loggerMockModule);
-  jest.doMock('../../../scripts/utils/securityUtils.js', () => securityUtilsMock);
-  jest.doMock('../../../scripts/utils/Logger.js', () => loggerMockModule);
+  vi.doMock('../../../scripts/utils/securityUtils.js', () => securityUtilsMock);
+  vi.doMock('../../../scripts/utils/Logger.js', () => loggerMockModule);
 }
 
 const loadUiUtilsModules = async () => {
@@ -38,9 +38,9 @@ const loadUiUtilsModules = async () => {
 };
 
 describe('uiUtils', () => {
-  beforeAll(() => {
+  beforeAll(async () => {
     if (typeof document === 'undefined') {
-      const { JSDOM } = require('jsdom');
+      const { JSDOM } = await import('jsdom');
       const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>');
       globalThis.document = dom.window.document;
     }
@@ -51,9 +51,9 @@ describe('uiUtils', () => {
 
   describe('createSpriteIcon', () => {
     beforeEach(async () => {
-      jest.resetModules();
+      vi.resetModules();
       await loadUiUtilsModules();
-      jest.clearAllMocks();
+      vi.clearAllMocks();
       securityUtilsMock.validateSafeSvg.mockReturnValue(true);
       securityUtilsMock.isSafeSvgAttribute.mockReturnValue(true);
     });
@@ -102,18 +102,18 @@ describe('uiUtils', () => {
 
   describe('injectIcons', () => {
     beforeEach(async () => {
-      jest.resetModules();
+      vi.resetModules();
       await loadUiUtilsModules();
       document.body.innerHTML = '';
-      jest.clearAllMocks();
+      vi.clearAllMocks();
       securityUtilsMock.validateSafeSvg.mockReturnValue(true);
       securityUtilsMock.isSafeSvgAttribute.mockReturnValue(true);
       Object.defineProperty(document, 'readyState', { value: 'complete', configurable: true });
     });
 
     afterEach(() => {
-      jest.clearAllMocks();
-      jest.restoreAllMocks();
+      vi.clearAllMocks();
+      vi.restoreAllMocks();
       delete globalThis.chrome;
     });
 
@@ -210,7 +210,7 @@ describe('uiUtils', () => {
     it('當 document 尚在 loading 時應延後掛載', () => {
       Object.defineProperty(document, 'readyState', { value: 'loading', configurable: true });
 
-      const addEventSpy = jest.spyOn(document, 'addEventListener');
+      const addEventSpy = vi.spyOn(document, 'addEventListener');
       const icons = {
         delay: '<svg><rect width="10"/></svg>',
       };
@@ -233,7 +233,7 @@ describe('uiUtils', () => {
     it('當 document 尚在 loading 且已排程時應避免重複註冊', () => {
       Object.defineProperty(document, 'readyState', { value: 'loading', configurable: true });
 
-      const addEventSpy = jest.spyOn(document, 'addEventListener');
+      const addEventSpy = vi.spyOn(document, 'addEventListener');
 
       injectIcons({ icon1: '<svg></svg>' });
       injectIcons({ icon2: '<svg></svg>' });
@@ -250,7 +250,7 @@ describe('uiUtils', () => {
     });
 
     it('當 DOMParser 拋出例外時應記錄 Failed to parse icon', () => {
-      const parseSpy = jest.spyOn(DOMParser.prototype, 'parseFromString').mockImplementation(() => {
+      const parseSpy = vi.spyOn(DOMParser.prototype, 'parseFromString').mockImplementation(() => {
         throw new Error('Parse failed');
       });
 

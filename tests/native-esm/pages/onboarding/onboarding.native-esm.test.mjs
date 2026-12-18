@@ -1,36 +1,36 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, vi, test } from 'vitest';
 
 const loggerMock = {
-  ready: jest.fn(),
-  warn: jest.fn(),
+  ready: vi.fn(),
+  warn: vi.fn(),
 };
-const initiateNotionOAuthMock = jest.fn();
-const exchangeNotionOAuthCodeMock = jest.fn();
-const saveNotionOAuthTokenMock = jest.fn();
-const startAccountLoginMock = jest.fn();
+const initiateNotionOAuthMock = vi.fn();
+const exchangeNotionOAuthCodeMock = vi.fn();
+const saveNotionOAuthTokenMock = vi.fn();
+const startAccountLoginMock = vi.fn();
 
-await jest.unstable_mockModule('../../../../scripts/utils/Logger.js', () => ({
+await vi.doMock('../../../../scripts/utils/Logger.js', () => ({
   default: loggerMock,
 }));
 
-await jest.unstable_mockModule('../../../../scripts/auth/notionOAuthInitiator.js', () => ({
+await vi.doMock('../../../../scripts/auth/notionOAuthInitiator.js', () => ({
   initiateNotionOAuth: initiateNotionOAuthMock,
 }));
 
-await jest.unstable_mockModule('../../../../scripts/auth/notionOAuthCompleter.js', () => ({
+await vi.doMock('../../../../scripts/auth/notionOAuthCompleter.js', () => ({
   exchangeNotionOAuthCode: exchangeNotionOAuthCodeMock,
   saveNotionOAuthToken: saveNotionOAuthTokenMock,
 }));
 
-await jest.unstable_mockModule('../../../../scripts/auth/accountLoginInitiator.js', () => ({
+await vi.doMock('../../../../scripts/auth/accountLoginInitiator.js', () => ({
   startAccountLogin: startAccountLoginMock,
 }));
 
-await jest.unstable_mockModule('../../../../scripts/config/env/index.js', () => ({
+await vi.doMock('../../../../scripts/config/env/index.js', () => ({
   BUILD_ENV: {
     ENABLE_ACCOUNT: true,
   },
@@ -52,7 +52,7 @@ function installChrome({ storageData = {}, searchResponse = null } = {}) {
   globalThis.chrome = {
     runtime: {
       lastError: null,
-      sendMessage: jest.fn((_message, callback) => {
+      sendMessage: vi.fn((_message, callback) => {
         callback(
           searchResponse || {
             success: true,
@@ -68,19 +68,19 @@ function installChrome({ storageData = {}, searchResponse = null } = {}) {
     },
     storage: {
       local: {
-        get: jest.fn(async key => {
+        get: vi.fn(async key => {
           if (typeof key === 'string') {
             return { [key]: storageData[key] };
           }
           return storageData;
         }),
-        set: jest.fn(async items => {
+        set: vi.fn(async items => {
           Object.assign(storageData, items);
         }),
       },
       onChanged: {
-        addListener: jest.fn(listener => listeners.add(listener)),
-        removeListener: jest.fn(listener => listeners.delete(listener)),
+        addListener: vi.fn(listener => listeners.add(listener)),
+        removeListener: vi.fn(listener => listeners.delete(listener)),
       },
     },
     __emitStorageChange(changes, areaName = 'local') {
@@ -94,11 +94,14 @@ function installChrome({ storageData = {}, searchResponse = null } = {}) {
 function renderOnboardingDom() {
   document.body.innerHTML = `
     <main id="onboarding-root">
-      ${Array.from({ length: controller.TOTAL_STEPS }, (_, index) => `
+      ${Array.from(
+        { length: controller.TOTAL_STEPS },
+        (_, index) => `
         <section data-step="${index + 1}" hidden>
           <button data-action="next">Next</button>
         </section>
-      `).join('')}
+      `
+      ).join('')}
       ${Array.from({ length: controller.TOTAL_STEPS }, (_, index) => `<span class="progress-dot" data-dot="${index + 1}"></span>`).join('')}
       <p data-error="connect-notion" hidden></p>
       <p data-error="fetch-databases" hidden></p>
@@ -127,15 +130,18 @@ async function flushMicrotasks(times = 6) {
 beforeEach(() => {
   document.body.innerHTML = '';
   installChrome();
-  initiateNotionOAuthMock.mockResolvedValue({ code: 'code-1', redirectUri: 'https://ext.test/auth' });
+  initiateNotionOAuthMock.mockResolvedValue({
+    code: 'code-1',
+    redirectUri: 'https://ext.test/auth',
+  });
   exchangeNotionOAuthCodeMock.mockResolvedValue({ accessToken: 'notion-token' });
   saveNotionOAuthTokenMock.mockResolvedValue(undefined);
   startAccountLoginMock.mockResolvedValue({ success: true });
-  globalThis.close = jest.fn();
+  globalThis.close = vi.fn();
 });
 
 afterEach(() => {
-  jest.clearAllMocks();
+  vi.clearAllMocks();
   delete globalThis.chrome;
 });
 
@@ -149,7 +155,9 @@ describe('onboarding native ESM diagnostics', () => {
     expect(controller.skipToEnd(root)).toBe(controller.TOTAL_STEPS);
 
     await controller.markCompleted(globalThis.chrome.storage.local);
-    await expect(controller.isNotionConnected(globalThis.chrome.storage.local)).resolves.toBe(false);
+    await expect(controller.isNotionConnected(globalThis.chrome.storage.local)).resolves.toBe(
+      false
+    );
 
     const tokenData = await controller.runNotionOAuthFlow();
     expect(tokenData).toEqual({ accessToken: 'notion-token' });
@@ -180,7 +188,9 @@ describe('onboarding native ESM diagnostics', () => {
       storage: globalThis.chrome.storage.local,
       dataSourceId: 'ds-2',
     });
-    await expect(controller.isAccountLoggedIn(globalThis.chrome.storage.local)).resolves.toBe(false);
+    await expect(controller.isAccountLoggedIn(globalThis.chrome.storage.local)).resolves.toBe(
+      false
+    );
     expect(controller.extractDatabaseTitle({ title: [] })).toBe('（未命名）');
     expect(controller.isAccountFeatureEnabled()).toBe(true);
   });
@@ -212,7 +222,9 @@ describe('onboarding native ESM diagnostics', () => {
 
     document.querySelector('[data-step3-confirm]').click();
     await flushMicrotasks();
-    expect(globalThis.chrome.storage.local.set).toHaveBeenCalledWith({ notionDataSourceId: 'ds-1' });
+    expect(globalThis.chrome.storage.local.set).toHaveBeenCalledWith({
+      notionDataSourceId: 'ds-1',
+    });
 
     document.querySelector('[data-action="login-account"]').click();
     await flushMicrotasks();

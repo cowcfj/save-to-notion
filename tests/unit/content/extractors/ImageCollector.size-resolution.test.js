@@ -1,7 +1,8 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
+import { vi } from 'vitest';
 import {
   importImageCollectorTestModules,
   setupImageCollectorTestLifecycle,
@@ -128,7 +129,7 @@ describe('ImageCollector size resolution', () => {
 
       // Mock performance.now to simulate budget exhaustion
       let callCount = 0;
-      jest.spyOn(performance, 'now').mockImplementation(() => {
+      vi.spyOn(performance, 'now').mockImplementation(() => {
         callCount++;
         // First call (budgetStart): 0
         // Subsequent calls: simulate time passing beyond budget (5000ms)
@@ -158,7 +159,7 @@ describe('ImageCollector size resolution', () => {
       extractImageSrc.mockImplementation(img => img.src);
 
       let currentTime = 0;
-      const nowSpy = jest.spyOn(performance, 'now').mockImplementation(() => currentTime);
+      const nowSpy = vi.spyOn(performance, 'now').mockImplementation(() => currentTime);
       const resolveSpy = trackSpy(ImageCollector, '_resolveImageSize').mockImplementation(src => {
         if (src === 'https://example.com/first.jpg') {
           return Promise.resolve().then(() => {
@@ -258,16 +259,16 @@ describe('ImageCollector size resolution', () => {
       OriginalImage = globalThis.Image;
       createdImages = [];
       globalThis.Image = FakeImage;
-      jest.useFakeTimers();
+      vi.useFakeTimers();
     });
 
     afterEach(() => {
       globalThis.Image = OriginalImage;
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
 
     test('should clear timeout and listeners after successful image load', async () => {
-      const clearTimeoutSpy = jest.spyOn(globalThis, 'clearTimeout');
+      const clearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout');
 
       const promise = ImageCollector._resolveImageSize('https://example.com/success.jpg', 3000);
       const img = createdImages[0];
@@ -283,7 +284,7 @@ describe('ImageCollector size resolution', () => {
     });
 
     test('should clear timeout and listeners after image load failure', async () => {
-      const clearTimeoutSpy = jest.spyOn(globalThis, 'clearTimeout');
+      const clearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout');
 
       const promise = ImageCollector._resolveImageSize('https://example.com/fail.jpg', 3000);
       const img = createdImages[0];
@@ -300,7 +301,7 @@ describe('ImageCollector size resolution', () => {
       const promise = ImageCollector._resolveImageSize('https://example.com/timeout.jpg', 3000);
       const img = createdImages[0];
 
-      jest.advanceTimersByTime(3000);
+      vi.advanceTimersByTime(3000);
 
       await expect(promise).rejects.toThrow('timeout');
       expect(img.listeners.load.size).toBe(0);

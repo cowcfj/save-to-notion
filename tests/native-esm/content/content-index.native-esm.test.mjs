@@ -1,58 +1,36 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, vi, test } from 'vitest';
 import {
   cleanupGlobals,
   makeDefaultChrome,
   makeLoggerMock,
   installNoOpDOMParser,
+  registerContentExtractionMocks,
   resetRuntimeListeners,
 } from './contentLifecycleHarness.mjs';
 
 const loggerMock = makeLoggerMock();
 
-await jest.unstable_mockModule('../../../scripts/utils/Logger.js', () => ({
+await vi.doMock('../../../scripts/utils/Logger.js', () => ({
   default: loggerMock,
 }));
 
-await jest.unstable_mockModule('../../../scripts/utils/LogSanitizer.js', () => ({
-  sanitizeUrlForLogging: jest.fn(url => url),
+await vi.doMock('../../../scripts/utils/LogSanitizer.js', () => ({
+  sanitizeUrlForLogging: vi.fn(url => url),
 }));
 
-await jest.unstable_mockModule('../../../scripts/highlighter/entryAutoInit.js', () => ({
+await vi.doMock('../../../scripts/highlighter/entryAutoInit.js', () => ({
   __esModule: true,
-  default: jest.fn(),
+  default: vi.fn(),
 }));
 
-await jest.unstable_mockModule('../../../scripts/content/extractors/ContentExtractor.js', () => ({
-  ContentExtractor: {
-    extractAsync: jest.fn(),
-  },
-}));
+registerContentExtractionMocks();
 
-await jest.unstable_mockModule('../../../scripts/content/converters/ConverterFactory.js', () => ({
-  ConverterFactory: {
-    getConverter: jest.fn(() => ({
-      convert: jest.fn(() => []),
-      imageCount: 0,
-    })),
-  },
-}));
-
-await jest.unstable_mockModule('../../../scripts/content/extractors/ImageCollector.js', () => ({
-  ImageCollector: {
-    collectAdditionalImages: jest.fn(async () => ({ images: [], coverImage: null, metrics: null })),
-  },
-}));
-
-await jest.unstable_mockModule('../../../scripts/utils/imageUtils.js', () => ({
-  mergeUniqueImages: jest.fn(() => []),
-}));
-
-await jest.unstable_mockModule('../../../scripts/content/runtimeMessageHandlers.js', () => ({
-  createContentRuntimeMessageHandler: jest.fn(dependencies => (request, _sender, sendResponse) => {
+await vi.doMock('../../../scripts/content/runtimeMessageHandlers.js', () => ({
+  createContentRuntimeMessageHandler: vi.fn(dependencies => (request, _sender, sendResponse) => {
     if (request?.action !== 'PING') {
       return false;
     }
@@ -67,27 +45,27 @@ await jest.unstable_mockModule('../../../scripts/content/runtimeMessageHandlers.
     });
     return true;
   }),
-  activateFloatingRailHighlighting: jest.fn(),
+  activateFloatingRailHighlighting: vi.fn(),
 }));
 
 beforeEach(() => {
-  jest.resetModules();
+  vi.resetModules();
   cleanupGlobals();
   globalThis.chrome = makeDefaultChrome();
-  globalThis.chrome.runtime.sendMessage = jest.fn();
+  globalThis.chrome.runtime.sendMessage = vi.fn();
   globalThis.chrome.sendMessage = globalThis.chrome.runtime.sendMessage;
   globalThis.__UNIT_TESTING__ = false;
   installNoOpDOMParser();
   resetRuntimeListeners();
-  jest.spyOn(document, 'querySelector').mockReturnValue(null);
-  jest.spyOn(document, 'addEventListener');
+  vi.spyOn(document, 'querySelector').mockReturnValue(null);
+  vi.spyOn(document, 'addEventListener');
 });
 
 afterEach(() => {
   cleanupGlobals();
   delete globalThis.chrome;
   delete globalThis.__UNIT_TESTING__;
-  jest.restoreAllMocks();
+  vi.restoreAllMocks();
 });
 
 describe('content index native ESM', () => {
@@ -95,7 +73,7 @@ describe('content index native ESM', () => {
     const { chrome } = globalThis;
 
     chrome.sendMessage.mockImplementation((_msg, cb) => cb({ events: [{ type: 'shortcut' }] }));
-    const preloaderHandler = jest.fn(event => {
+    const preloaderHandler = vi.fn(event => {
       globalThis.__NOTION_PRELOADER_CACHE__ = event?.detail;
     });
     document.addEventListener('notion-preloader-response', preloaderHandler);
@@ -104,7 +82,7 @@ describe('content index native ESM', () => {
 
     expect(chrome.runtime.onMessage.addListener).toHaveBeenCalledTimes(1);
     const messageHandler = chrome.runtime.onMessage.addListener.mock.calls[0]?.[0];
-    const resp = jest.fn();
+    const resp = vi.fn();
     const result = messageHandler({ action: 'PING' }, {}, resp);
     expect(result).toBe(true);
 
@@ -135,7 +113,7 @@ describe('content index native ESM', () => {
       blocks: [],
     });
     ConverterFactory.getConverter.mockReturnValue({
-      convert: jest.fn(() => [{ object: 'block', type: 'paragraph' }]),
+      convert: vi.fn(() => [{ object: 'block', type: 'paragraph' }]),
       imageCount: 0,
     });
 

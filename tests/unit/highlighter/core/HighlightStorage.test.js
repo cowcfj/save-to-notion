@@ -1,29 +1,29 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 
 import { sanitizeUrlForLogging } from '../../../../scripts/utils/LogSanitizer.js';
 
 const mockLogger = {
   debugEnabled: false,
-  success: jest.fn(),
-  start: jest.fn(),
-  ready: jest.fn(),
-  info: jest.fn(),
-  debug: jest.fn(),
-  log: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
-  getBuffer: jest.fn(() => []),
-  addLogToBuffer: jest.fn(),
+  success: vi.fn(),
+  start: vi.fn(),
+  ready: vi.fn(),
+  info: vi.fn(),
+  debug: vi.fn(),
+  log: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+  getBuffer: vi.fn(() => []),
+  addLogToBuffer: vi.fn(),
 };
 const mockHighlightStorageGatewayModule = {
   HighlightStorageGateway: {
-    saveHighlights: jest.fn(),
-    loadHighlights: jest.fn(),
-    clearHighlights: jest.fn(),
+    saveHighlights: vi.fn(),
+    loadHighlights: vi.fn(),
+    clearHighlights: vi.fn(),
   },
 };
 let HighlightStorage;
@@ -31,27 +31,15 @@ let RestoreManager;
 const Logger = mockLogger;
 const { HighlightStorageGateway } = mockHighlightStorageGatewayModule;
 
-jest.mock('../../../../scripts/highlighter/core/HighlightStorageGateway.js', () => ({
+vi.doMock('../../../../scripts/highlighter/core/HighlightStorageGateway.js', () => ({
   ...mockHighlightStorageGatewayModule,
 }));
 
-jest.mock('../../../../scripts/utils/Logger.js', () => ({
+vi.doMock('../../../../scripts/utils/Logger.js', () => ({
   __esModule: true,
   default: mockLogger,
   ...mockLogger,
 }));
-
-if (typeof jest.unstable_mockModule === 'function') {
-  jest.unstable_mockModule(
-    '../../../../scripts/highlighter/core/HighlightStorageGateway.js',
-    () => mockHighlightStorageGatewayModule
-  );
-  jest.unstable_mockModule('../../../../scripts/utils/Logger.js', () => ({
-    __esModule: true,
-    default: mockLogger,
-    ...mockLogger,
-  }));
-}
 
 beforeAll(async () => {
   ({ HighlightStorage, RestoreManager } =
@@ -63,19 +51,19 @@ describe('core/HighlightStorage', () => {
   let mockManager = null;
 
   beforeEach(() => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
 
     // 創建 mock manager
     mockManager = {
       highlights: new Map(),
-      restoreLocalHighlight: jest.fn(),
-      clearAll: jest.fn(),
+      restoreLocalHighlight: vi.fn(),
+      clearAll: vi.fn(),
     };
 
     storage = new HighlightStorage(mockManager);
 
     // Mock window objects
-    globalThis.normalizeUrl = jest.fn(url => url);
+    globalThis.normalizeUrl = vi.fn(url => url);
 
     // Reset mocks
     HighlightStorageGateway.saveHighlights.mockResolvedValue();
@@ -83,8 +71,8 @@ describe('core/HighlightStorage', () => {
   });
 
   afterEach(() => {
-    jest.useRealTimers();
-    jest.clearAllMocks();
+    vi.useRealTimers();
+    vi.clearAllMocks();
     delete globalThis.__NOTION_STABLE_URL__;
   });
 
@@ -171,8 +159,8 @@ describe('core/HighlightStorage', () => {
         { id: 'h2', text: 'test2', color: 'green' },
       ];
       HighlightStorageGateway.loadHighlights.mockResolvedValue(mockData);
-      mockManager.restoreLocalHighlight = jest.fn().mockResolvedValue(true);
-      mockManager.clearAll = jest.fn();
+      mockManager.restoreLocalHighlight = vi.fn().mockResolvedValue(true);
+      mockManager.clearAll = vi.fn();
 
       const result = await storage.restore();
 
@@ -256,7 +244,7 @@ describe('core/HighlightStorage', () => {
         return [];
       });
 
-      mockManager.restoreLocalHighlight = jest.fn().mockResolvedValue(true);
+      mockManager.restoreLocalHighlight = vi.fn().mockResolvedValue(true);
 
       const result = await storage.restore();
 

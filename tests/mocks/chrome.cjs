@@ -10,13 +10,13 @@
  * - 跨測試共享狀態：storage.local、storage.sync、mockTabIdCounter
  *
  * 【覆寫方式】
- * - jest.fn().mockImplementation() 或直接指派覆寫
+ * - chrome.runtime.sendMessage.mockImplementation(...) 或直接指派覆寫
  * - 例：chrome.runtime.getManifest.mockReturnValue({...})
  * - 例：chrome.runtime.lastError = { message: '...' }
  *
  * 【重設方式】
  * - _clearStorage()：清除所有 storage 的資料
- * - jest.clearAllMocks()（Jest 內建）
+ * - vi.clearAllMocks()（Vitest）
  *
  * 【不適用情境】
  * - 需要精確控制 storage 回傳順序或延遲時 → 在單測自建 mock
@@ -24,6 +24,11 @@
  */
 
 // ========== 內部狀態（跨測試共享）==========
+const createMockFunction = globalThis.__testMockFunction ?? globalThis.jest?.fn;
+if (typeof createMockFunction !== 'function') {
+  throw new TypeError('Chrome mock requires Jest or Vitest mock functions.');
+}
+
 const localStorageData = {};
 const syncStorageData = {};
 const sessionStorageData = {};
@@ -34,7 +39,7 @@ const chrome = {
   storage: {
     /** storage.local - 支援 callback 與 Promise 雙模式 */
     local: {
-      get: jest.fn((keys, callback) => {
+      get: createMockFunction((keys, callback) => {
         const result = {};
         if (typeof keys === 'string') {
           if (localStorageData[keys] !== undefined) {
@@ -54,14 +59,14 @@ const chrome = {
         }
         return Promise.resolve(result);
       }),
-      set: jest.fn((items, callback) => {
+      set: createMockFunction((items, callback) => {
         Object.assign(localStorageData, items);
         if (callback) {
           callback();
         }
         return Promise.resolve();
       }),
-      remove: jest.fn((keys, callback) => {
+      remove: createMockFunction((keys, callback) => {
         const keysArray = Array.isArray(keys) ? keys : [keys];
         keysArray.forEach(key => {
           delete localStorageData[key];
@@ -71,7 +76,7 @@ const chrome = {
         }
         return Promise.resolve();
       }),
-      clear: jest.fn(callback => {
+      clear: createMockFunction(callback => {
         Object.keys(localStorageData).forEach(key => {
           delete localStorageData[key];
         });
@@ -80,7 +85,7 @@ const chrome = {
         }
         return Promise.resolve();
       }),
-      getBytesInUse: jest.fn((keys, callback) => {
+      getBytesInUse: createMockFunction((keys, callback) => {
         const size = JSON.stringify(localStorageData).length;
         if (callback) {
           callback(size);
@@ -89,7 +94,7 @@ const chrome = {
       }),
     },
     sync: {
-      get: jest.fn((keys, callback) => {
+      get: createMockFunction((keys, callback) => {
         const result = {};
         if (typeof keys === 'string') {
           if (syncStorageData[keys] !== undefined) {
@@ -113,14 +118,14 @@ const chrome = {
         }
         return Promise.resolve(result);
       }),
-      set: jest.fn((items, callback) => {
+      set: createMockFunction((items, callback) => {
         Object.assign(syncStorageData, items);
         if (callback) {
           callback();
         }
         return Promise.resolve();
       }),
-      remove: jest.fn((keys, callback) => {
+      remove: createMockFunction((keys, callback) => {
         const keysArray = Array.isArray(keys) ? keys : [keys];
         keysArray.forEach(key => {
           delete syncStorageData[key];
@@ -130,7 +135,7 @@ const chrome = {
         }
         return Promise.resolve();
       }),
-      clear: jest.fn(callback => {
+      clear: createMockFunction(callback => {
         Object.keys(syncStorageData).forEach(key => {
           delete syncStorageData[key];
         });
@@ -141,7 +146,7 @@ const chrome = {
       }),
     },
     session: {
-      get: jest.fn((keys, callback) => {
+      get: createMockFunction((keys, callback) => {
         const result = {};
         if (typeof keys === 'string') {
           if (sessionStorageData[keys] !== undefined) {
@@ -166,14 +171,14 @@ const chrome = {
         }
         return Promise.resolve(result);
       }),
-      set: jest.fn((items, callback) => {
+      set: createMockFunction((items, callback) => {
         Object.assign(sessionStorageData, items);
         if (callback) {
           callback();
         }
         return Promise.resolve();
       }),
-      remove: jest.fn((keys, callback) => {
+      remove: createMockFunction((keys, callback) => {
         const keysArray = Array.isArray(keys) ? keys : [keys];
         keysArray.forEach(key => {
           delete sessionStorageData[key];
@@ -183,7 +188,7 @@ const chrome = {
         }
         return Promise.resolve();
       }),
-      clear: jest.fn(callback => {
+      clear: createMockFunction(callback => {
         Object.keys(sessionStorageData).forEach(key => {
           delete sessionStorageData[key];
         });
@@ -194,9 +199,9 @@ const chrome = {
       }),
     },
     onChanged: {
-      addListener: jest.fn(),
-      removeListener: jest.fn(),
-      hasListener: jest.fn(),
+      addListener: createMockFunction(),
+      removeListener: createMockFunction(),
+      hasListener: createMockFunction(),
     },
   },
 
@@ -205,27 +210,27 @@ const chrome = {
     /** @type {{message: string}|undefined} 錯誤物件，預設 undefined */
     lastError: undefined,
     /** sendMessage - 支援 callback 與 Promise 雙模式 */
-    sendMessage: jest.fn((message, callback) => {
+    sendMessage: createMockFunction((message, callback) => {
       if (callback) {
         callback({ success: true });
       }
       return Promise.resolve({ success: true });
     }),
     onMessage: {
-      addListener: jest.fn(),
-      removeListener: jest.fn(),
-      hasListener: jest.fn(),
+      addListener: createMockFunction(),
+      removeListener: createMockFunction(),
+      hasListener: createMockFunction(),
     },
     onInstalled: {
-      addListener: jest.fn(),
-      removeListener: jest.fn(),
+      addListener: createMockFunction(),
+      removeListener: createMockFunction(),
     },
     onConnect: {
-      addListener: jest.fn(),
-      removeListener: jest.fn(),
+      addListener: createMockFunction(),
+      removeListener: createMockFunction(),
     },
-    getURL: jest.fn(path => `chrome-extension://mock-id/${path}`),
-    getManifest: jest.fn(() => ({
+    getURL: createMockFunction(path => `chrome-extension://mock-id/${path}`),
+    getManifest: createMockFunction(() => ({
       version: '2.7.3',
       name: 'Notion Smart Clipper',
     })),
@@ -233,14 +238,14 @@ const chrome = {
   },
 
   tabs: {
-    get: jest.fn((tabId, callback) => {
+    get: createMockFunction((tabId, callback) => {
       const tab = { id: tabId, status: 'complete' };
       if (callback) {
         callback(tab);
       }
       return Promise.resolve(tab);
     }),
-    query: jest.fn((queryInfo, callback) => {
+    query: createMockFunction((queryInfo, callback) => {
       const tabs = [
         {
           id: 1,
@@ -254,13 +259,13 @@ const chrome = {
       }
       return Promise.resolve(tabs);
     }),
-    sendMessage: jest.fn((tabId, message, callback) => {
+    sendMessage: createMockFunction((tabId, message, callback) => {
       if (callback) {
         callback({ success: true });
       }
       return Promise.resolve({ success: true });
     }),
-    create: jest.fn((createProperties, callback) => {
+    create: createMockFunction((createProperties, callback) => {
       const tab = {
         id: mockTabIdCounter++,
         ...createProperties,
@@ -271,21 +276,21 @@ const chrome = {
       return Promise.resolve(tab);
     }),
     onUpdated: {
-      addListener: jest.fn(),
-      removeListener: jest.fn(),
+      addListener: createMockFunction(),
+      removeListener: createMockFunction(),
     },
     onActivated: {
-      addListener: jest.fn(),
-      removeListener: jest.fn(),
+      addListener: createMockFunction(),
+      removeListener: createMockFunction(),
     },
     onRemoved: {
-      addListener: jest.fn(),
-      removeListener: jest.fn(),
+      addListener: createMockFunction(),
+      removeListener: createMockFunction(),
     },
   },
 
   windows: {
-    create: jest.fn((createProperties, callback) => {
+    create: createMockFunction((createProperties, callback) => {
       const win = {
         id: ++mockTabIdCounter,
         ...createProperties,
@@ -298,7 +303,7 @@ const chrome = {
   },
 
   scripting: {
-    executeScript: jest.fn((injection, callback) => {
+    executeScript: createMockFunction((injection, callback) => {
       const results = [{ result: 5 }]; // 預設模擬清除 5 個標記
       if (callback) {
         callback(results);
@@ -308,13 +313,13 @@ const chrome = {
   },
 
   action: {
-    setBadgeText: jest.fn((details, callback) => {
+    setBadgeText: createMockFunction((details, callback) => {
       if (callback) {
         callback();
       }
       return Promise.resolve();
     }),
-    setBadgeBackgroundColor: jest.fn((details, callback) => {
+    setBadgeBackgroundColor: createMockFunction((details, callback) => {
       if (callback) {
         callback();
       }
@@ -323,39 +328,39 @@ const chrome = {
   },
 
   sidePanel: {
-    setOptions: jest.fn(() => Promise.resolve()),
-    setPanelBehavior: jest.fn(() => Promise.resolve()),
-    open: jest.fn(() => Promise.resolve()),
+    setOptions: createMockFunction(() => Promise.resolve()),
+    setPanelBehavior: createMockFunction(() => Promise.resolve()),
+    open: createMockFunction(() => Promise.resolve()),
   },
 
   alarms: {
-    create: jest.fn(() => Promise.resolve()),
-    clear: jest.fn(() => Promise.resolve(true)),
-    get: jest.fn(() => Promise.resolve(null)),
-    getAll: jest.fn(() => Promise.resolve([])),
-    clearAll: jest.fn(() => Promise.resolve(true)),
+    create: createMockFunction(() => Promise.resolve()),
+    clear: createMockFunction(() => Promise.resolve(true)),
+    get: createMockFunction(() => Promise.resolve(null)),
+    getAll: createMockFunction(() => Promise.resolve([])),
+    clearAll: createMockFunction(() => Promise.resolve(true)),
     onAlarm: {
-      addListener: jest.fn(),
-      removeListener: jest.fn(),
-      hasListener: jest.fn(),
+      addListener: createMockFunction(),
+      removeListener: createMockFunction(),
+      hasListener: createMockFunction(),
     },
   },
 
   notifications: {
-    create: jest.fn((id, options, callback) => {
+    create: createMockFunction((id, options, callback) => {
       if (callback) {
         callback(id || 'mock-notification-id');
       }
       return Promise.resolve(id || 'mock-notification-id');
     }),
-    clear: jest.fn((id, callback) => {
+    clear: createMockFunction((id, callback) => {
       if (callback) {
         callback(true);
       }
       return Promise.resolve(true);
     }),
-    onClicked: { addListener: jest.fn(), removeListener: jest.fn() },
-    onClosed: { addListener: jest.fn(), removeListener: jest.fn() },
+    onClicked: { addListener: createMockFunction(), removeListener: createMockFunction() },
+    onClosed: { addListener: createMockFunction(), removeListener: createMockFunction() },
   },
 
   /** 輔助方法：清理儲存資料（測試用） */

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { beforeEach, describe, expect, vi, test } from 'vitest';
 import {
   buildUnifiedPageStateFromLocalStorage,
   buildDriveSnapshot,
@@ -11,7 +11,7 @@ function installChrome() {
   globalThis.chrome = {
     storage: {
       local: {
-        get: jest.fn(async () => {
+        get: vi.fn(async () => {
           return storageData;
         }),
       },
@@ -23,7 +23,7 @@ function installCrypto() {
   const mockHashBuffer = new Uint8Array(32).fill(7).buffer;
   const mockCrypto = {
     subtle: {
-      digest: jest.fn(async () => mockHashBuffer),
+      digest: vi.fn(async () => mockHashBuffer),
     },
   };
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'crypto');

@@ -1,17 +1,17 @@
-import { beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { beforeEach, describe, expect, vi, test } from 'vitest';
 
 const loggerMock = {
-  warn: jest.fn(),
+  warn: vi.fn(),
 };
 
-const getAccountSessionMock = jest.fn();
-const isAccountSessionExpiredMock = jest.fn();
+const getAccountSessionMock = vi.fn();
+const isAccountSessionExpiredMock = vi.fn();
 
-await jest.unstable_mockModule('../../../scripts/utils/Logger.js', () => ({
+await vi.doMock('../../../scripts/utils/Logger.js', () => ({
   default: loggerMock,
 }));
 
-await jest.unstable_mockModule('../../../scripts/auth/accountSession.js', () => ({
+await vi.doMock('../../../scripts/auth/accountSession.js', () => ({
   getAccountSession: getAccountSessionMock,
   isAccountSessionExpired: isAccountSessionExpiredMock,
 }));
@@ -39,7 +39,7 @@ let chromeStorage;
 function createChromeStorage() {
   return {
     local: {
-      get: jest.fn(async keys => {
+      get: vi.fn(async keys => {
         const requestedKeys = Array.isArray(keys) ? keys : [keys];
         return Object.fromEntries(
           requestedKeys
@@ -47,7 +47,7 @@ function createChromeStorage() {
             .map(key => [key, storageData[key]])
         );
       }),
-      set: jest.fn(async values => {
+      set: vi.fn(async values => {
         Object.assign(storageData, values);
       }),
     },
@@ -69,7 +69,7 @@ function buildProfile(overrides = {}) {
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
+  vi.clearAllMocks();
   storageData = {};
   chromeStorage = createChromeStorage();
   getAccountSessionMock.mockResolvedValue(null);
@@ -124,7 +124,7 @@ describe('destinations native ESM diagnostics', () => {
     storageData.destinationProfiles = [buildProfile()];
     const repository = new LocalDestinationProfileRepository({ chromeStorage });
     const entitlementProvider = {
-      getDestinationEntitlement: jest.fn(async () => ({ maxProfiles: 3, source: 'test' })),
+      getDestinationEntitlement: vi.fn(async () => ({ maxProfiles: 3, source: 'test' })),
     };
     const manager = new ProfileManager({ entitlementProvider, repository });
 
@@ -169,7 +169,7 @@ describe('destinations native ESM diagnostics', () => {
     const repository = new LocalDestinationProfileRepository({ chromeStorage });
     const resolver = new ProfileResolver({
       entitlementProvider: {
-        getDestinationEntitlement: jest.fn(async () => ({ maxProfiles: 1, source: 'test' })),
+        getDestinationEntitlement: vi.fn(async () => ({ maxProfiles: 1, source: 'test' })),
       },
       repository,
     });

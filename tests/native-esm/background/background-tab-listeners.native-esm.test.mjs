@@ -1,165 +1,99 @@
 /**
- * @jest-environment ./tests/native-esm/background/BackgroundVmEnvironment.mjs
+ * @vitest-environment ./tests/native-esm/background/VitestBackgroundVmEnvironment.mjs
  */
-import { describe, expect, jest, test } from '@jest/globals';
+import { describe, expect, vi as vitest, test } from 'vitest';
+import path from 'node:path';
 import {
   importBackgroundEntrypoint,
   makeDefaultChrome,
   makeLoggerMock,
+  registerBackgroundEntrypointMocks,
+  setupBackgroundEntrypointGlobals,
   unwrapTestExports,
 } from './backgroundLifecycleHarness.mjs';
 
+const moduleMocks = new Map();
+const vi = new Proxy(vitest, {
+  get(target, property) {
+    if (property === 'doMock') {
+      return async (specifier, factory) => {
+        const modulePath = path.resolve('tests/native-esm/background', specifier);
+        moduleMocks.set(modulePath, await factory());
+      };
+    }
+    return Reflect.get(target, property, target);
+  },
+});
+
 const loggerMock = makeLoggerMock();
 
-globalThis.chrome = makeDefaultChrome();
-globalThis.chrome.storage.local.get.mockResolvedValue({ frequency: 'off' });
-globalThis.chrome.alarms.get.mockResolvedValue(undefined);
-globalThis.Logger = loggerMock;
-globalThis.module = { exports: {} };
+const chrome = makeDefaultChrome();
+const calls = {
+  tabServiceConstructed: 0,
+  setupListeners: 0,
+  tabsUpdated: 0,
+  tabsActivated: 0,
+  tabsRemoved: 0,
+  runtimeStartup: 0,
+};
+chrome.tabs.onUpdated.addListener = () => {
+  calls.tabsUpdated += 1;
+};
+chrome.tabs.onActivated.addListener = () => {
+  calls.tabsActivated += 1;
+};
+chrome.tabs.onRemoved.addListener = () => {
+  calls.tabsRemoved += 1;
+};
+chrome.runtime.onStartup.addListener = () => {
+  calls.runtimeStartup += 1;
+};
+chrome.storage.local.get.mockResolvedValue({ frequency: 'off' });
+chrome.alarms.get.mockResolvedValue(undefined);
+setupBackgroundEntrypointGlobals({ chrome, logger: loggerMock });
+const setupTabListeners = () => {
+  calls.setupListeners += 1;
+  chrome.tabs.onUpdated.addListener(vi.fn());
+  chrome.tabs.onActivated.addListener(vi.fn());
+  chrome.tabs.onRemoved.addListener(vi.fn());
+};
+const tabServiceConstructor = function TabService() {
+  calls.tabServiceConstructed += 1;
+  return {
+    setupListeners: setupTabListeners,
+    consumeDeletionConfirmation: vi.fn(),
+    confirmRemotePageMissing: vi.fn(),
+    resetRemotePageMissingState: vi.fn(),
+    _applyMigration: vi.fn(),
+    _isHttpOrHttpsUrl: vi.fn(() => true),
+    updateTabStatus: vi.fn(async () => undefined),
+  };
+};
 
-jest.mock('../../../scripts/utils/Logger.js', () => ({
+registerBackgroundEntrypointMocks(
+  {
+    logger: loggerMock,
+    createTabService: tabServiceConstructor,
+    getActiveNotionToken: vi.fn(async () => ({ token: 'token' })),
+  },
+  vi
+);
+await vi.doMock('../../../scripts/background/utils/updateNotificationVersion.js', () => ({
+  shouldShowUpdateNotification: vi.fn(() => false),
   __esModule: true,
-  default: loggerMock,
-  ...loggerMock,
 }));
-
-await jest.unstable_mockModule('../../../scripts/background/services/StorageService.js', () => ({
-  StorageService: jest.fn(() => ({ setupListeners: jest.fn() })),
-}));
-
-await jest.unstable_mockModule('../../../scripts/background/services/TabService.js', () => ({
-  TabService: jest.fn(() => ({
-    setupListeners: jest.fn(() => {
-      globalThis.chrome.tabs.onUpdated.addListener(jest.fn());
-      globalThis.chrome.tabs.onActivated.addListener(jest.fn());
-      globalThis.chrome.tabs.onRemoved.addListener(jest.fn());
-    }),
-    consumeDeletionConfirmation: jest.fn(),
-    confirmRemotePageMissing: jest.fn(),
-    resetRemotePageMissingState: jest.fn(),
-    _applyMigration: jest.fn(),
-    _isHttpOrHttpsUrl: jest.fn(() => true),
-    updateTabStatus: jest.fn(async () => undefined),
-  })),
-}));
-
-await jest.unstable_mockModule('../../../scripts/background/handlers/MessageHandler.js', () => ({
-  MessageHandler: jest.fn(() => ({
-    registerAll: jest.fn(),
-    setupListener: jest.fn(),
-  })),
-}));
-
-await jest.unstable_mockModule('../../../scripts/background/services/NotionService.js', () => ({
-  NotionService: jest.fn(() => ({ setupListeners: jest.fn() })),
-}));
-
-await jest.unstable_mockModule('../../../scripts/background/services/InjectionService.js', () => ({
-  InjectionService: jest.fn(() => ({ setupListeners: jest.fn() })),
-  isRestrictedInjectionUrl: jest.fn(() => false),
-  isRecoverableInjectionError: jest.fn(() => false),
-}));
-
-await jest.unstable_mockModule(
-  '../../../scripts/background/services/PageContentService.js',
-  () => ({
-    PageContentService: jest.fn(() => ({ setupListeners: jest.fn() })),
-  })
-);
-
-await jest.unstable_mockModule('../../../scripts/background/services/MigrationService.js', () => ({
-  MigrationService: jest.fn(() => ({})),
-}));
-
-await jest.unstable_mockModule(
-  '../../../scripts/background/services/StorageMigrationScanner.js',
-  () => ({
-    StorageMigrationScanner: jest.fn(() => ({})),
-  })
-);
-
-await jest.unstable_mockModule(
-  '../../../scripts/background/handlers/accountAuthHandler.js',
-  () => ({
-    createAccountAuthHandler: jest.fn(() => ({
-      setupListeners: jest.fn(),
-    })),
-  })
-);
-
-await jest.unstable_mockModule('../../../scripts/background/handlers/saveHandlers.js', () => ({
-  createSaveHandlers: jest.fn(() => ({})),
-}));
-await jest.unstable_mockModule('../../../scripts/background/handlers/highlightHandlers.js', () => ({
-  createHighlightHandlers: jest.fn(() => ({})),
-}));
-await jest.unstable_mockModule('../../../scripts/background/handlers/migrationHandlers.js', () => ({
-  createMigrationHandlers: jest.fn(() => ({})),
-}));
-await jest.unstable_mockModule('../../../scripts/background/handlers/logHandlers.js', () => ({
-  createLogHandlers: jest.fn(() => ({})),
-}));
-await jest.unstable_mockModule('../../../scripts/background/handlers/notionHandlers.js', () => ({
-  createNotionHandlers: jest.fn(() => ({})),
-}));
-await jest.unstable_mockModule('../../../scripts/background/handlers/sidepanelHandlers.js', () => ({
-  createSidepanelHandlers: jest.fn(() => ({})),
-}));
-await jest.unstable_mockModule('../../../scripts/background/handlers/driveSyncHandlers.js', () => ({
-  createDriveSyncHandlers: jest.fn(() => ({})),
-}));
-await jest.unstable_mockModule('../../../scripts/background/handlers/driveAutoSync.js', () => ({
-  runAutoUpload: jest.fn(),
-}));
-await jest.unstable_mockModule(
-  '../../../scripts/background/handlers/driveAlarmScheduler.js',
-  () => ({
-    DRIVE_AUTO_SYNC_ALARM: 'drive-auto-sync',
-    FREQUENCY_PERIOD_MINUTES: { daily: 1440 },
-    setupDriveAlarm: jest.fn(async () => {}),
-  })
-);
-
-await jest.unstable_mockModule(
-  '../../../scripts/background/utils/updateNotificationVersion.js',
-  () => ({
-    shouldShowUpdateNotification: jest.fn(() => false),
-    __esModule: true,
-  })
-);
-
-await jest.unstable_mockModule('../../../scripts/destinations/ProfileStore.js', () => ({
-  AccountGatedDestinationEntitlementProvider: jest.fn(),
-  LocalDestinationProfileRepository: jest.fn(),
-}));
-
-await jest.unstable_mockModule('../../../scripts/destinations/ProfileResolver.js', () => ({
-  ProfileResolver: jest.fn().mockImplementation(() => ({
-    resolve: jest.fn(async () => ({ id: 'default' })),
-  })),
-}));
-
-await jest.unstable_mockModule('../../../scripts/auth/driveClient.js', () => ({
-  DRIVE_SYNC_FREQUENCIES: ['off', 'daily', 'weekly', 'monthly'],
-  DRIVE_SYNC_STORAGE_KEYS: { FREQUENCY: 'frequency' },
-  markDriveDirty: jest.fn(),
-}));
-await jest.unstable_mockModule('../../../scripts/utils/urlUtils.js', () => ({
-  normalizeUrl: jest.fn(url => url),
-  computeStableUrl: jest.fn(url => url),
-}));
-await jest.unstable_mockModule('../../../scripts/utils/notionAuth.js', () => ({
-  getActiveNotionToken: jest.fn(async () => ({ token: 'token' })),
-}));
-
-const background = unwrapTestExports(await importBackgroundEntrypoint());
+const background = unwrapTestExports(await importBackgroundEntrypoint({ moduleMocks }));
 
 describe('background tab-listeners native ESM', () => {
   test('tabService constructor and setupListeners called on import', async () => {
-    expect(globalThis.chrome.tabs.onUpdated.addListener).toHaveBeenCalled();
-    expect(globalThis.chrome.tabs.onActivated.addListener).toHaveBeenCalled();
-    expect(globalThis.chrome.tabs.onRemoved.addListener).toHaveBeenCalled();
-    expect(globalThis.chrome.runtime.onStartup.addListener).toHaveBeenCalled();
+    expect(calls).toMatchObject({
+      tabServiceConstructed: 1,
+      setupListeners: 1,
+      tabsUpdated: 1,
+      tabsActivated: 1,
+      tabsRemoved: 1,
+      runtimeStartup: 1,
+    });
   });
 
   test('module is importable with mocks', async () => {

@@ -4,7 +4,7 @@
  */
 
 // Mock Chrome APIs
-const mockChrome = require('../../mocks/chrome.cjs');
+import mockChrome from '../../mocks/chrome.mjs';
 
 const DEFAULT_TAB_ID = 123;
 const ARTICLE_URL = 'https://example.com/article';
@@ -25,20 +25,21 @@ globalThis.chrome = mockChrome;
 
 // Mock console methods
 globalThis.console = {
-  log: jest.fn(),
-  error: jest.fn(),
-  warn: jest.fn(),
-  info: jest.fn(),
+  ...console,
+  log: vi.fn(),
+  error: vi.fn(),
+  warn: vi.fn(),
+  info: vi.fn(),
 };
 
 // Mock InjectionService
 const mockInjectionService = {
-  injectWithResponse: jest.fn(),
-  injectHighlightRestore: jest.fn(),
+  injectWithResponse: vi.fn(),
+  injectHighlightRestore: vi.fn(),
 };
 
 globalThis.injectionService = mockInjectionService;
-globalThis.migrateLegacyHighlights = jest.fn();
+globalThis.migrateLegacyHighlights = vi.fn();
 
 function buildTab(overrides = {}) {
   return {
@@ -89,7 +90,7 @@ function resetChromeMocks() {
 }
 
 function createNormalizeUrlMock() {
-  return jest.fn(rawUrl => {
+  return vi.fn(rawUrl => {
     try {
       const url = new URL(rawUrl);
       url.hash = '';
@@ -129,7 +130,7 @@ async function restoreHighlightsForTab(tabId, tab, dependencies) {
 }
 
 function createSetupTabListenersMock(dependencies) {
-  return jest.fn(() => {
+  return vi.fn(() => {
     chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
       try {
         if (shouldProcessCompletedTab(changeInfo, tab)) {
@@ -177,7 +178,7 @@ function buildMigratedHighlightRecord(result) {
 }
 
 function createMigrateLegacyHighlightsMock() {
-  return jest.fn(async (tabId, normUrl, storageKey) => {
+  return vi.fn(async (tabId, normUrl, storageKey) => {
     try {
       const result = await globalThis.injectionService.injectWithResponse(
         tabId,
@@ -219,7 +220,7 @@ describe('Background Tab Listeners', () => {
   let normalizeUrl = null;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     resetChromeMocks();
 
     normalizeUrl = createNormalizeUrlMock();

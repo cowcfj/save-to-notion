@@ -1,16 +1,16 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { afterEach, beforeAll, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 const mockNotionOAuthInitiatorModule = {
-  initiateNotionOAuth: jest.fn(),
+  initiateNotionOAuth: vi.fn(),
 };
 
 const mockNotionOAuthCompleterModule = {
-  exchangeNotionOAuthCode: jest.fn(),
-  saveNotionOAuthToken: jest.fn(),
+  exchangeNotionOAuthCode: vi.fn(),
+  saveNotionOAuthToken: vi.fn(),
 };
 
 const mockEnvModule = {
@@ -19,21 +19,9 @@ const mockEnvModule = {
   },
 };
 
-if (typeof jest.unstable_mockModule === 'function') {
-  jest.unstable_mockModule(
-    '../../../scripts/auth/notionOAuthInitiator.js',
-    () => mockNotionOAuthInitiatorModule
-  );
-  jest.unstable_mockModule(
-    '../../../scripts/auth/notionOAuthCompleter.js',
-    () => mockNotionOAuthCompleterModule
-  );
-  jest.unstable_mockModule('../../../scripts/config/env/index.js', () => mockEnvModule);
-}
-
-jest.mock('../../../scripts/auth/notionOAuthInitiator.js', () => mockNotionOAuthInitiatorModule);
-jest.mock('../../../scripts/auth/notionOAuthCompleter.js', () => mockNotionOAuthCompleterModule);
-jest.mock('../../../scripts/config/env/index.js', () => mockEnvModule);
+vi.doMock('../../../scripts/auth/notionOAuthInitiator.js', () => mockNotionOAuthInitiatorModule);
+vi.doMock('../../../scripts/auth/notionOAuthCompleter.js', () => mockNotionOAuthCompleterModule);
+vi.doMock('../../../scripts/config/env/index.js', () => mockEnvModule);
 
 let TOTAL_STEPS;
 let ONBOARDING_COMPLETED_KEY;
@@ -173,14 +161,14 @@ describe('onboardingController', () => {
 
   describe('markCompleted', () => {
     it('應將 onboardingCompleted 寫入 storage 為 true', async () => {
-      const setMock = jest.fn().mockResolvedValue(undefined);
+      const setMock = vi.fn().mockResolvedValue(undefined);
       const storage = { set: setMock };
       await markCompleted(storage);
       expect(setMock).toHaveBeenCalledWith({ [ONBOARDING_COMPLETED_KEY]: true });
     });
 
     it('storage.set 失敗時應 reject 並保留 error', async () => {
-      const setMock = jest.fn().mockRejectedValue(new Error('storage_unavailable'));
+      const setMock = vi.fn().mockRejectedValue(new Error('storage_unavailable'));
       const storage = { set: setMock };
       await expect(markCompleted(storage)).rejects.toThrow('storage_unavailable');
     });
@@ -195,7 +183,7 @@ describe('onboardingController', () => {
   describe('isNotionConnected', () => {
     it('storage 中有 notionOAuthToken 時應回傳 true', async () => {
       const storage = {
-        get: jest.fn().mockResolvedValue({ notionOAuthToken: 'token-abc' }),
+        get: vi.fn().mockResolvedValue({ notionOAuthToken: 'token-abc' }),
       };
       await expect(isNotionConnected(storage)).resolves.toBe(true);
       expect(storage.get).toHaveBeenCalledWith('notionOAuthToken');
@@ -203,14 +191,14 @@ describe('onboardingController', () => {
 
     it('storage 中無 notionOAuthToken 時應回傳 false', async () => {
       const storage = {
-        get: jest.fn().mockResolvedValue({}),
+        get: vi.fn().mockResolvedValue({}),
       };
       await expect(isNotionConnected(storage)).resolves.toBe(false);
     });
 
     it('notionOAuthToken 為空字串時應回傳 false', async () => {
       const storage = {
-        get: jest.fn().mockResolvedValue({ notionOAuthToken: '' }),
+        get: vi.fn().mockResolvedValue({ notionOAuthToken: '' }),
       };
       await expect(isNotionConnected(storage)).resolves.toBe(false);
     });
@@ -307,7 +295,7 @@ describe('onboardingController', () => {
 
   describe('fetchNotionDatabases', () => {
     it('成功應發送 SEARCH_NOTION 並回傳已過濾的 data source 列表', async () => {
-      const sendMessage = jest.fn().mockResolvedValue({
+      const sendMessage = vi.fn().mockResolvedValue({
         success: true,
         data: {
           results: [
@@ -331,7 +319,7 @@ describe('onboardingController', () => {
     });
 
     it('回傳 success: false 時應拋出含 error 訊息', async () => {
-      const sendMessage = jest.fn().mockResolvedValue({
+      const sendMessage = vi.fn().mockResolvedValue({
         success: false,
         error: 'unauthorized',
       });
@@ -340,7 +328,7 @@ describe('onboardingController', () => {
     });
 
     it('沒 results 時應回傳空陣列', async () => {
-      const sendMessage = jest.fn().mockResolvedValue({
+      const sendMessage = vi.fn().mockResolvedValue({
         success: true,
         data: { results: [] },
       });
@@ -349,13 +337,13 @@ describe('onboardingController', () => {
     });
 
     it('sendMessage 拋錯時應 reject', async () => {
-      const sendMessage = jest.fn().mockRejectedValue(new Error('messaging_failed'));
+      const sendMessage = vi.fn().mockRejectedValue(new Error('messaging_failed'));
 
       await expect(fetchNotionDatabases({ sendMessage })).rejects.toThrow('messaging_failed');
     });
 
     it('未提供 response 時應拋 no_response 錯誤', async () => {
-      const sendMessage = jest.fn().mockResolvedValue(undefined);
+      const sendMessage = vi.fn().mockResolvedValue(undefined);
 
       await expect(fetchNotionDatabases({ sendMessage })).rejects.toThrow();
     });
@@ -363,7 +351,7 @@ describe('onboardingController', () => {
 
   describe('selectDataSource', () => {
     it('應寫入 notionDataSourceId 到 storage', async () => {
-      const setMock = jest.fn().mockResolvedValue(undefined);
+      const setMock = vi.fn().mockResolvedValue(undefined);
       const storage = { set: setMock };
 
       await selectDataSource({ storage, dataSourceId: 'db-xyz' });
@@ -372,7 +360,7 @@ describe('onboardingController', () => {
     });
 
     it('未提供 dataSourceId 時應拋錯不寫 storage', async () => {
-      const setMock = jest.fn();
+      const setMock = vi.fn();
       const storage = { set: setMock };
 
       await expect(selectDataSource({ storage, dataSourceId: '' })).rejects.toThrow();
@@ -404,7 +392,7 @@ describe('onboardingController', () => {
   describe('isAccountLoggedIn', () => {
     it('storage 含 accountEmail 應回傳 true', async () => {
       const storage = {
-        get: jest.fn().mockResolvedValue({ accountEmail: 'user@example.com' }),
+        get: vi.fn().mockResolvedValue({ accountEmail: 'user@example.com' }),
       };
       await expect(isAccountLoggedIn(storage)).resolves.toBe(true);
       expect(storage.get).toHaveBeenCalledWith('accountEmail');
@@ -412,14 +400,14 @@ describe('onboardingController', () => {
 
     it('storage 無 accountEmail 應回傳 false', async () => {
       const storage = {
-        get: jest.fn().mockResolvedValue({}),
+        get: vi.fn().mockResolvedValue({}),
       };
       await expect(isAccountLoggedIn(storage)).resolves.toBe(false);
     });
 
     it('accountEmail 為空字串應回傳 false', async () => {
       const storage = {
-        get: jest.fn().mockResolvedValue({ accountEmail: '' }),
+        get: vi.fn().mockResolvedValue({ accountEmail: '' }),
       };
       await expect(isAccountLoggedIn(storage)).resolves.toBe(false);
     });

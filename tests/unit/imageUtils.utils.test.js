@@ -1,24 +1,20 @@
 // 圖片處理工具函數測試
 // 測試 scripts/utils/imageUtils.js 中的函數
 
+import { vi } from 'vitest';
+
 const loggerMock = {
-  debug: jest.fn(),
-  success: jest.fn(),
-  start: jest.fn(),
-  ready: jest.fn(),
-  info: jest.fn(),
-  log: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
+  debug: vi.fn(),
+  success: vi.fn(),
+  start: vi.fn(),
+  ready: vi.fn(),
+  info: vi.fn(),
+  log: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
 };
 
-jest.unstable_mockModule('../../scripts/utils/Logger.js', () => ({
-  __esModule: true,
-  default: loggerMock,
-}));
-
-jest.doMock('../../scripts/utils/Logger.js', () => ({
-  __esModule: true,
+vi.doMock('../../scripts/utils/Logger.js', () => ({
   default: loggerMock,
 }));
 
@@ -37,7 +33,7 @@ let IMAGE_VALIDATION = null;
 
 beforeAll(async () => {
   // 先設置 Chrome Mock，再導入源碼
-  await import('../mocks/chrome.cjs');
+  await import('../mocks/chrome.mjs');
   ({ default: Logger } = await import('../../scripts/utils/Logger.js'));
 
   // 刪除 presetup.js 設定的 mock，讓 IIFE 能正常初始化
@@ -392,8 +388,8 @@ describe('ImageUtils - extractBestUrlFromSrcset', () => {
  */
 function createMockImg(attributes = {}) {
   const img = {
-    getAttribute: jest.fn(name => attributes[name] || null),
-    closest: jest.fn(() => null),
+    getAttribute: vi.fn(name => attributes[name] || null),
+    closest: vi.fn(() => null),
     dataset: attributes.dataset || {},
     className: attributes.className || '',
     id: attributes.id || '',
@@ -418,7 +414,7 @@ describe('ImageUtils - extractImageSrc', () => {
   test('當 img 被 anchor 包住時應優先使用 anchor href', () => {
     const anchor = {
       tagName: 'A',
-      getAttribute: jest.fn(name => (name === 'href' ? 'https://example.com/full-size.jpg' : null)),
+      getAttribute: vi.fn(name => (name === 'href' ? 'https://example.com/full-size.jpg' : null)),
     };
     const img = createMockImg({ src: 'https://example.com/thumb.jpg' });
     img.tagName = 'IMG';
@@ -490,10 +486,10 @@ describe('ImageUtils - extractImageSrc', () => {
 
   test('應該處理 picture 元素中的 source', () => {
     const mockSource = {
-      getAttribute: jest.fn(name => (name === 'srcset' ? 'source1.jpg 1x, source2.jpg 2x' : null)),
+      getAttribute: vi.fn(name => (name === 'srcset' ? 'source1.jpg 1x, source2.jpg 2x' : null)),
     };
     const mockPicture = {
-      querySelectorAll: jest.fn(() => [mockSource]),
+      querySelectorAll: vi.fn(() => [mockSource]),
     };
     const img = createMockImg();
     img.closest.mockReturnValue(mockPicture);
@@ -517,12 +513,12 @@ describe('ImageUtils - extractImageSrc', () => {
 
 describe('ImageUtils - extractFromPicture / extractFromBackgroundImage', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   afterEach(() => {
     document.body.innerHTML = '';
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   test('extractFromPicture 應該從 srcset 取得最佳 URL', () => {
@@ -541,9 +537,9 @@ describe('ImageUtils - extractFromPicture / extractFromBackgroundImage', () => {
     const originalGetComputedStyle = globalThis.getComputedStyle;
     const target = document.createElement('div');
 
-    globalThis.getComputedStyle = jest.fn(() => ({
+    globalThis.getComputedStyle = vi.fn(() => ({
       backgroundImage: 'url("https://example.com/bg.png")',
-      getPropertyValue: jest.fn(() => 'url("https://example.com/bg.png")'),
+      getPropertyValue: vi.fn(() => 'url("https://example.com/bg.png")'),
     }));
 
     try {
@@ -559,22 +555,22 @@ describe('ImageUtils - extractFromPicture / extractFromBackgroundImage', () => {
     const child = document.createElement('div');
     parent.append(child);
 
-    globalThis.getComputedStyle = jest.fn(node => {
+    globalThis.getComputedStyle = vi.fn(node => {
       if (node === child) {
         return {
           backgroundImage: 'none',
-          getPropertyValue: jest.fn(() => 'none'),
+          getPropertyValue: vi.fn(() => 'none'),
         };
       }
       if (node === parent) {
         return {
           backgroundImage: 'url("https://example.com/parent.png")',
-          getPropertyValue: jest.fn(() => 'url("https://example.com/parent.png")'),
+          getPropertyValue: vi.fn(() => 'url("https://example.com/parent.png")'),
         };
       }
       return {
         backgroundImage: 'none',
-        getPropertyValue: jest.fn(() => 'none'),
+        getPropertyValue: vi.fn(() => 'none'),
       };
     });
 
@@ -588,7 +584,7 @@ describe('ImageUtils - extractFromPicture / extractFromBackgroundImage', () => {
 
 describe('ImageUtils - coverage 補強', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   test('extractBestUrlFromSrcset 應該脫敏 SrcsetParser 錯誤訊息', () => {
@@ -596,7 +592,7 @@ describe('ImageUtils - coverage 補強', () => {
     const sensitiveToken = 'secret-parser-token';
     try {
       globalThis.SrcsetParser = {
-        parse: jest.fn(() => {
+        parse: vi.fn(() => {
           throw new Error(
             `Parser failed for https://example.com/image.jpg?token=${sensitiveToken}&keep=1`
           );
@@ -624,7 +620,7 @@ describe('ImageUtils - coverage 補強', () => {
     const expectedUrl = 'best-image.jpg';
     try {
       globalThis.SrcsetParser = {
-        parse: jest.fn(() => expectedUrl),
+        parse: vi.fn(() => expectedUrl),
       };
 
       const srcset = 'image.jpg 100w';
@@ -642,7 +638,7 @@ describe('ImageUtils - coverage 補強', () => {
     const originalParser = globalThis.SrcsetParser;
     try {
       globalThis.SrcsetParser = {
-        parse: jest.fn(() => null),
+        parse: vi.fn(() => null),
       };
 
       const srcset = 'fallback.jpg 100w';
@@ -659,9 +655,13 @@ describe('ImageUtils - coverage 補強', () => {
     const originalURL = globalThis.URL;
 
     try {
-      globalThis.URL = jest.fn(() => {
-        throw new Error('URL Error');
-      });
+      globalThis.URL = vi.fn(
+        class {
+          constructor() {
+            throw new Error('URL Error');
+          }
+        }
+      );
 
       const result = cleanImageUrl('https://example.com');
 
@@ -704,27 +704,31 @@ describe('ImageUtils - coverage 補強', () => {
     const cleanedUrl = 'https://example.com/cleaned.jpg';
 
     try {
-      globalThis.URL = jest.fn((url, base) => {
-        const urlStr = url.toString();
+      globalThis.URL = vi.fn(
+        class {
+          constructor(url, base) {
+            const urlStr = url.toString();
 
-        if (urlStr === initialUrl) {
-          return {
-            protocol: 'https:',
-            hostname: 'example.com',
-            pathname: '/initial.jpg',
-            searchParams: new URLSearchParams(),
-            href: cleanedUrl,
-            search: '',
-            hash: '',
-          };
+            if (urlStr === initialUrl) {
+              return {
+                protocol: 'https:',
+                hostname: 'example.com',
+                pathname: '/initial.jpg',
+                searchParams: new URLSearchParams(),
+                href: cleanedUrl,
+                search: '',
+                hash: '',
+              };
+            }
+
+            if (urlStr === cleanedUrl) {
+              throw new Error('Pattern check failed');
+            }
+
+            return new originalURL(url, base);
+          }
         }
-
-        if (urlStr === cleanedUrl) {
-          throw new Error('Pattern check failed');
-        }
-
-        return new originalURL(url, base);
-      });
+      );
 
       const result = isValidImageUrl(initialUrl);
       expect(result).toBe(false);

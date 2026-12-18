@@ -1,8 +1,8 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { describe, expect, jest, test } from '@jest/globals';
+import { describe, expect, vi, test } from 'vitest';
 import {
   convertBgColorToName,
   COLORS,
@@ -17,15 +17,14 @@ import {
   isValidUrl,
 } from '../../../../scripts/highlighter/utils/validation.js';
 
-await jest.unstable_mockModule('../../../../scripts/utils/Logger.js', () => ({
+await vi.doMock('../../../../scripts/utils/Logger.js', () => ({
   default: {
-    warn: jest.fn(),
+    warn: vi.fn(),
   },
 }));
 
-const { createSafeIcon, sanitizeSvgIcon } = await import(
-  '../../../../scripts/highlighter/utils/safeIcon.js'
-);
+const { createSafeIcon, sanitizeSvgIcon } =
+  await import('../../../../scripts/highlighter/utils/safeIcon.js');
 
 describe('highlighter pure utility native ESM diagnostics', () => {
   test('color helpers expose stable constants and conversion fallbacks', () => {

@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
 /**
@@ -17,15 +17,15 @@
  * Note: performSmartCleaning is tested in ReadabilityAdapter.smartCleaning.test.js
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 
 // Mock Logger
 const Logger = {
-  log: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
-  info: jest.fn(),
-  debug: jest.fn(),
+  log: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  debug: vi.fn(),
 };
 globalThis.Logger = Logger;
 if (typeof CSS === 'undefined') {
@@ -41,20 +41,16 @@ if (typeof CSS === 'undefined') {
 
 // Mock PerformanceOptimizer（可選依賴）
 // Mock Readability（用於 parseArticleWithReadability）
-const mockReadabilityParse = jest.fn();
-const mockReadabilityConstructor = jest.fn().mockImplementation(() => ({
-  parse: mockReadabilityParse,
-}));
+const mockReadabilityParse = vi.fn();
+const mockReadabilityConstructor = vi.fn(
+  class {
+    parse = mockReadabilityParse;
+  }
+);
 
-jest.mock('@mozilla/readability', () => ({
+vi.doMock('@mozilla/readability', () => ({
   Readability: mockReadabilityConstructor,
 }));
-
-if (typeof jest.unstable_mockModule === 'function') {
-  jest.unstable_mockModule('@mozilla/readability', () => ({
-    Readability: mockReadabilityConstructor,
-  }));
-}
 
 let safeQueryElements;
 let expandCollapsibleElements;
@@ -78,7 +74,7 @@ beforeAll(async () => {
 
 async function withFailingDocumentQuerySelectorAll(action) {
   const originalQuerySelectorAll = document.querySelectorAll;
-  document.querySelectorAll = jest.fn().mockImplementation(() => {
+  document.querySelectorAll = vi.fn().mockImplementation(() => {
     throw new Error('Query failed');
   });
 
@@ -91,7 +87,7 @@ async function withFailingDocumentQuerySelectorAll(action) {
 
 describe('ReadabilityAdapter - 額外函數測試', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     document.body.innerHTML = '';
   });
 
@@ -134,7 +130,7 @@ describe('ReadabilityAdapter - 額外函數測試', () => {
     });
 
     test('當 PerformanceOptimizer 可用時應該使用緩存查詢', () => {
-      const mockCachedQuery = jest.fn().mockReturnValue(['mock result']);
+      const mockCachedQuery = vi.fn().mockReturnValue(['mock result']);
       globalThis.performanceOptimizer = { cachedQuery: mockCachedQuery };
       globalThis.PerformanceOptimizer = {};
 
@@ -346,7 +342,7 @@ describe('ReadabilityAdapter - 額外函數測試', () => {
           - Save the current page
         </section>
       `;
-      const arrayFromSpy = jest.spyOn(Array, 'from');
+      const arrayFromSpy = vi.spyOn(Array, 'from');
 
       try {
         const result = extractLargestListFallback();
@@ -461,7 +457,7 @@ describe('ReadabilityAdapter - 額外函數測試', () => {
       // Mock DOMParser to throw error during cleaning phase
       // This requires mocking DOMParser which is global.
       // Since ReadabilityAdapter uses new DOMParser(), we can spy on prototype.
-      const parserSpy = jest.spyOn(DOMParser.prototype, 'parseFromString');
+      const parserSpy = vi.spyOn(DOMParser.prototype, 'parseFromString');
       parserSpy.mockImplementation(() => {
         throw new Error('Cleaning Failed');
       });

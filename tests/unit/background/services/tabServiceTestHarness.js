@@ -1,16 +1,16 @@
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 
 export { buildHighlight, buildPageRecord } from './serviceTestSupport.js';
 
 export const mockLoggerModule = {
-  log: jest.fn(),
-  start: jest.fn(),
-  ready: jest.fn(),
-  info: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
-  debug: jest.fn(),
-  success: jest.fn(),
+  log: vi.fn(),
+  start: vi.fn(),
+  ready: vi.fn(),
+  info: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+  debug: vi.fn(),
+  success: vi.fn(),
 };
 
 const mockCoreConfig = {
@@ -40,11 +40,11 @@ const mockContentConfig = {
 };
 
 export const mockUrlUtils = {
-  resolveStorageUrl: jest.fn(url => url),
-  buildStableUrlFromNextData: jest.fn(),
-  hasSameOrigin: jest.fn(),
-  normalizeUrl: jest.fn(url => url),
-  isSafeStableUrl: jest.fn(url => {
+  resolveStorageUrl: vi.fn(url => url),
+  buildStableUrlFromNextData: vi.fn(),
+  hasSameOrigin: vi.fn(),
+  normalizeUrl: vi.fn(url => url),
+  isSafeStableUrl: vi.fn(url => {
     try {
       const parsedUrl = new URL(url);
       return parsedUrl.protocol === 'http:' || parsedUrl.protocol === 'https:';
@@ -52,30 +52,16 @@ export const mockUrlUtils = {
       return false;
     }
   }),
-  isRootUrl: jest.fn(() => false),
+  isRootUrl: vi.fn(() => false),
 };
 
-jest.mock('../../../../scripts/utils/Logger.js', () => ({
-  __esModule: true,
+vi.doMock('../../../../scripts/utils/Logger.js', () => ({
   default: mockLoggerModule,
   ...mockLoggerModule,
 }));
-
-jest.mock('../../../../scripts/config/shared/core.js', () => mockCoreConfig);
-
-jest.mock('../../../../scripts/config/shared/content.js', () => mockContentConfig);
-
-jest.mock('../../../../scripts/utils/urlUtils.js', () => mockUrlUtils);
-
-if (typeof jest.unstable_mockModule === 'function') {
-  jest.unstable_mockModule('../../../../scripts/utils/Logger.js', () => ({
-    default: mockLoggerModule,
-    ...mockLoggerModule,
-  }));
-  jest.unstable_mockModule('../../../../scripts/config/shared/core.js', () => mockCoreConfig);
-  jest.unstable_mockModule('../../../../scripts/config/shared/content.js', () => mockContentConfig);
-  jest.unstable_mockModule('../../../../scripts/utils/urlUtils.js', () => mockUrlUtils);
-}
+vi.doMock('../../../../scripts/config/shared/core.js', () => mockCoreConfig);
+vi.doMock('../../../../scripts/config/shared/content.js', () => mockContentConfig);
+vi.doMock('../../../../scripts/utils/urlUtils.js', () => mockUrlUtils);
 
 const applyLoggerMockDefaults = logger => {
   for (const mockFn of Object.values(logger)) {
@@ -132,55 +118,55 @@ beforeAll(async () => {
 
 const buildChromeMock = () => ({
   action: {
-    setBadgeText: jest.fn().mockResolvedValue(undefined),
-    setBadgeBackgroundColor: jest.fn().mockResolvedValue(undefined),
+    setBadgeText: vi.fn().mockResolvedValue(undefined),
+    setBadgeBackgroundColor: vi.fn().mockResolvedValue(undefined),
   },
   storage: {
     local: {
-      get: jest.fn().mockResolvedValue({}),
-      set: jest.fn().mockResolvedValue(undefined),
+      get: vi.fn().mockResolvedValue({}),
+      set: vi.fn().mockResolvedValue(undefined),
     },
     sync: {
-      get: jest.fn().mockResolvedValue({}),
+      get: vi.fn().mockResolvedValue({}),
     },
   },
   tabs: {
     onUpdated: {
-      addListener: jest.fn(),
-      removeListener: jest.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
     },
     onActivated: {
-      addListener: jest.fn(),
+      addListener: vi.fn(),
     },
     onRemoved: {
-      addListener: jest.fn(),
-      removeListener: jest.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
     },
-    get: jest.fn(),
-    sendMessage: jest.fn().mockReturnValue(Promise.resolve()),
-    query: jest.fn().mockResolvedValue([]),
-    create: jest.fn().mockResolvedValue({}),
-    remove: jest.fn().mockResolvedValue(undefined),
+    get: vi.fn(),
+    sendMessage: vi.fn().mockReturnValue(Promise.resolve()),
+    query: vi.fn().mockResolvedValue([]),
+    create: vi.fn().mockResolvedValue({}),
+    remove: vi.fn().mockResolvedValue(undefined),
   },
 });
 
 globalThis.chrome = buildChromeMock();
 
 export const mockLogger = {
-  log: jest.fn(),
-  start: jest.fn(),
-  ready: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
-  debug: jest.fn(),
-  info: jest.fn(),
-  success: jest.fn(),
+  log: vi.fn(),
+  start: vi.fn(),
+  ready: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+  debug: vi.fn(),
+  info: vi.fn(),
+  success: vi.fn(),
 };
 
 export const mockInjectionService = {
-  ensureBundleInjected: jest.fn().mockResolvedValue(true),
-  injectWithResponse: jest.fn().mockResolvedValue({ migrated: false }),
-  injectHighlightRestore: jest.fn().mockResolvedValue(),
+  ensureBundleInjected: vi.fn().mockResolvedValue(true),
+  injectWithResponse: vi.fn().mockResolvedValue({ migrated: false }),
+  injectHighlightRestore: vi.fn().mockResolvedValue(),
 };
 
 const applyInjectionServiceDefaults = () => {
@@ -197,23 +183,23 @@ export const createTabService = (overrides = {}) =>
     logger: mockLogger,
     injectionService: mockInjectionService,
     normalizeUrl: url => url,
-    getSavedPageData: jest.fn().mockResolvedValue(null),
+    getSavedPageData: vi.fn().mockResolvedValue(null),
     isRestrictedUrl: url => url.includes('chrome://'),
     isRecoverableError: err => {
       const msg = typeof err === 'string' ? err : err?.message || '';
       return msg.includes('Cannot access');
     },
-    checkPageExists: jest.fn().mockResolvedValue(true),
-    getApiKey: jest.fn().mockResolvedValue('test-api-key'),
-    clearPageState: jest.fn().mockResolvedValue(),
-    clearNotionState: jest.fn().mockResolvedValue(),
-    clearNotionStateWithRetry: jest.fn().mockResolvedValue({ cleared: true, attempts: 1 }),
-    setSavedPageData: jest.fn().mockResolvedValue(),
+    checkPageExists: vi.fn().mockResolvedValue(true),
+    getApiKey: vi.fn().mockResolvedValue('test-api-key'),
+    clearPageState: vi.fn().mockResolvedValue(),
+    clearNotionState: vi.fn().mockResolvedValue(),
+    clearNotionStateWithRetry: vi.fn().mockResolvedValue({ cleared: true, attempts: 1 }),
+    setSavedPageData: vi.fn().mockResolvedValue(),
     ...overrides,
   });
 
 export const resetTabServiceTestState = () => {
-  jest.restoreAllMocks();
+  vi.restoreAllMocks();
   globalThis.chrome = buildChromeMock();
   chrome.runtime = { lastError: null };
   applyLoggerMockDefaults(mockLoggerModule);

@@ -1,24 +1,21 @@
-import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, vi, test } from 'vitest';
 
-const warnMock = jest.fn();
+const warnMock = vi.fn();
 
-await jest.unstable_mockModule('../../../scripts/utils/Logger.js', () => ({
+await vi.doMock('../../../scripts/utils/Logger.js', () => ({
   default: {
     warn: warnMock,
-    info: jest.fn(),
-    debug: jest.fn(),
-    error: jest.fn(),
-    log: jest.fn(),
+    info: vi.fn(),
+    debug: vi.fn(),
+    error: vi.fn(),
+    log: vi.fn(),
   },
 }));
 
 async function loadUiUtils() {
   warnMock.mockClear();
-  let uiUtilsModule;
-  await jest.isolateModulesAsync(async () => {
-    uiUtilsModule = await import('../../../scripts/utils/uiUtils.js');
-  });
-  return uiUtilsModule;
+  vi.resetModules();
+  return import('../../../scripts/utils/uiUtils.js');
 }
 
 function setReadyState(value) {
@@ -37,7 +34,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  jest.restoreAllMocks();
+  vi.restoreAllMocks();
 });
 
 describe('uiUtils native ESM depth coverage', () => {
@@ -114,7 +111,7 @@ describe('uiUtils native ESM depth coverage', () => {
   test('injectIcons delays attachment while DOMContentLoaded is pending and coalesces calls', async () => {
     const { injectIcons } = await loadUiUtils();
     setReadyState('loading');
-    const addEventSpy = jest.spyOn(document, 'addEventListener');
+    const addEventSpy = vi.spyOn(document, 'addEventListener');
 
     injectIcons({ first: '<svg><rect width="10"></rect></svg>' });
     injectIcons({ second: '<svg><rect width="20"></rect></svg>' });
@@ -133,7 +130,7 @@ describe('uiUtils native ESM depth coverage', () => {
 
   test('injectIcons warns and safely returns when parser access throws', async () => {
     const { injectIcons } = await loadUiUtils();
-    const parseSpy = jest.spyOn(DOMParser.prototype, 'parseFromString').mockImplementation(() => {
+    const parseSpy = vi.spyOn(DOMParser.prototype, 'parseFromString').mockImplementation(() => {
       throw new Error('Parse failed');
     });
 

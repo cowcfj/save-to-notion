@@ -1,4 +1,4 @@
-const { convert, resolve, utils } = require('@asamuzakjp/css-color');
+import { convert, resolve, utils } from '@asamuzakjp/css-color';
 
 describe('css-color 模擬形狀', () => {
   it('應該暴露 convert 物件的方法', () => {

@@ -1,6 +1,8 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
+
+import { vi } from 'vitest';
 
 const CONTENT_INDEX_MODULE = '../../../scripts/content/index.js';
 const CONTENT_EXTRACTOR_MODULE = '../../../scripts/content/extractors/ContentExtractor.js';
@@ -14,34 +16,34 @@ describe('Content Script PING Handler', () => {
   let preloaderHandler;
 
   const Logger = {
-    log: jest.fn(),
-    info: jest.fn(),
-    warn: jest.fn(),
-    error: jest.fn(),
-    debug: jest.fn(),
-    success: jest.fn(),
-    start: jest.fn(),
-    ready: jest.fn(),
+    log: vi.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    debug: vi.fn(),
+    success: vi.fn(),
+    start: vi.fn(),
+    ready: vi.fn(),
   };
 
   const registerContentEntrypointMocks = async () => {
     const contentExtractorFactory = () => ({
       ContentExtractor: {
-        extractAsync: jest.fn(),
+        extractAsync: vi.fn(),
       },
     });
     const converterFactory = () => ({
       ConverterFactory: {
-        getConverter: jest.fn(),
+        getConverter: vi.fn(),
       },
     });
     const imageCollectorFactory = () => ({
       ImageCollector: {
-        collectAdditionalImages: jest.fn(),
+        collectAdditionalImages: vi.fn(),
       },
     });
     const imageUtilsFactory = () => ({
-      mergeUniqueImages: jest.fn(),
+      mergeUniqueImages: vi.fn(),
     });
     const loggerFactory = () => ({
       default: Logger,
@@ -50,18 +52,12 @@ describe('Content Script PING Handler', () => {
     });
     const highlighterEntryAutoInitFactory = () => ({});
 
-    jest.doMock(CONTENT_EXTRACTOR_MODULE, contentExtractorFactory);
-    jest.doMock(CONVERTER_FACTORY_MODULE, converterFactory);
-    jest.doMock(IMAGE_COLLECTOR_MODULE, imageCollectorFactory);
-    jest.doMock(IMAGE_UTILS_MODULE, imageUtilsFactory);
-    jest.doMock(LOGGER_MODULE, loggerFactory);
-    jest.doMock(HIGHLIGHTER_ENTRY_AUTO_INIT_MODULE, highlighterEntryAutoInitFactory);
-    jest.unstable_mockModule(CONTENT_EXTRACTOR_MODULE, contentExtractorFactory);
-    jest.unstable_mockModule(CONVERTER_FACTORY_MODULE, converterFactory);
-    jest.unstable_mockModule(IMAGE_COLLECTOR_MODULE, imageCollectorFactory);
-    jest.unstable_mockModule(IMAGE_UTILS_MODULE, imageUtilsFactory);
-    jest.unstable_mockModule(LOGGER_MODULE, loggerFactory);
-    jest.unstable_mockModule(HIGHLIGHTER_ENTRY_AUTO_INIT_MODULE, highlighterEntryAutoInitFactory);
+    vi.doMock(CONTENT_EXTRACTOR_MODULE, contentExtractorFactory);
+    vi.doMock(CONVERTER_FACTORY_MODULE, converterFactory);
+    vi.doMock(IMAGE_COLLECTOR_MODULE, imageCollectorFactory);
+    vi.doMock(IMAGE_UTILS_MODULE, imageUtilsFactory);
+    vi.doMock(LOGGER_MODULE, loggerFactory);
+    vi.doMock(HIGHLIGHTER_ENTRY_AUTO_INIT_MODULE, highlighterEntryAutoInitFactory);
   };
 
   const createPreloaderCache = () => ({
@@ -70,17 +66,17 @@ describe('Content Script PING Handler', () => {
   });
 
   const loadContentPingEntrypoint = async ({ preloaderCache = createPreloaderCache() } = {}) => {
-    jest.resetModules();
-    jest.clearAllMocks();
+    vi.resetModules();
+    vi.clearAllMocks();
     await registerContentEntrypointMocks();
 
     // Mock chrome
     globalThis.chrome = {
       runtime: {
         onMessage: {
-          addListener: jest.fn(),
+          addListener: vi.fn(),
         },
-        sendMessage: jest.fn(),
+        sendMessage: vi.fn(),
       },
     };
 
@@ -109,15 +105,13 @@ describe('Content Script PING Handler', () => {
     document.addEventListener('notion-preloader-request', preloaderHandler);
 
     // Mock document methods
-    if (jest.isMockFunction(document.querySelector)) {
+    if (vi.isMockFunction(document.querySelector)) {
       document.querySelector.mockImplementation(() => null);
     } else {
-      jest.spyOn(document, 'querySelector').mockImplementation(() => null);
+      vi.spyOn(document, 'querySelector').mockImplementation(() => null);
     }
 
-    await jest.isolateModulesAsync(async () => {
-      await import(CONTENT_INDEX_MODULE);
-    });
+    await import(CONTENT_INDEX_MODULE);
     return globalThis.chrome.runtime.onMessage.addListener.mock.calls.map(c => c[0]);
   };
 
@@ -136,7 +130,7 @@ describe('Content Script PING Handler', () => {
     globalThis.chrome.runtime.onMessage.addListener.mock.calls.map(c => c[0]);
 
   const sendRuntimeActionToHandlers = (handlers, action) => {
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
     const results = handlers.map(h => h({ action }, {}, sendResponse));
 
     return { results, sendResponse };
@@ -191,7 +185,7 @@ describe('Content Script PING Handler', () => {
     delete globalThis.__NOTION_PRELOADER_CACHE__;
     delete globalThis.__NOTION_BUNDLE_READY__;
     delete globalThis.chrome;
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   test.each(pingMetadataCases)('$name', async ({ preloaderMetadata, expectedResponse }) => {

@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
 import {
@@ -60,7 +60,7 @@ describe('Validation Utils Coverage Tests', () => {
       const mockRange = {
         startContainer: {},
         endContainer: {},
-        cloneRange: jest.fn(),
+        cloneRange: vi.fn(),
       };
       expect(isValidRange(mockRange)).toBe(true);
     });

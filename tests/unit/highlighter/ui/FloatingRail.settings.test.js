@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  *
  * FloatingRail settings unit tests.
  */
@@ -63,7 +63,7 @@ describe('FloatingRail settings', () => {
 
   describe('initialize() reads display settings from storage', () => {
     test('reads floatingRailPosition and floatingRailSize then applies them', async () => {
-      chrome.storage.sync.get = jest.fn().mockResolvedValue({
+      chrome.storage.sync.get = vi.fn().mockResolvedValue({
         floatingRailPosition: 'bottom',
         floatingRailSize: 'small',
       });
@@ -80,7 +80,7 @@ describe('FloatingRail settings', () => {
     });
 
     test('initialize falls back to defaults when storage is empty', async () => {
-      chrome.storage.sync.get = jest.fn().mockResolvedValue({});
+      chrome.storage.sync.get = vi.fn().mockResolvedValue({});
       const rail = new FloatingRail(manager);
 
       await rail.initialize();
@@ -90,8 +90,8 @@ describe('FloatingRail settings', () => {
     });
 
     test('storage 讀取失敗時應記錄警告並套用預設顯示設定', async () => {
-      chrome.storage.sync.get = jest.fn().mockRejectedValueOnce(new Error('storage unavailable'));
-      const warnSpy = jest.spyOn(Logger, 'warn').mockImplementation(() => {});
+      chrome.storage.sync.get = vi.fn().mockRejectedValueOnce(new Error('storage unavailable'));
+      const warnSpy = vi.spyOn(Logger, 'warn').mockImplementation(() => {});
       const rail = new FloatingRail(manager);
 
       await rail.initialize();
@@ -113,11 +113,11 @@ describe('FloatingRail settings', () => {
 
     beforeEach(() => {
       addedListener = null;
-      chrome.storage.onChanged.addListener = jest.fn(fn => {
+      chrome.storage.onChanged.addListener = vi.fn(fn => {
         addedListener = fn;
       });
-      chrome.storage.onChanged.removeListener = jest.fn();
-      chrome.storage.sync.get = jest.fn().mockResolvedValue({});
+      chrome.storage.onChanged.removeListener = vi.fn();
+      chrome.storage.sync.get = vi.fn().mockResolvedValue({});
     });
 
     test('initialize() registers a chrome.storage.onChanged listener', async () => {
@@ -130,7 +130,7 @@ describe('FloatingRail settings', () => {
     test('listener re-applies CSS variables when sync changes include rail keys', async () => {
       const rail = new FloatingRail(manager);
       await rail.initialize();
-      chrome.storage.sync.get = jest.fn().mockResolvedValue({
+      chrome.storage.sync.get = vi.fn().mockResolvedValue({
         floatingRailPosition: 'top',
         floatingRailSize: 'small',
       });
@@ -179,8 +179,8 @@ describe('FloatingRail settings', () => {
     test('listener storage 重新讀取失敗時應記錄警告', async () => {
       const rail = new FloatingRail(manager);
       await rail.initialize();
-      const warnSpy = jest.spyOn(Logger, 'warn').mockImplementation(() => {});
-      chrome.storage.sync.get = jest.fn().mockRejectedValueOnce(new Error('reload failed'));
+      const warnSpy = vi.spyOn(Logger, 'warn').mockImplementation(() => {});
+      chrome.storage.sync.get = vi.fn().mockRejectedValueOnce(new Error('reload failed'));
 
       await addedListener({ floatingRailPosition: { newValue: 'top' } }, 'sync');
 

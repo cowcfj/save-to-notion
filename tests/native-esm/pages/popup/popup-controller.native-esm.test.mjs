@@ -4,46 +4,46 @@
  * 測試 popup/popup.js 的初始化和事件協調邏輯
  */
 
-import { afterEach, beforeAll, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UI_MESSAGES, ERROR_MESSAGES } from '../../../../scripts/config/shared/messages.js';
 
 const mockPopupUiModule = {
-  getElements: jest.fn(),
-  initializePopupStaticText: jest.fn(),
-  setAccountSectionVisible: jest.fn(),
-  updateUIForLoggedOutAccount: jest.fn(),
-  updateUIForLoggedInAccount: jest.fn(),
-  updateUIForSavedPage: jest.fn(),
-  updateUIForUnsavedPage: jest.fn(),
-  renderDestinationSelector: jest.fn(),
-  setAccountStatusError: jest.fn(),
-  setStatus: jest.fn(),
-  setButtonState: jest.fn(),
-  formatSaveSuccessMessage: jest.fn(),
+  getElements: vi.fn(),
+  initializePopupStaticText: vi.fn(),
+  setAccountSectionVisible: vi.fn(),
+  updateUIForLoggedOutAccount: vi.fn(),
+  updateUIForLoggedInAccount: vi.fn(),
+  updateUIForSavedPage: vi.fn(),
+  updateUIForUnsavedPage: vi.fn(),
+  renderDestinationSelector: vi.fn(),
+  setAccountStatusError: vi.fn(),
+  setStatus: vi.fn(),
+  setButtonState: vi.fn(),
+  formatSaveSuccessMessage: vi.fn(),
 };
 
 const mockPopupActionsModule = {
-  checkSettings: jest.fn(),
-  checkPageStatus: jest.fn(),
-  savePage: jest.fn(),
-  getDestinationState: jest.fn(),
-  startHighlight: jest.fn(),
-  openNotionPage: jest.fn(),
-  getActiveTab: jest.fn(),
-  getPopupAccountState: jest.fn(),
-  startAccountLogin: jest.fn(),
-  openAccountManagement: jest.fn(),
-  setPopupTempProfile: jest.fn().mockResolvedValue(),
+  checkSettings: vi.fn(),
+  checkPageStatus: vi.fn(),
+  savePage: vi.fn(),
+  getDestinationState: vi.fn(),
+  startHighlight: vi.fn(),
+  openNotionPage: vi.fn(),
+  getActiveTab: vi.fn(),
+  getPopupAccountState: vi.fn(),
+  startAccountLogin: vi.fn(),
+  openAccountManagement: vi.fn(),
+  setPopupTempProfile: vi.fn().mockResolvedValue(),
 };
 
 const mockLogger = {
-  debug: jest.fn(),
-  error: jest.fn(),
-  info: jest.fn(),
-  ready: jest.fn(),
-  start: jest.fn(),
-  success: jest.fn(),
-  warn: jest.fn(),
+  debug: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  ready: vi.fn(),
+  start: vi.fn(),
+  success: vi.fn(),
+  warn: vi.fn(),
 };
 
 const mockLoggerModule = {
@@ -58,13 +58,10 @@ const mockEnvModule = {
   },
 };
 
-await jest.unstable_mockModule('../../../../pages/popup/popupUI.js', () => mockPopupUiModule);
-await jest.unstable_mockModule(
-  '../../../../pages/popup/popupActions.js',
-  () => mockPopupActionsModule
-);
-await jest.unstable_mockModule('../../../../scripts/utils/Logger.js', () => mockLoggerModule);
-await jest.unstable_mockModule('../../../../scripts/config/env/index.js', () => mockEnvModule);
+await vi.doMock('../../../../pages/popup/popupUI.js', () => mockPopupUiModule);
+await vi.doMock('../../../../pages/popup/popupActions.js', () => mockPopupActionsModule);
+await vi.doMock('../../../../scripts/utils/Logger.js', () => mockLoggerModule);
+await vi.doMock('../../../../scripts/config/env/index.js', () => mockEnvModule);
 
 let initPopup;
 let getElements;
@@ -138,7 +135,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  jest.restoreAllMocks();
+  vi.restoreAllMocks();
 });
 
 // Helper to trigger event
@@ -163,7 +160,7 @@ async function flushAsyncHandlers() {
 }
 
 function createPopupButton(overrides = {}) {
-  return { addEventListener: jest.fn(), style: {}, dataset: {}, disabled: false, ...overrides };
+  return { addEventListener: vi.fn(), style: {}, dataset: {}, disabled: false, ...overrides };
 }
 
 function createPopupMockElements() {
@@ -172,12 +169,12 @@ function createPopupMockElements() {
     highlightButton: createPopupButton(),
     manageButton: createPopupButton(),
     openNotionButton: createPopupButton({
-      getAttribute: jest.fn(),
+      getAttribute: vi.fn(),
       dataset: { url: 'https://notion.so/new' },
     }),
     accountSection: { style: { display: 'none' } },
     accountButton: createPopupButton({
-      querySelector: jest.fn(),
+      querySelector: vi.fn(),
     }),
     accountSummary: { textContent: '' },
     accountEmail: { textContent: '', style: {} },
@@ -185,7 +182,7 @@ function createPopupMockElements() {
     destinationSection: { style: {} },
     destinationCurrent: { textContent: '', dataset: {}, style: {} },
     destinationToggle: createPopupButton(),
-    destinationMenu: { addEventListener: jest.fn(), style: {} },
+    destinationMenu: { addEventListener: vi.fn(), style: {} },
     status: { textContent: '', style: {} },
     clearHighlightsButton: null,
     modal: null,
@@ -227,15 +224,15 @@ function configureDefaultPopupMocks(mockElements) {
 function installChromePopupMocks() {
   globalThis.chrome = {
     tabs: {
-      query: jest.fn().mockResolvedValue([{ id: 123, url: 'https://example.com' }]),
-      sendMessage: jest.fn().mockResolvedValue({}),
-      onActivated: { addListener: jest.fn() },
+      query: vi.fn().mockResolvedValue([{ id: 123, url: 'https://example.com' }]),
+      sendMessage: vi.fn().mockResolvedValue({}),
+      onActivated: { addListener: vi.fn() },
     },
     sidePanel: {
-      open: jest.fn(),
+      open: vi.fn(),
     },
   };
-  globalThis.window.close = jest.fn();
+  globalThis.window.close = vi.fn();
 }
 
 describe('popup.js Controller', () => {
@@ -247,8 +244,8 @@ describe('popup.js Controller', () => {
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
-    jest.replaceProperty(BUILD_ENV, 'ENABLE_ACCOUNT', true);
+    vi.clearAllMocks();
+    BUILD_ENV.ENABLE_ACCOUNT = true;
   });
 
   it('當設定有效且頁面已儲存時，應成功初始化', async () => {
@@ -307,7 +304,7 @@ describe('popup.js Controller', () => {
 
   it('account feature 關閉時，應隱藏 popup account 區塊', async () => {
     const { mockElements } = setup();
-    jest.replaceProperty(BUILD_ENV, 'ENABLE_ACCOUNT', false);
+    BUILD_ENV.ENABLE_ACCOUNT = false;
 
     await initPopup();
 
@@ -596,16 +593,16 @@ describe('popup.js Controller', () => {
     });
 
     it('保存按鈕延遲結束後應重新啟用', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       const { mockElements } = setup();
       await initPopup();
       savePage.mockResolvedValue({ success: false, error: 'Save failed' });
 
       await triggerEvent(mockElements.saveButton);
-      jest.advanceTimersByTime(3000);
+      vi.advanceTimersByTime(3000);
 
       expect(setButtonState).toHaveBeenCalledWith(mockElements.saveButton, false);
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
 
     it('點擊 saveButton 失敗時應顯示錯誤', async () => {
@@ -676,19 +673,19 @@ describe('popup.js Controller', () => {
     });
 
     it('highlight 成功後應延遲關閉 popup 並重新啟用按鈕', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       const { mockElements } = setup();
       await initPopup();
       startHighlight.mockResolvedValue({ success: true });
 
       await triggerEvent(mockElements.highlightButton);
-      jest.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1000);
 
       expect(globalThis.window.close).toHaveBeenCalled();
 
-      jest.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1000);
       expect(setButtonState).toHaveBeenCalledWith(mockElements.highlightButton, false);
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
 
     it('點擊 openNotionButton 時應開啟 notion 頁面', async () => {
@@ -790,7 +787,7 @@ describe('popup.js Controller', () => {
 
     it('account feature 關閉時點擊 accountButton 應直接返回', async () => {
       const { mockElements } = setup();
-      jest.replaceProperty(BUILD_ENV, 'ENABLE_ACCOUNT', false);
+      BUILD_ENV.ENABLE_ACCOUNT = false;
       await initPopup();
       getPopupAccountState.mockClear();
 
@@ -925,7 +922,7 @@ describe('popup.js Controller', () => {
 
     it('點擊 destinationToggle 時應切換 menu 顯示與 aria-expanded', async () => {
       const { mockElements } = setup();
-      mockElements.destinationToggle.setAttribute = jest.fn();
+      mockElements.destinationToggle.setAttribute = vi.fn();
       await initPopup();
 
       await triggerEvent(mockElements.destinationToggle);

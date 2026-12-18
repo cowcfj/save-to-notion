@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 
 import {
   expectActionResponseDeclares,
@@ -19,45 +19,33 @@ const DRIVE_SYNC_CONFLICT_PAYLOAD_FIELDS = ['conflictType', 'remoteUpdatedAt'];
 
 const driveClientMockModule = {
   __esModule: true,
-  uploadDriveSnapshot: jest.fn(),
-  downloadDriveSnapshot: jest.fn(),
-  getDriveSyncMetadata: jest.fn(),
-  ensureDriveSyncIdentity: jest.fn(),
-  updateDriveSyncRunMetadata: jest.fn(),
-  setDriveFrequency: jest.fn(),
-  clearDriveDirty: jest.fn(),
+  uploadDriveSnapshot: vi.fn(),
+  downloadDriveSnapshot: vi.fn(),
+  getDriveSyncMetadata: vi.fn(),
+  ensureDriveSyncIdentity: vi.fn(),
+  updateDriveSyncRunMetadata: vi.fn(),
+  setDriveFrequency: vi.fn(),
+  clearDriveDirty: vi.fn(),
 };
 
 const driveSnapshotMockModule = {
   __esModule: true,
-  buildUnifiedPageStateFromLocalStorage: jest.fn(),
-  buildDriveSnapshot: jest.fn(),
-  applyDriveSnapshotToLocalStorage: jest.fn(),
+  buildUnifiedPageStateFromLocalStorage: vi.fn(),
+  buildDriveSnapshot: vi.fn(),
+  applyDriveSnapshotToLocalStorage: vi.fn(),
 };
 
 const driveAlarmSchedulerMockModule = {
   __esModule: true,
-  setupDriveAlarm: jest.fn(),
+  setupDriveAlarm: vi.fn(),
 };
 
-if (process.env.NODE_OPTIONS?.includes('--experimental-vm-modules')) {
-  jest.unstable_mockModule('../../../../scripts/auth/driveClient.js', () => driveClientMockModule);
-  jest.unstable_mockModule(
-    '../../../../scripts/sync/driveSnapshot.js',
-    () => driveSnapshotMockModule
-  );
-  jest.unstable_mockModule(
-    '../../../../scripts/background/handlers/driveAlarmScheduler.js',
-    () => driveAlarmSchedulerMockModule
-  );
-} else {
-  jest.mock('../../../../scripts/auth/driveClient.js', () => driveClientMockModule);
-  jest.mock('../../../../scripts/sync/driveSnapshot.js', () => driveSnapshotMockModule);
-  jest.mock(
-    '../../../../scripts/background/handlers/driveAlarmScheduler.js',
-    () => driveAlarmSchedulerMockModule
-  );
-}
+vi.doMock('../../../../scripts/auth/driveClient.js', () => driveClientMockModule);
+vi.doMock('../../../../scripts/sync/driveSnapshot.js', () => driveSnapshotMockModule);
+vi.doMock(
+  '../../../../scripts/background/handlers/driveAlarmScheduler.js',
+  () => driveAlarmSchedulerMockModule
+);
 
 let RUNTIME_ACTIONS;
 let createDriveSyncHandlers;
@@ -88,22 +76,22 @@ describe('driveSyncHandlers message_bus.json response contracts', () => {
   let mockSendMessage;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
 
-    mockSendMessage = jest.fn().mockResolvedValue({});
+    mockSendMessage = vi.fn().mockResolvedValue({});
     globalThis.chrome = {
       runtime: {
         sendMessage: mockSendMessage,
       },
     };
     globalThis.Logger = {
-      debug: jest.fn(),
-      start: jest.fn(),
-      ready: jest.fn(),
-      info: jest.fn(),
-      warn: jest.fn(),
-      error: jest.fn(),
-      success: jest.fn(),
+      debug: vi.fn(),
+      start: vi.fn(),
+      ready: vi.fn(),
+      info: vi.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
+      success: vi.fn(),
     };
 
     driveClient.uploadDriveSnapshot.mockResolvedValue({
@@ -142,14 +130,14 @@ describe('driveSyncHandlers message_bus.json response contracts', () => {
       removedKeys: ['c'],
     });
 
-    jest.spyOn(Logger, 'warn').mockImplementation(() => {});
-    jest.spyOn(Logger, 'error').mockImplementation(() => {});
+    vi.spyOn(Logger, 'warn').mockImplementation(() => {});
+    vi.spyOn(Logger, 'error').mockImplementation(() => {});
 
     handlers = createDriveSyncHandlers();
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     delete globalThis.chrome;
     delete globalThis.Logger;
   });

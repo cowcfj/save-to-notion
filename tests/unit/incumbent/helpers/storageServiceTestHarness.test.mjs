@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 import {
   createStorageServiceHarness,
@@ -13,9 +13,9 @@ describe('storageServiceTestHarness', () => {
     beforeEach(() => {
       mockStorage = {
         local: {
-          get: jest.fn(() => Promise.resolve({})),
-          set: jest.fn(() => Promise.resolve()),
-          remove: jest.fn(() => Promise.resolve()),
+          get: vi.fn(() => Promise.resolve({})),
+          set: vi.fn(() => Promise.resolve()),
+          remove: vi.fn(() => Promise.resolve()),
         },
       };
     });
@@ -104,7 +104,7 @@ describe('storageServiceTestHarness', () => {
 
   describe('createStorageServiceHarness', () => {
     test('應建立完整的測試環境結構', () => {
-      const MockStorageService = jest.fn();
+      const MockStorageService = vi.fn();
       const { mockStorage, mockLogger } = createStorageServiceHarness(MockStorageService);
 
       expect(MockStorageService).toHaveBeenCalledWith({

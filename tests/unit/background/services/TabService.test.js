@@ -1,11 +1,11 @@
 /*
- * @jest-environment jsdom
- * @jest-environment-options {"url": "https://example.com/"}
+ * @vitest-environment jsdom
+ * @vitest-environment-options {"url": "https://example.com/"}
  *
  * TabService constructor tests
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 import {
   createTabService,
   loadedTabServiceModules,
@@ -49,7 +49,7 @@ describe('TabService constructor', () => {
     });
 
     it('should forward options in fallback clearNotionStateWithRetry', async () => {
-      const clearNotionState = jest
+      const clearNotionState = vi
         .fn()
         .mockResolvedValue({ skipped: true, reason: 'pageId_mismatch' });
       const fallbackService = new TabService({ clearNotionState });
@@ -74,8 +74,8 @@ describe('TabService constructor', () => {
     });
 
     it('should use the latest clearNotionState in fallback clearNotionStateWithRetry', async () => {
-      const initialClearNotionState = jest.fn().mockResolvedValue({ cleared: true });
-      const replacementClearNotionState = jest
+      const initialClearNotionState = vi.fn().mockResolvedValue({ cleared: true });
+      const replacementClearNotionState = vi
         .fn()
         .mockResolvedValue({ skipped: true, reason: 'pageId_mismatch' });
       const fallbackService = new TabService({ clearNotionState: initialClearNotionState });

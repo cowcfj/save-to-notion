@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, vi, test } from 'vitest';
 import {
   createMockLogBuffer,
   installBackgroundSupportChrome,
@@ -15,7 +15,7 @@ describe('background support native ESM siblings', () => {
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     restoreGlobals();
   });
 
@@ -77,10 +77,10 @@ describe('background support native ESM siblings', () => {
         message: 'background native log',
       },
     ]);
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
 
-    jest.spyOn(Logger, 'getBuffer').mockReturnValue(buffer);
-    jest.spyOn(Logger, 'addLogToBuffer').mockImplementation(entry => buffer.push(entry));
+    vi.spyOn(Logger, 'getBuffer').mockReturnValue(buffer);
+    vi.spyOn(Logger, 'addLogToBuffer').mockImplementation(entry => buffer.push(entry));
 
     exportDebugLogs(
       { format: 'json' },
@@ -98,7 +98,7 @@ describe('background support native ESM siblings', () => {
       })
     );
 
-    const batchResponse = jest.fn();
+    const batchResponse = vi.fn();
     handleDevLogSinkBatch(
       {
         logs: Array.from({ length: 25 }, (_, index) => ({

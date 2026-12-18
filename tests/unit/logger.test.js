@@ -3,13 +3,15 @@
  * 測試日誌工具類的功能
  */
 
+import { vi } from 'vitest';
+
 describe('Logger', () => {
   let Logger;
   /** @type {object} Console spy 對象,在 beforeEach 中初始化 */
   let consoleSpy = null;
   /** @type {Console} 原始 console 對象,在 beforeEach 中保存 */
   let originalConsole = null;
-  /** @type {jest.Mock} chrome.runtime.getManifest mock */
+  /** @type {Function} chrome.runtime.getManifest mock */
   let mockGetManifest;
   /** @type {object} chrome.runtime mock 物件 */
   let mockRuntime;
@@ -20,16 +22,16 @@ describe('Logger', () => {
 
     // Mock console 方法
     consoleSpy = {
-      debug: jest.fn(),
-      log: jest.fn(),
-      info: jest.fn(),
-      warn: jest.fn(),
-      error: jest.fn(),
+      debug: vi.fn(),
+      log: vi.fn(),
+      info: vi.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
     };
     globalThis.console = consoleSpy;
 
     // 建立集中式 chrome.runtime mock
-    mockGetManifest = jest.fn();
+    mockGetManifest = vi.fn();
     mockRuntime = {
       id: 'test-runtime-id',
       lastError: null,
@@ -39,7 +41,7 @@ describe('Logger', () => {
     globalThis.chrome = { runtime: mockRuntime };
 
     // 確保 Logger 被重新評估（在 mock 掛載後）
-    jest.resetModules();
+    vi.resetModules();
 
     const loggerModule = await import('../../scripts/utils/Logger.js');
     Logger = loggerModule.default;
@@ -48,7 +50,7 @@ describe('Logger', () => {
   afterEach(() => {
     // 恢復原始 console
     globalThis.console = originalConsole;
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     delete globalThis.chrome;
   });
 

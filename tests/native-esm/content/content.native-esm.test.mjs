@@ -1,75 +1,75 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, vi, test } from 'vitest';
 
 const loggerMock = {
-  debug: jest.fn(),
-  error: jest.fn(),
-  info: jest.fn(),
-  log: jest.fn(),
-  ready: jest.fn(),
-  start: jest.fn(),
-  success: jest.fn(),
-  warn: jest.fn(),
+  debug: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  log: vi.fn(),
+  ready: vi.fn(),
+  start: vi.fn(),
+  success: vi.fn(),
+  warn: vi.fn(),
 };
 
-const parseArticleWithReadabilityMock = jest.fn();
-const isContentGoodMock = jest.fn();
-const findContentCmsFallbackMock = jest.fn();
-const extractLargestListFallbackMock = jest.fn();
-const metadataExtractMock = jest.fn();
-const markdownExtractMock = jest.fn();
-const markdownFindContainerMock = jest.fn();
-const detectPageComplexityMock = jest.fn();
-const selectExtractorMock = jest.fn();
-const waitForDOMStabilityMock = jest.fn();
-const sanitizeArticleHtmlMock = jest.fn(html => html);
-const isTitleConsistentMock = jest.fn(() => true);
+const parseArticleWithReadabilityMock = vi.fn();
+const isContentGoodMock = vi.fn();
+const findContentCmsFallbackMock = vi.fn();
+const extractLargestListFallbackMock = vi.fn();
+const metadataExtractMock = vi.fn();
+const markdownExtractMock = vi.fn();
+const markdownFindContainerMock = vi.fn();
+const detectPageComplexityMock = vi.fn();
+const selectExtractorMock = vi.fn();
+const waitForDOMStabilityMock = vi.fn();
+const sanitizeArticleHtmlMock = vi.fn(html => html);
+const isTitleConsistentMock = vi.fn(() => true);
 
-await jest.unstable_mockModule('../../../scripts/utils/Logger.js', () => ({
+await vi.doMock('../../../scripts/utils/Logger.js', () => ({
   default: loggerMock,
 }));
 
-await jest.unstable_mockModule('../../../scripts/utils/LogSanitizer.js', () => ({
-  sanitizeUrlForLogging: jest.fn(url => url),
+await vi.doMock('../../../scripts/utils/LogSanitizer.js', () => ({
+  sanitizeUrlForLogging: vi.fn(url => url),
 }));
 
-await jest.unstable_mockModule('../../../scripts/utils/contentUtils.js', () => ({
+await vi.doMock('../../../scripts/utils/contentUtils.js', () => ({
   isTitleConsistent: isTitleConsistentMock,
 }));
 
-await jest.unstable_mockModule('../../../scripts/content/sanitizers/htmlSanitizer.js', () => ({
+await vi.doMock('../../../scripts/content/sanitizers/htmlSanitizer.js', () => ({
   sanitizeArticleHtml: sanitizeArticleHtmlMock,
 }));
 
-await jest.unstable_mockModule('../../../scripts/content/extractors/ReadabilityAdapter.js', () => ({
+await vi.doMock('../../../scripts/content/extractors/ReadabilityAdapter.js', () => ({
   extractLargestListFallback: extractLargestListFallbackMock,
   findContentCmsFallback: findContentCmsFallbackMock,
   isContentGood: isContentGoodMock,
   parseArticleWithReadability: parseArticleWithReadabilityMock,
 }));
 
-await jest.unstable_mockModule('../../../scripts/content/extractors/MetadataExtractor.js', () => ({
+await vi.doMock('../../../scripts/content/extractors/MetadataExtractor.js', () => ({
   MetadataExtractor: {
     extract: metadataExtractMock,
   },
 }));
 
-await jest.unstable_mockModule('../../../scripts/content/extractors/MarkdownExtractor.js', () => ({
+await vi.doMock('../../../scripts/content/extractors/MarkdownExtractor.js', () => ({
   MarkdownExtractor: {
     extract: markdownExtractMock,
     findContainer: markdownFindContainerMock,
   },
 }));
 
-await jest.unstable_mockModule('../../../scripts/utils/pageComplexityDetector.js', () => ({
+await vi.doMock('../../../scripts/utils/pageComplexityDetector.js', () => ({
   detectPageComplexity: detectPageComplexityMock,
   selectExtractor: selectExtractorMock,
 }));
 
-await jest.unstable_mockModule('../../../scripts/highlighter/utils/domStability.js', () => ({
+await vi.doMock('../../../scripts/highlighter/utils/domStability.js', () => ({
   waitForDOMStability: waitForDOMStabilityMock,
 }));
 
@@ -80,10 +80,10 @@ const { domConverter } = await import('../../../scripts/content/converters/DomCo
 
 globalThis.Logger = loggerMock;
 globalThis.ImageUtils = {
-  cleanImageUrl: jest.fn(url => url),
-  extractImageSrc: jest.fn(node => node?.getAttribute?.('src') || ''),
-  isNotionCompatibleImageUrl: jest.fn(() => true),
-  isValidCleanedImageUrl: jest.fn(() => true),
+  cleanImageUrl: vi.fn(url => url),
+  extractImageSrc: vi.fn(node => node?.getAttribute?.('src') || ''),
+  isNotionCompatibleImageUrl: vi.fn(() => true),
+  isValidCleanedImageUrl: vi.fn(() => true),
 };
 
 await import('../../../scripts/content/converters/ContentBridge.js');
@@ -119,7 +119,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  jest.clearAllMocks();
+  vi.clearAllMocks();
 });
 
 describe('content native ESM diagnostics', () => {
@@ -197,7 +197,7 @@ describe('content native ESM diagnostics', () => {
 
   test('ContentBridge exposes browser globals and inserts metadata blocks', () => {
     const htmlConverter = {
-      convert: jest.fn(() => [createParagraphBlock('Body')]),
+      convert: vi.fn(() => [createParagraphBlock('Body')]),
     };
 
     const result = globalThis.bridgeContentToBlocks(

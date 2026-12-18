@@ -1,17 +1,18 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
+ * @vitest-environment-options {"url": "http://localhost/"}
  */
 
-jest.mock('../../../scripts/content/extractors/ReadabilityAdapter.js', () => ({
-  parseArticleWithReadability: jest.fn(),
-  isContentGood: jest.fn(() => false),
-  findContentCmsFallback: jest.fn(() => null),
-  extractLargestListFallback: jest.fn(() => null),
+vi.mock('../../../scripts/content/extractors/ReadabilityAdapter.js', () => ({
+  parseArticleWithReadability: vi.fn(),
+  isContentGood: vi.fn(() => false),
+  findContentCmsFallback: vi.fn(() => null),
+  extractLargestListFallback: vi.fn(() => null),
 }));
 
-jest.mock('../../../scripts/content/extractors/MetadataExtractor.js', () => ({
+vi.mock('../../../scripts/content/extractors/MetadataExtractor.js', () => ({
   MetadataExtractor: {
-    extract: jest.fn(() => ({
+    extract: vi.fn(() => ({
       title: 'Document Title',
       url: 'https://example.com/news/current',
       author: null,
@@ -23,46 +24,47 @@ jest.mock('../../../scripts/content/extractors/MetadataExtractor.js', () => ({
   },
 }));
 
-jest.mock('../../../scripts/content/extractors/MarkdownExtractor.js', () => ({
+vi.mock('../../../scripts/content/extractors/MarkdownExtractor.js', () => ({
   MarkdownExtractor: {
-    extract: jest.fn(() => null),
+    extract: vi.fn(() => null),
   },
 }));
 
-jest.mock('../../../scripts/utils/pageComplexityDetector.js', () => ({
-  detectPageComplexity: jest.fn(() => ({})),
-  selectExtractor: jest.fn(() => ({ extractor: 'readability', confidence: 0 })),
+vi.mock('../../../scripts/utils/pageComplexityDetector.js', () => ({
+  detectPageComplexity: vi.fn(() => ({})),
+  selectExtractor: vi.fn(() => ({ extractor: 'readability', confidence: 0 })),
 }));
 
-jest.mock('../../../scripts/highlighter/utils/domStability.js', () => ({
-  waitForDOMStability: jest.fn().mockResolvedValue(true),
+vi.mock('../../../scripts/highlighter/utils/domStability.js', () => ({
+  waitForDOMStability: vi.fn(() => Promise.resolve(true)),
 }));
 
-jest.mock('../../../scripts/utils/Logger.js', () => ({
+vi.mock('../../../scripts/utils/Logger.js', () => ({
   __esModule: true,
   default: {
-    debug: jest.fn(),
-    success: jest.fn(),
-    start: jest.fn(),
-    ready: jest.fn(),
-    info: jest.fn(),
-    log: jest.fn(),
-    warn: jest.fn(),
-    error: jest.fn(),
+    debug: vi.fn(),
+    success: vi.fn(),
+    start: vi.fn(),
+    ready: vi.fn(),
+    info: vi.fn(),
+    log: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
   },
 }));
 
-const { ContentExtractor } = require('../../../scripts/content/extractors/ContentExtractor.js');
+import { vi } from 'vitest';
+import { ContentExtractor } from '../../../scripts/content/extractors/ContentExtractor.js';
 
 describe('ContentExtractor Next.js router integration', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     document.head.innerHTML = '';
     document.body.innerHTML = '';
     document.title = 'Current Article | Site';
     globalThis.history.replaceState({}, '', '/news/current');
     delete globalThis.next;
-    globalThis.fetch = jest.fn();
+    globalThis.fetch = vi.fn();
   });
 
   afterEach(() => {

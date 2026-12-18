@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  *
  * FloatingRail actions unit tests.
  */
@@ -100,7 +100,7 @@ describe('FloatingRail actions', () => {
         operation: 'savePageFromRail',
       },
     ])('$name', async ({ pageStatus, rejectRuntime, operation }) => {
-      const warnSpy = jest.spyOn(Logger, 'warn').mockImplementation(() => {});
+      const warnSpy = vi.spyOn(Logger, 'warn').mockImplementation(() => {});
       checkPageStatus.mockResolvedValue(pageStatus);
       rejectRuntime();
 
@@ -180,7 +180,7 @@ describe('FloatingRail actions', () => {
 
       const rail = new FloatingRail(manager);
       await rail.initialize();
-      const refreshSpy = jest.spyOn(rail, '_refreshPageStatus');
+      const refreshSpy = vi.spyOn(rail, '_refreshPageStatus');
 
       await rail._handleSaveSync();
 
@@ -231,7 +231,7 @@ describe('FloatingRail actions', () => {
     });
 
     test('openSidePanel 失敗時應記錄警告', async () => {
-      const warnSpy = jest.spyOn(Logger, 'warn').mockImplementation(() => {});
+      const warnSpy = vi.spyOn(Logger, 'warn').mockImplementation(() => {});
       openSidePanel.mockRejectedValue(new Error('panel failed'));
 
       const rail = new FloatingRail(manager);

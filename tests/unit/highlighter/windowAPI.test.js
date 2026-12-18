@@ -13,14 +13,14 @@ describe('windowAPI (Rail-only)', () => {
 
   beforeEach(() => {
     mockManager = {
-      collectHighlightsForNotion: jest.fn().mockReturnValue(['mock-highlight']),
-      clearAll: jest.fn(),
-      getCount: jest.fn().mockReturnValue(3),
+      collectHighlightsForNotion: vi.fn().mockReturnValue(['mock-highlight']),
+      clearAll: vi.fn(),
+      getCount: vi.fn().mockReturnValue(3),
     };
     mockStorage = {
-      restore: jest.fn(),
+      restore: vi.fn(),
     };
-    warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
     // Reset globals
     delete globalThis.HighlighterV2;
@@ -187,8 +187,8 @@ describe('windowAPI (Rail-only)', () => {
 
   test('toggle() 在 rail collapsed 或 display none 時應呼叫 show()', () => {
     mountWithMocks();
-    const railShow = jest.fn();
-    const railHide = jest.fn();
+    const railShow = vi.fn();
+    const railHide = vi.fn();
     globalThis.HighlighterV2.rail = {
       show: railShow,
       hide: railHide,
@@ -220,8 +220,8 @@ describe('windowAPI (Rail-only)', () => {
 
   test('toggle() 在 rail visible 時應呼叫 hide()', () => {
     mountWithMocks();
-    const railShow = jest.fn();
-    const railHide = jest.fn();
+    const railShow = vi.fn();
+    const railHide = vi.fn();
     globalThis.HighlighterV2.rail = {
       show: railShow,
       hide: railHide,
@@ -237,7 +237,7 @@ describe('windowAPI (Rail-only)', () => {
 
   test('minimize() 在 rail-only 環境下應呼叫 rail.collapse()', () => {
     mountWithMocks();
-    const railCollapse = jest.fn();
+    const railCollapse = vi.fn();
     globalThis.HighlighterV2.rail = {
       collapse: railCollapse,
       stateManager: { currentState: 'visible' },

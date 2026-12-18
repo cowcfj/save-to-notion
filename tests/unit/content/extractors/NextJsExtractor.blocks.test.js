@@ -1,8 +1,8 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 import Logger from '../../../../scripts/utils/Logger.js';
 import { NextJsExtractor } from '../../../../scripts/content/extractors/NextJsExtractor.js';
 import bbcNewsBlocksFixture from '../../../fixtures/json/bbc-news-blocks.json';
@@ -27,22 +27,22 @@ describe('NextJsExtractor Block Conversion', () => {
   });
 
   beforeEach(() => {
-    jest.clearAllMocks();
-    jest.spyOn(Logger, 'warn').mockImplementation(() => {});
-    jest.spyOn(Logger, 'info').mockImplementation(() => {});
-    jest.spyOn(Logger, 'debug').mockImplementation(() => {});
-    jest.spyOn(Logger, 'error').mockImplementation(() => {});
+    vi.clearAllMocks();
+    vi.spyOn(Logger, 'warn').mockImplementation(() => {});
+    vi.spyOn(Logger, 'info').mockImplementation(() => {});
+    vi.spyOn(Logger, 'debug').mockImplementation(() => {});
+    vi.spyOn(Logger, 'error').mockImplementation(() => {});
 
     mockDoc = {
-      getElementById: jest.fn(),
-      querySelector: jest.fn(),
-      querySelectorAll: jest.fn().mockReturnValue([]),
+      getElementById: vi.fn(),
+      querySelector: vi.fn(),
+      querySelectorAll: vi.fn().mockReturnValue([]),
       defaultView: { location: { origin: 'https://example.com', pathname: '/' } },
     };
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   describe('BBC format (_isBbcFormat / _convertBbcBlocks / _extractBbcText)', () => {
