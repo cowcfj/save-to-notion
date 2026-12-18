@@ -23,7 +23,7 @@ describe('RetryManager module surface contracts', () => {
     );
   });
 
-  test('raw Node ESM import exposes RetryManager helpers without Jest transforms', () => {
+  test('raw Node ESM import exposes RetryManager helpers without test-runner transforms', () => {
     const result = spawnSync(
       process.execPath,
       [

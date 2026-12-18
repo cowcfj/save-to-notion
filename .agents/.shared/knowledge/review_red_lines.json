@@ -66,25 +66,18 @@
       "enforcement": "Verify production output and manifest against rollup-output-boundaries, audit-page-shared-chunks and manifest.auth. Reject confirmed violations. Pages may share chunks with other pages."
     },
     {
-      "id": "duplicate_swc_correctness_execution",
+      "id": "duplicate_vitest_correctness_execution",
       "severity": "warning",
-      "title": "Duplicate SWC Correctness Execution",
-      "trigger": "A PR correctness job runs SWC Jest more than once, repeats suites or adds a PR smoke run.",
-      "enforcement": "Check ciPolicyContract and run-jest-related. Require a single selection combining direct and related tests with full-suite fallbacks. Shared suites may also run for native V8 coverage."
+      "title": "Single Vitest Correctness Execution",
+      "trigger": "A PR correctness job runs Vitest suites more than once outside the official coverage gate.",
+      "enforcement": "Check ciPolicyContract and vitestChangedSelectionContract. Keep one changed-test selector and a single full V8 coverage gate."
     },
     {
       "id": "coverage_authority_drift",
       "severity": "critical",
       "title": "Coverage Authority Drift",
-      "trigger": "Jest production source sets diverge, native-default becomes PR-blocking, official thresholds or required line hits weaken, or a second coverage producer or upload is introduced.",
-      "enforcement": "Check coverageExclusionsContract, nativeDefaultRunnerContract and ciPolicyContract. Preserve SWC correctness, diagnostic-only native-default and native ESM V8 as the sole official coverage owner. Use npm run test:coverage locally and npm run test:ci in the Coverage Gate. Both delegate to npm run test:coverage:native-esm:assert. Require one Codecov unit upload of coverage/native-esm/lcov.info."
-    },
-    {
-      "id": "native_esm_suite_expansion",
-      "severity": "warning",
-      "title": "Native ESM Suite Expansion",
-      "trigger": "A PR increases the number of dedicated test files in tests/native-esm/, introduces a nonstandard test name there or adds *.esm.test.js under tests/.",
-      "enforcement": "Check the base-to-HEAD diff with tools/run-jest-related.mjs. Keep .native-esm.test.mjs names. Extend existing suites or share verified SWC tests without rewriting jest.mock(). Require explicit approval for a freeze policy change."
+      "trigger": "Vitest production coverage scope diverges, official thresholds or required line hits weaken, or a second coverage producer or upload is introduced.",
+      "enforcement": "Check coverageExclusionsContract and ciPolicyContract. Keep Vitest V8 as the sole official coverage owner. Use npm run test:coverage locally and npm run test:ci in the Coverage Gate. Require one Codecov unit upload of coverage/native-esm/lcov.info."
     }
   ]
 }

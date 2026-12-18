@@ -3,7 +3,6 @@ import regexp from 'eslint-plugin-regexp';
 import sonarjs from 'eslint-plugin-sonarjs';
 import security from 'eslint-plugin-security';
 import unicorn from 'eslint-plugin-unicorn';
-import jest from 'eslint-plugin-jest';
 import promise from 'eslint-plugin-promise';
 import compat from 'eslint-plugin-compat';
 import jsdoc from 'eslint-plugin-jsdoc';
@@ -117,7 +116,7 @@ export default [
         module: 'readonly',
         exports: 'readonly',
 
-        // Jest & Vitest globals
+        // Vitest globals
         describe: 'readonly',
         it: 'readonly',
         test: 'readonly',
@@ -126,7 +125,6 @@ export default [
         afterEach: 'readonly',
         beforeAll: 'readonly',
         afterAll: 'readonly',
-        jest: 'readonly',
         vi: 'readonly',
 
         // Chrome Extension globals
@@ -149,7 +147,6 @@ export default [
       sonarjs,
       security,
       unicorn,
-      jest,
       promise,
       compat,
       jsdoc,
@@ -254,12 +251,7 @@ export default [
       'jsdoc/check-tag-names': [
         'warn',
         {
-          definedTags: [
-            'jest-environment',
-            'jest-environment-options',
-            'vitest-environment',
-            'vitest-environment-options',
-          ],
+          definedTags: ['vitest-environment', 'vitest-environment-options'],
         },
       ],
       'jsdoc/check-types': 'warn',
@@ -383,11 +375,9 @@ export default [
     },
     plugins: {
       security,
-      jest,
     },
     rules: {
       'security/detect-non-literal-fs-filename': 'warn',
-      'jest/expect-expect': 'warn',
     },
   },
   {
@@ -417,17 +407,8 @@ export default [
   },
   {
     files: ['tests/**/*.js'],
-    plugins: { jest },
     rules: {
-      ...jest.configs.recommended.rules,
       ...testHarnessGlobalRules,
-      'jest/expect-expect': 'warn',
-      'jest/no-disabled-tests': 'warn',
-      'jest/no-focused-tests': 'warn',
-      'jest/no-identical-title': 'warn',
-      'jest/prefer-to-have-length': 'warn',
-      'jest/valid-expect': 'warn',
-      'jest/no-conditional-expect': 'off',
       'init-declarations': 'off',
       'no-magic-numbers': 'off',
       'id-length': 'off',
@@ -445,18 +426,13 @@ export default [
       'jsdoc/require-jsdoc': 'off',
       'jsdoc/require-param': 'off',
       'jsdoc/require-returns': 'off',
-      'jsdoc/valid-types': 'off', // 測試文件中的 jest/vitest docblock 標籤（如 @jest-environment-options、@vitest-environment-options）含 JSON，不是標準 JSDoc 類型
+      'jsdoc/valid-types': 'off', // 測試文件中的 Vitest docblock 標籤含 JSON，不是標準 JSDoc 類型
       'jsdoc/check-tag-names': [
         'warn',
         {
-          definedTags: [
-            'jest-environment',
-            'jest-environment-options',
-            'vitest-environment',
-            'vitest-environment-options',
-          ],
+          definedTags: ['vitest-environment', 'vitest-environment-options'],
         },
-      ], // 允許 Jest 與 Vitest docblock 標籤
+      ], // 允許 Vitest docblock 標籤
     },
   },
 ];

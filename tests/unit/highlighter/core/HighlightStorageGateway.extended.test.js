@@ -28,7 +28,7 @@ import { sanitizeUrlForLogging } from '../../../../scripts/utils/LogSanitizer.js
 import { normalizeUrl } from '../../../../scripts/utils/urlUtils.js';
 
 describe('Highlighter HighlightStorageGateway', () => {
-  // Jest beforeEach 模式：變數在 beforeEach 中初始化
+  // 測試 beforeEach 模式：變數在 beforeEach 中初始化
   /** @type {object} */
   let mockChrome; // skipcq: JS-0119
 

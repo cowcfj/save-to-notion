@@ -14,7 +14,7 @@ describe('performanceOptimizerTestHarness', () => {
     vi.resetModules();
   });
 
-  test('PERFORMANCE_HTML_FIXTURE should load independently of Jest cwd', async () => {
+  test('PERFORMANCE_HTML_FIXTURE should load independently of the test runner cwd', async () => {
     vi.resetModules();
     process.chdir(os.tmpdir());
 

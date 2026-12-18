@@ -22,7 +22,6 @@ describe('single Vitest runner contract', () => {
     expect(packageJson.scripts['test:coverage']).toBe('npm run test:coverage:assert');
     expect(packageJson.scripts['test:ci']).toBe('npm run test:coverage');
     expect(packageJson.scripts['test:vitest']).toBeUndefined();
-    expect(packageJson.scripts['test:coverage:native-esm:assert']).toBe('npm run test:coverage');
   });
 
   test('one Vitest config owns the default and background VM projects', () => {
@@ -49,7 +48,7 @@ describe('single Vitest runner contract', () => {
     expect(packageJson.devDependencies['@vitest/coverage-v8']).toBeDefined();
     expect(
       Object.keys(packageJson.devDependencies).filter(name =>
-        ['babel-jest', '@babel/core', '@babel/preset-env'].includes(name)
+        ['@babel/core', '@babel/preset-env'].includes(name)
       )
     ).toEqual([]);
   });

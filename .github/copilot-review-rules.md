@@ -8,14 +8,14 @@
 
 **適用於** `tests/` 下的 JS、MJS、CJS 測試
 
-### 1. Jest 測試模式
+### 1. Vitest 測試模式
 
-以下是 Jest 測試的標準模式，**不應**觸發警告：
+以下是 Vitest 測試的標準模式，**不應**觸發警告：
 
 - **`let` 變數延遲初始化**：`describe` 區塊內宣告的 `let` 變數在 `beforeEach` 中賦值
 
   ```javascript
-  // ✅ 這是正確的 Jest 模式
+  // ✅ 這是正確的 Vitest 模式
   describe('ModuleName', () => {
     let mockChrome; // 聲明但不初始化
     beforeEach(() => {
@@ -141,9 +141,9 @@ const result = await chrome.storage.sync.get(['key']);
 
 - Background 與 Pages 不共用輸出 chunk。檢查正式產物是否剔除 `scripts/background.js` 的 `TEST_EXPOSURE` 區段與 lifecycle test surface。保留測試所需的 ESM 介面，避免為測試在產品程式碼加入 `module.exports`。
 - `content.bundle.js` 由 Background 按需注入。常駐腳本僅載入 `preloader.js`，公開資源僅保留限定來源的 `pages/auth/auth.html`。
-- PR 的 SWC correctness 由 `tools/run-jest-related.mjs` 合併選檔。區分同一 job 內的重跑與 Native V8 共用測試。`native-default` 僅供診斷。
-- 核對兩份 Jest 設定的 production 來源集合一致。正式門檻、指定行及唯一 Codecov `unit` 上傳由 Native ESM V8 負責。
-- 核對專用測試檔凍結與命名。優先擴充既有測試或共用已驗證的 SWC suite，保留 `jest.mock()` 語意。
+- PR correctness 由 `.github/workflows/ci.yml` 的單一 Vitest changed selector 執行；Coverage Gate 執行唯一 V8 coverage owner。
+- 確認 Vitest production source coverage、thresholds、line-hit assertions 與 Codecov 單一 `unit` upload 保持一致。
+- 維持 Vitest mock 和測試隔離契約；新增測試檔遵循現有 runner 選取規則。
 
 ### 2. 文件結構
 

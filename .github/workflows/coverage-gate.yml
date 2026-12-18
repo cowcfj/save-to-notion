@@ -43,9 +43,6 @@ jobs:
               - 'tests/**'
               - 'vitest.config.mjs'
               - 'tools/assert-native-esm-line-hits.mjs'
-              - 'jest.config.js'
-              - 'jest.config.*.js'
-              - 'jest.native-esm.config.js'
               - 'package.json'
               - 'package-lock.json'
               - 'sonar-project.properties'
@@ -69,8 +66,8 @@ jobs:
           echo "should-run=$SHOULD_RUN" >> "$GITHUB_OUTPUT"
           echo "覆蓋率檢查需求：$SHOULD_RUN"
 
-  jest-coverage:
-    name: Jest Full Coverage
+  vitest-coverage:
+    name: Vitest Full Coverage
     needs: coverage-classifier
     if: needs.coverage-classifier.outputs.should-run == 'true'
     runs-on: ubuntu-latest

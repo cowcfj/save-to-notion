@@ -3,8 +3,8 @@
  *
  * 專門用於測試 TabService 中注入頁面的遷移腳本 (_migrationScript)。
  *
- * Jest 30 相容性說明：
- * - 設置 jest-environment-options url 讓 JSDOM 的 location.href 對應正確域名
+ * Vitest 相容性說明：
+ * - 設置 vitest-environment-options url 讓 JSDOM 的 location.href 對應正確域名
  * - 在各測試中直接用 localStorage.setItem/clear 操作真實 JSDOM localStorage
  * - 不使用 delete globalThis.location（會破壞 JSDOM window，導致 localStorage 失效）
  *

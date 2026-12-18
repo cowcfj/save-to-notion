@@ -17,7 +17,7 @@ import { vi } from 'vitest';
  * - _clearStorage()：僅清除 storage 資料並重設 mockTabIdCounter
  *
  * 【契約說明】
- * - 為維持與既有 tests/mocks/chrome.cjs 及現有 339 支測試套件的行為等價，
+ * - 與既有測試套件共用一致的 Chrome API mock 行為，
  *   callback 維持同步觸發並同時回傳 resolved Promise，store 維持淺層物件賦值語意。
  */
 

@@ -20,8 +20,8 @@ General language, commit-message, and PR-title conventions are defined in user-l
 - **Core:** Vanilla JavaScript。專案根目錄、`scripts/`、`pages/` 與 Node `.mjs` 工具使用 ESM。保留既有 `.cjs` 測試相容邊界。
 - **Build System:** Rollup。Background 與 Pages 獨立建置，注入腳本輸出自包含的單檔 IIFE。
 - **Testing:**
-  - Unit Logic / DOM Integration: `Jest`，沿用 `jest.config.js` 的 SWC correctness lane 與既有 mocking patterns。
-  - E2E / Browser Integration: `Playwright`。Runner 設定見 [`playwright.config.js`](../playwright.config.js) 與 [`package.json`](../package.json) 的 `test:e2e`；coverage 由 [`jest.native-esm.config.js`](../jest.native-esm.config.js) 的官方 native ESM lane 負責。
+  - Unit Logic / DOM Integration / Coverage: 單一 `Vitest` runner，coverage 使用 V8 provider。
+  - E2E / Browser Integration: `Playwright`。Runner 設定見 [`playwright.config.js`](../playwright.config.js) 與 [`package.json`](../package.json) 的 `test:e2e`。
 - **API Client:** `@notionhq/client` (version fixed).
 - **Documentation:** Markdown.
 
@@ -36,6 +36,6 @@ General language, commit-message, and PR-title conventions are defined in user-l
 ## Final Output Checklist
 
 1.  代碼是否符合專案技術棧（**Vanilla JS + Rollup**）？若使用 TypeScript，是否為用戶明確要求？
-2.  測試代碼是否使用 **Jest / Playwright**，且遵循專案既有的 mocking patterns？
+2.  測試代碼是否使用 **Vitest / Playwright**，且遵循專案既有的 mocking patterns？
 3.  是否已檢查 **Security-by-Design** 原則（CSP 合規、XSS 防護、權限最小化）？
 4.  涉及打包或測試時，是否已核對相應契約與實際執行結果？

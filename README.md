@@ -306,33 +306,30 @@ npm run package:local-unpacked
 
 ### 測試架構
 
-日常開發使用 SWC Jest。正式覆蓋率由 Native ESM V8 收集。Native Default 只用於診斷，Playwright 則在 Chromium 中驗證擴充功能。
+日常開發、完整測試與正式覆蓋率使用單一 Vitest runner，並由 V8 收集 coverage。Playwright 則在 Chromium 中驗證擴充功能。
 
 ```mermaid
 flowchart LR
-    tests["測試"] --> swc["SWC Jest"]
-    tests --> v8["Native ESM V8"]
-    tests --> diag["Native Default"]
+    tests["測試"] --> vitest["Vitest"]
+    vitest --> v8["V8 Coverage"]
     tests --> pw["Playwright"]
-    swc --> correctness["單元、整合與 PR 相關測試"]
+    vitest --> correctness["單元、整合與 PR 相關測試"]
     v8 --> hits["正式覆蓋率與指定行驗證"]
     hits -->|CI 上傳| codecov["Codecov"]
-    diag --> modules["無轉譯模組載入診斷"]
     pw --> browser["Chromium 端到端測試"]
 ```
 
 ### 測試與品質檢查指令
 
-| 指令                    | 用途                                                                                  |
-| ----------------------- | ------------------------------------------------------------------------------------- |
-| `npm test`              | 執行預設的 [SWC Jest 測試](jest.config.js)                                            |
-| `npm run test:quick`    | 只執行與本地變更相關的 SWC 測試                                                       |
-| `npm run test:coverage` | 以 [Native ESM V8](jest.native-esm.config.js) 產生正式覆蓋率報告，驗證指定行是否命中  |
-| `npm run test:native`   | 以 [Native Default](jest.native-default.config.js) 檢查指定測試能否在無轉譯環境下執行 |
-| `npm run test:e2e`      | 先執行生產建置，再用 [Playwright](playwright.config.js) 執行 Chromium 測試            |
-| `npm run lint`          | 執行 ESLint 檢查                                                                      |
+| 指令                    | 用途                                                                       |
+| ----------------------- | -------------------------------------------------------------------------- |
+| `npm test`              | 執行 Vitest 完整測試套件                                                   |
+| `npm run test:quick`    | 依本地變更選取相關 Vitest 測試                                             |
+| `npm run test:coverage` | 以 Vitest V8 provider 產生正式覆蓋率並驗證指定行是否命中                   |
+| `npm run test:e2e`      | 先執行生產建置，再用 [Playwright](playwright.config.js) 執行 Chromium 測試 |
+| `npm run lint`          | 執行 ESLint 檢查                                                           |
 
-PR 需要跑測試時，[CI 工作流程](.github/workflows/ci.yml) 會合併直接修改的測試和其他相關測試，一次執行 SWC Jest。[Coverage Gate](.github/workflows/coverage-gate.yml) 使用 `npm run test:ci`，與本地 `npm run test:coverage` 執行相同的覆蓋率及指定行檢查。驗證通過後，CI 會將 `coverage/native-esm/lcov.info` 上傳至 Codecov。
+PR 需要跑測試時，[CI 工作流程](.github/workflows/ci.yml) 會依變更選取相關 Vitest 測試。[Coverage Gate](.github/workflows/coverage-gate.yml) 使用 `npm run test:ci`，與本地 `npm run test:coverage` 執行相同的 V8 覆蓋率及指定行檢查。驗證通過後，CI 會將 `coverage/native-esm/lcov.info` 上傳至 Codecov。
 
 ### 🔌 自訂 Notion OAuth (適用於二次開發)
 

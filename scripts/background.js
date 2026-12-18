@@ -279,7 +279,7 @@ async function ensureDriveAutoSyncAlarm() {
 }
 
 // Service worker 冷啟動時檢查一次；onStartup 則覆蓋瀏覽器重啟場景。
-// 不使用 top-level await：Jest 以 CommonJS require 載入 background.js 時
+// 不使用 top-level await：部分 CommonJS 相容測試透過 require 載入 background.js 時
 // 無法解析 top-level await；ensureDriveAutoSyncAlarm 內部已吞掉所有錯誤。
 // eslint-disable-next-line unicorn/prefer-top-level-await
 ensureDriveAutoSyncAlarm();

@@ -67,8 +67,6 @@ describe('CI policy contract', () => {
         'rollup/',
         'eslint.config.mjs',
         'vitest.config.mjs',
-        'jest.config.js',
-        'jest.native-esm.config.js',
         'knip.json',
         'package-lock.json',
       ])
@@ -95,10 +93,10 @@ describe('CI policy contract', () => {
   test('Coverage Gate keeps one official V8 run and Codecov unit upload', () => {
     const workflow = parseWorkflow('coverage-gate.yml');
     const source = readWorkflow('coverage-gate.yml');
-    const job = workflow.jobs['jest-coverage'];
+    const job = workflow.jobs['vitest-coverage'];
     const runSteps = Object.values(workflow.jobs).flatMap(candidate => candidate.steps);
     expect(source).toContain('name: Coverage Gate');
-    expect(source).toContain('name: Jest Full Coverage');
+    expect(source).toContain('name: Vitest Full Coverage');
     expect(job.environment.name).toContain('manual-heavy-gate');
     expect(runSteps.filter(step => step.run === 'npm run test:ci')).toHaveLength(1);
     expect(runSteps.filter(step => step.uses?.startsWith('codecov/'))).toHaveLength(1);
@@ -108,7 +106,6 @@ describe('CI policy contract', () => {
     expect(source).toContain('flags: unit');
     expect(source).toContain('disable_search: true');
     expect(source).toContain('use_oidc: true');
-    expect(source).not.toContain('coverage/jest/lcov.info');
     expect(source).not.toContain('native-esm-parity');
   });
 
@@ -170,7 +167,7 @@ describe('CI policy contract', () => {
       expect(pr.run).toBe('npx vitest run --changed "$BASE_SHA" --passWithNoTests --maxWorkers=2');
       expect(pr['continue-on-error']).toBeUndefined();
       expect(smoke.if).toBe(`github.event_name != 'pull_request' && (${triggers})`);
-      expect(smoke.run).toBe('npx vitest list --config vitest.config.mjs');
+      expect(smoke.run).toBe('npx vitest list --filesOnly --config vitest.config.mjs');
     });
 
     test('runner and policy inputs outside the import graph force a full rerun', () => {

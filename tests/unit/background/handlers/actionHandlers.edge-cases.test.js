@@ -3,7 +3,6 @@
  */
 
 /* global chrome */
-/* eslint jest/expect-expect: ["warn", { "assertFunctionNames": ["expect", "expectResponseContaining", "expectFailureResponse"] }] */
 
 /* skipcq: JS-0255
  * Chrome 擴展 API 使用 chrome.runtime.lastError 而非 error-first callback 模式，
