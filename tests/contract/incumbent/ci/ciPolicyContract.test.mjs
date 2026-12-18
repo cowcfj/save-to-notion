@@ -153,6 +153,10 @@ describe('CI policy contract', () => {
     });
 
     test('PRs run changed Vitest tests once; non-PR runs list suites', () => {
+      const triggers =
+        "steps.changes.outputs.test-changed == 'true' || steps.changes.outputs.ci-changed == 'true'";
+      const checkout = steps.find(step => step.name === 'Checkout repository');
+      expect(checkout.with['fetch-depth']).toBe(0);
       const commands = steps.filter(step =>
         /vitest run --changed|vitest list/u.test(step.run ?? '')
       );
@@ -161,8 +165,11 @@ describe('CI policy contract', () => {
         'Vitest suite listing',
       ]);
       const [pr, smoke] = commands;
+      expect(pr.if).toBe(`github.event_name == 'pull_request' && (${triggers})`);
+      expect(pr.env.BASE_SHA).toBe('${{ github.event.pull_request.base.sha }}');
       expect(pr.run).toBe('npx vitest run --changed "$BASE_SHA" --passWithNoTests --maxWorkers=2');
       expect(pr['continue-on-error']).toBeUndefined();
+      expect(smoke.if).toBe(`github.event_name != 'pull_request' && (${triggers})`);
       expect(smoke.run).toBe('npx vitest list --config vitest.config.mjs');
     });
 

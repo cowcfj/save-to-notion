@@ -10,13 +10,13 @@
  * - 跨測試共享狀態：storage.local、storage.sync、mockTabIdCounter
  *
  * 【覆寫方式】
- * - createMockFunction().mockImplementation() 或直接指派覆寫
+ * - chrome.runtime.sendMessage.mockImplementation(...) 或直接指派覆寫
  * - 例：chrome.runtime.getManifest.mockReturnValue({...})
  * - 例：chrome.runtime.lastError = { message: '...' }
  *
  * 【重設方式】
  * - _clearStorage()：清除所有 storage 的資料
- * - jest.clearAllMocks()（Jest 內建）
+ * - vi.clearAllMocks()（Vitest）
  *
  * 【不適用情境】
  * - 需要精確控制 storage 回傳順序或延遲時 → 在單測自建 mock
