@@ -76,7 +76,7 @@
   },
   {
     "fileSuffix": "scripts/config/shared/storage.js",
-    "lines": [68, 69, 70, 72, 73, 74],
+    "lines": [67, 68, 69, 71, 72, 73],
     "rationale": "mergeDataSourceConfig local-first and sync-fallback lines must retain source-line hits."
   },
   {
