@@ -1,5 +1,12 @@
 # 變更日誌 (CHANGELOG)
 
+## [2.83.1](https://github.com/cowcfj/save-to-notion/compare/v2.83.0...v2.83.1) (2026-12-19)
+
+
+### ♻️ 代碼重構
+
+* 強化 MV3 打包邊界並收斂 Jest CI 測試執行 ([#909](https://github.com/cowcfj/save-to-notion/issues/909)) ([0622548](https://github.com/cowcfj/save-to-notion/commit/0622548624f67681d3644ab54b050700d62d7b1b))
+
 ## [2.83.0](https://github.com/cowcfj/save-to-notion/compare/v2.82.3...v2.83.0) (2026-12-13)
 
 
