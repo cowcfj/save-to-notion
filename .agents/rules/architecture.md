@@ -1,7 +1,7 @@
 ---
-trigger: architecture
+trigger: glob
 description: Triggered when modifying core architectural components, services, or configurations.
-globs: ['**/*Service*', '**/*Manager*', 'package.json', 'manifest.json', 'rollup/**/*.mjs']
+globs: "**/*Service*, **/*Manager*, package.json, manifest.json, rollup/**/*.mjs"
 ---
 
 # 🏛️ Architecture Decision Protocol (Trigger)
