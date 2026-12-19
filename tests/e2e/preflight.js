@@ -133,6 +133,25 @@ export async function inspectLoadedAccountCapability({
   return capability;
 }
 
+async function closePreflightContext(context, primaryFailure) {
+  try {
+    await context?.close();
+    return primaryFailure;
+  } catch (cleanupError) {
+    const detail = cleanupError instanceof Error ? cleanupError.message : String(cleanupError);
+
+    if (primaryFailure) {
+      primaryFailure.message += ` (context cleanup also failed: ${detail})`;
+      primaryFailure.cleanupError = cleanupError;
+      return primaryFailure;
+    }
+
+    return new Error(`E2E preflight failed [環境啟動失敗]: context cleanup failed: ${detail}`, {
+      cause: cleanupError,
+    });
+  }
+}
+
 export async function runE2EPreflight({
   buildEnv,
   launchExtensionContext,
@@ -182,21 +201,7 @@ export async function runE2EPreflight({
     }
   }
 
-  try {
-    await context?.close();
-  } catch (cleanupError) {
-    const detail = cleanupError instanceof Error ? cleanupError.message : String(cleanupError);
-
-    if (failure) {
-      failure.message += ` (context cleanup also failed: ${detail})`;
-      failure.cleanupError = cleanupError;
-    } else {
-      failure = new Error(
-        `E2E preflight failed [環境啟動失敗]: context cleanup failed: ${detail}`,
-        { cause: cleanupError }
-      );
-    }
-  }
+  failure = await closePreflightContext(context, failure);
 
   if (failure) {
     throw failure;

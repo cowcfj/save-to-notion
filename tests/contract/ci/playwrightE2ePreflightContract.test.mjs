@@ -16,14 +16,15 @@ import {
 
 const OPTIONS_HTML_SOURCE = fs.readFileSync('pages/options/options.html', 'utf8');
 
-function extractHtmlBody(html) {
-  const match = /<body[^>]*>([\s\S]*?)<\/body>/i.exec(html);
-  return match ? match[1] : html;
+function mountHtmlIntoDocumentBody(html) {
+  const parsed = new DOMParser().parseFromString(html, 'text/html');
+  const importedNodes = [...parsed.body.childNodes].map(node => document.importNode(node, true));
+  document.body.replaceChildren(...importedNodes);
 }
 
 describe('Playwright E2E preflight contract', () => {
   afterEach(() => {
-    document.body.innerHTML = '';
+    document.body.replaceChildren();
     vi.restoreAllMocks();
   });
   it('accepts account-enabled build config and loaded artifact capability, then closes the preflight context', async () => {
@@ -442,7 +443,7 @@ describe('Playwright E2E preflight contract', () => {
   ])(
     'evaluates the real options.html DOM predicate for account UI %s capability and closes the page',
     async (_label, expectedEnabled) => {
-      document.body.innerHTML = extractHtmlBody(OPTIONS_HTML_SOURCE);
+      mountHtmlIntoDocumentBody(OPTIONS_HTML_SOURCE);
 
       const optionsPage = {
         on: vi.fn(),
@@ -486,7 +487,9 @@ describe('Playwright E2E preflight contract', () => {
   );
 
   it('returns null from the options DOM predicate when required account UI elements are missing', async () => {
-    document.body.innerHTML = '<div id="account-card"></div>';
+    const partialCard = document.createElement('div');
+    partialCard.id = 'account-card';
+    document.body.replaceChildren(partialCard);
     let predicateResult;
     const optionsPage = {
       on: vi.fn(),

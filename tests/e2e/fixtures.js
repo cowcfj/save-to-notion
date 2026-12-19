@@ -46,77 +46,94 @@ export async function launchExtensionContext({ blockExternalNetwork = false } = 
   });
 }
 
-export async function waitForExtensionServiceWorker(context) {
-  let [background] = context.serviceWorkers();
+function resolveTimedOutServiceWorker(context) {
+  const pages = context.pages();
+  const workers = context.serviceWorkers();
+  console.error(
+    `[E2E Debug] 等待 Service Worker 超時。當前頁面數: ${pages.length}, Service Workers: ${workers.length}`
+  );
+  pages.forEach((page, idx) => {
+    console.error(`[E2E Debug] 頁面 ${idx}: ${page.url()}`);
+  });
 
+  const [background] = workers;
   if (!background) {
-    const serviceWorkerPromise = context.waitForEvent('serviceworker', {
+    throw new Error('Extension Service Worker 未能啟動。請確認 Extension 構建正確。');
+  }
+  return background;
+}
+
+async function cleanupBootstrapPage({
+  tempPage,
+  routeRegistered,
+  bootstrapRouteHandler,
+  primaryFailure,
+}) {
+  let failure = primaryFailure;
+
+  if (routeRegistered) {
+    try {
+      await tempPage.unroute?.(SERVICE_WORKER_BOOTSTRAP_URL, bootstrapRouteHandler);
+    } catch (unrouteError) {
+      failure ??= unrouteError;
+    }
+  }
+
+  try {
+    await tempPage.close();
+  } catch (closeError) {
+    failure ??= closeError;
+  }
+
+  return failure;
+}
+
+export async function waitForExtensionServiceWorker(context) {
+  const [existingWorker] = context.serviceWorkers();
+  if (existingWorker) {
+    return existingWorker;
+  }
+
+  const serviceWorkerPromise = context.waitForEvent('serviceworker', {
+    timeout: 30_000,
+  });
+  serviceWorkerPromise.catch(() => {});
+  const tempPage = await context.newPage();
+  // 使用本機離線回應觸發 http://*/* content script 與 extension 載入，避免依賴外部網路
+  const bootstrapRouteHandler = route =>
+    route.fulfill({
+      status: 200,
+      contentType: 'text/html; charset=utf-8',
+      body: SERVICE_WORKER_BOOTSTRAP_HTML,
+    });
+
+  let background;
+  let routeRegistered = false;
+  let failure;
+
+  try {
+    await tempPage.route(SERVICE_WORKER_BOOTSTRAP_URL, bootstrapRouteHandler);
+    routeRegistered = true;
+
+    await tempPage.goto(SERVICE_WORKER_BOOTSTRAP_URL, {
+      waitUntil: 'domcontentloaded',
       timeout: 30_000,
     });
-    serviceWorkerPromise.catch(() => {});
-    const tempPage = await context.newPage();
-    // 使用本機離線回應觸發 http://*/* content script 與 extension 載入，避免依賴外部網路
-    const bootstrapRouteHandler = route =>
-      route.fulfill({
-        status: 200,
-        contentType: 'text/html; charset=utf-8',
-        body: SERVICE_WORKER_BOOTSTRAP_HTML,
-      });
 
-    let routeRegistered = false;
-    let failure;
+    background = await serviceWorkerPromise.catch(() => resolveTimedOutServiceWorker(context));
+  } catch (error) {
+    failure = error;
+  }
 
-    try {
-      await tempPage.route(SERVICE_WORKER_BOOTSTRAP_URL, bootstrapRouteHandler);
-      routeRegistered = true;
+  failure = await cleanupBootstrapPage({
+    tempPage,
+    routeRegistered,
+    bootstrapRouteHandler,
+    primaryFailure: failure,
+  });
 
-      await tempPage.goto(SERVICE_WORKER_BOOTSTRAP_URL, {
-        waitUntil: 'domcontentloaded',
-        timeout: 30_000,
-      });
-
-      try {
-        background = await serviceWorkerPromise;
-      } catch {
-        const pages = context.pages();
-        const workers = context.serviceWorkers();
-        console.error(
-          `[E2E Debug] 等待 Service Worker 超時。當前頁面數: ${pages.length}, Service Workers: ${workers.length}`
-        );
-        pages.forEach((page, idx) => {
-          console.error(`[E2E Debug] 頁面 ${idx}: ${page.url()}`);
-        });
-
-        [background] = workers;
-        if (!background) {
-          throw new Error('Extension Service Worker 未能啟動。請確認 Extension 構建正確。');
-        }
-      }
-    } catch (error) {
-      failure = error;
-    }
-
-    if (routeRegistered) {
-      try {
-        await tempPage.unroute?.(SERVICE_WORKER_BOOTSTRAP_URL, bootstrapRouteHandler);
-      } catch (unrouteError) {
-        if (!failure) {
-          failure = unrouteError;
-        }
-      }
-    }
-
-    try {
-      await tempPage.close();
-    } catch (closeError) {
-      if (!failure) {
-        failure = closeError;
-      }
-    }
-
-    if (failure) {
-      throw failure;
-    }
+  if (failure) {
+    throw failure;
   }
 
   return background;
