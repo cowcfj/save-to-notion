@@ -1,9 +1,26 @@
+import { createRequire } from 'node:module';
+
 const OPTIONS_PAGE_PATH = 'pages/options/options.html';
 const ACCOUNT_CAPABILITY_TIMEOUT_MS = 30_000;
 
+const manifest = createRequire(import.meta.url)('../../manifest.json');
+export const DEFAULT_EXPECTED_SERVICE_WORKER_PATH = manifest?.background?.service_worker;
+
 class BuildConfigurationMismatchError extends Error {}
 
-function parseExtensionServiceWorkerUrl(serviceWorkerUrl, expectedServiceWorkerPath) {
+function normalizeExpectedServiceWorkerPath(expectedServiceWorkerPath) {
+  if (typeof expectedServiceWorkerPath !== 'string' || !expectedServiceWorkerPath.trim()) {
+    throw new Error('Missing expected manifest background.service_worker path for E2E preflight');
+  }
+
+  const trimmedPath = expectedServiceWorkerPath.trim();
+  return trimmedPath.startsWith('/') ? trimmedPath : `/${trimmedPath}`;
+}
+
+function parseExtensionServiceWorkerUrl(
+  serviceWorkerUrl,
+  expectedServiceWorkerPath = DEFAULT_EXPECTED_SERVICE_WORKER_PATH
+) {
   let parsedUrl;
 
   try {
@@ -16,15 +33,11 @@ function parseExtensionServiceWorkerUrl(serviceWorkerUrl, expectedServiceWorkerP
     throw new Error(`Unexpected Service Worker URL protocol or host: ${serviceWorkerUrl}`);
   }
 
-  if (expectedServiceWorkerPath) {
-    const normalizedExpectedPath = expectedServiceWorkerPath.startsWith('/')
-      ? expectedServiceWorkerPath
-      : `/${expectedServiceWorkerPath}`;
-    if (parsedUrl.pathname !== normalizedExpectedPath) {
-      throw new Error(
-        `Loaded Service Worker path mismatch with manifest background.service_worker: expected ${normalizedExpectedPath}, received ${parsedUrl.pathname}`
-      );
-    }
+  const normalizedExpectedPath = normalizeExpectedServiceWorkerPath(expectedServiceWorkerPath);
+  if (parsedUrl.pathname !== normalizedExpectedPath) {
+    throw new BuildConfigurationMismatchError(
+      `E2E preflight failed [build configuration mismatch]: Loaded Service Worker path mismatch with manifest background.service_worker: expected ${normalizedExpectedPath}, received ${parsedUrl.pathname}. Run "npm run build:prod" to sync dist/ with manifest.json.`
+    );
   }
 
   return parsedUrl.hostname;
@@ -63,7 +76,7 @@ function readLoadedAccountUiCapability() {
 export async function inspectLoadedAccountCapability({
   context,
   serviceWorkerUrl,
-  expectedServiceWorkerPath,
+  expectedServiceWorkerPath = DEFAULT_EXPECTED_SERVICE_WORKER_PATH,
 }) {
   const extensionId = parseExtensionServiceWorkerUrl(serviceWorkerUrl, expectedServiceWorkerPath);
   const optionsPage = await context.newPage();
@@ -124,14 +137,21 @@ export async function runE2EPreflight({
   buildEnv,
   launchExtensionContext,
   waitForExtensionServiceWorker,
-  inspectLoadedAccountCapability: inspectCapability,
-  expectedServiceWorkerPath,
+  inspectLoadedAccountCapability: inspectCapability = inspectLoadedAccountCapability,
+  expectedServiceWorkerPath = DEFAULT_EXPECTED_SERVICE_WORKER_PATH,
 }) {
   if (buildEnv?.ENABLE_ACCOUNT !== true) {
     throw new BuildConfigurationMismatchError(
       `E2E preflight failed [build configuration mismatch]: ENABLE_ACCOUNT must be true (received ${String(buildEnv?.ENABLE_ACCOUNT)})`
     );
   }
+
+  if (typeof inspectCapability !== 'function') {
+    throw new TypeError('E2E preflight requires an inspectLoadedAccountCapability function');
+  }
+
+  normalizeExpectedServiceWorkerPath(expectedServiceWorkerPath);
+  const validatedExpectedServiceWorkerPath = expectedServiceWorkerPath.trim();
 
   let context;
   let serviceWorkerUrl;
@@ -142,18 +162,16 @@ export async function runE2EPreflight({
     const serviceWorker = await waitForExtensionServiceWorker(context);
     serviceWorkerUrl = serviceWorker.url();
 
-    if (typeof inspectCapability === 'function') {
-      const capability = await inspectCapability({
-        context,
-        serviceWorkerUrl,
-        expectedServiceWorkerPath,
-      });
+    const capability = await inspectCapability({
+      context,
+      serviceWorkerUrl,
+      expectedServiceWorkerPath: validatedExpectedServiceWorkerPath,
+    });
 
-      if (capability?.accountUiEnabled !== true) {
-        throw new BuildConfigurationMismatchError(
-          `E2E preflight failed [build configuration mismatch]: source ENABLE_ACCOUNT is true, but loaded artifact account UI capability is ${String(capability?.accountUiEnabled)}. Run "npm run build:prod" to sync dist/ with scripts/config/env/build.js.`
-        );
-      }
+    if (capability?.accountUiEnabled !== true) {
+      throw new BuildConfigurationMismatchError(
+        `E2E preflight failed [build configuration mismatch]: source ENABLE_ACCOUNT is true, but loaded artifact account UI capability is ${String(capability?.accountUiEnabled)}. Run "npm run build:prod" to sync dist/ with scripts/config/env/build.js.`
+      );
     }
   } catch (error) {
     if (error instanceof BuildConfigurationMismatchError) {

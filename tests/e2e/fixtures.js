@@ -4,10 +4,16 @@ import fs from 'node:fs';
 
 export const SERVICE_WORKER_BOOTSTRAP_URL = 'http://127.0.0.1/__e2e_service_worker_bootstrap__';
 
+// 啟動前即套用於 Chromium 網路層，確保頁面與 MV3 Service Worker 的外部請求皆無法連線，僅放行 127.0.0.1 本機 bootstrap
+export const OFFLINE_EXTERNAL_NETWORK_PROXY = Object.freeze({
+  server: 'http://127.0.0.1:0',
+  bypass: '127.0.0.1',
+});
+
 const SERVICE_WORKER_BOOTSTRAP_HTML =
   '<!doctype html><html><head><meta charset="utf-8"><title>E2E Service Worker Bootstrap</title></head><body></body></html>';
 
-export async function launchExtensionContext() {
+export async function launchExtensionContext({ blockExternalNetwork = false } = {}) {
   const pathToExtension = process.cwd();
 
   if (!fs.existsSync(path.join(pathToExtension, 'manifest.json'))) {
@@ -31,6 +37,7 @@ export async function launchExtensionContext() {
     channel: 'chromium',
     headless: false,
     timeout: 60_000,
+    ...(blockExternalNetwork ? { proxy: { ...OFFLINE_EXTERNAL_NETWORK_PROXY } } : {}),
     args: [
       ...ciArgs,
       `--disable-extensions-except=${pathToExtension}`,

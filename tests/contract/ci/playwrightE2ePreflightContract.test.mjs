@@ -1,12 +1,31 @@
-import { describe, expect, it, vi } from 'vitest';
+import fs from 'node:fs';
+import { chromium } from '@playwright/test';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import playwrightConfig from '../../../playwright.config.js';
 import {
+  OFFLINE_EXTERNAL_NETWORK_PROXY,
   SERVICE_WORKER_BOOTSTRAP_URL,
+  launchExtensionContext,
   waitForExtensionServiceWorker,
 } from '../../../tests/e2e/fixtures.js';
-import { inspectLoadedAccountCapability, runE2EPreflight } from '../../../tests/e2e/preflight.js';
+import {
+  DEFAULT_EXPECTED_SERVICE_WORKER_PATH,
+  inspectLoadedAccountCapability,
+  runE2EPreflight,
+} from '../../../tests/e2e/preflight.js';
+
+const OPTIONS_HTML_SOURCE = fs.readFileSync('pages/options/options.html', 'utf8');
+
+function extractHtmlBody(html) {
+  const match = /<body[^>]*>([\s\S]*?)<\/body>/i.exec(html);
+  return match ? match[1] : html;
+}
 
 describe('Playwright E2E preflight contract', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+    vi.restoreAllMocks();
+  });
   it('accepts account-enabled build config and loaded artifact capability, then closes the preflight context', async () => {
     const context = { close: vi.fn().mockResolvedValue(undefined) };
     const serviceWorker = {
@@ -174,6 +193,54 @@ describe('Playwright E2E preflight contract', () => {
     });
   });
 
+  it('does not skip artifact checks when inspectLoadedAccountCapability or expectedServiceWorkerPath are omitted or invalid', async () => {
+    const launchExtensionContextMock = vi.fn();
+
+    await expect(
+      runE2EPreflight({
+        buildEnv: { ENABLE_ACCOUNT: true },
+        launchExtensionContext: launchExtensionContextMock,
+        waitForExtensionServiceWorker: vi.fn(),
+        inspectLoadedAccountCapability: null,
+      })
+    ).rejects.toThrow(/inspectLoadedAccountCapability/);
+
+    await expect(
+      runE2EPreflight({
+        buildEnv: { ENABLE_ACCOUNT: true },
+        launchExtensionContext: launchExtensionContextMock,
+        waitForExtensionServiceWorker: vi.fn(),
+        inspectLoadedAccountCapability: vi.fn(),
+        expectedServiceWorkerPath: '   ',
+      })
+    ).rejects.toThrow(/background\.service_worker/);
+
+    expect(launchExtensionContextMock).not.toHaveBeenCalled();
+  });
+
+  it('classifies Service Worker manifest path mismatch as build configuration mismatch and closes the context', async () => {
+    const context = {
+      newPage: vi.fn(),
+      close: vi.fn().mockResolvedValue(undefined),
+    };
+    const serviceWorker = {
+      url: () => 'chrome-extension://extension-id/scripts/unexpected.js',
+    };
+
+    await expect(
+      runE2EPreflight({
+        buildEnv: { ENABLE_ACCOUNT: true },
+        launchExtensionContext: vi.fn().mockResolvedValue(context),
+        waitForExtensionServiceWorker: vi.fn().mockResolvedValue(serviceWorker),
+      })
+    ).rejects.toThrow(
+      /E2E preflight failed \[build configuration mismatch\]:.*background\.service_worker.*npm run build:prod/
+    );
+
+    expect(context.newPage).not.toHaveBeenCalled();
+    expect(context.close).toHaveBeenCalledTimes(1);
+  });
+
   it('classifies a cleanup-only failure as an environment startup failure', async () => {
     const cleanupError = new Error('Context close failed');
     const context = { close: vi.fn().mockRejectedValue(cleanupError) };
@@ -186,11 +253,32 @@ describe('Playwright E2E preflight contract', () => {
         buildEnv: { ENABLE_ACCOUNT: true },
         launchExtensionContext: vi.fn().mockResolvedValue(context),
         waitForExtensionServiceWorker: vi.fn().mockResolvedValue(serviceWorker),
+        inspectLoadedAccountCapability: vi.fn().mockResolvedValue({
+          accountUiEnabled: true,
+        }),
       })
     ).rejects.toMatchObject({
       message: expect.stringMatching(/\[環境啟動失敗\].*cleanup failed/),
       cause: cleanupError,
     });
+  });
+
+  it('configures launch-time proxy network isolation only when blockExternalNetwork is enabled', async () => {
+    const fakeContext = { close: vi.fn() };
+    const launchSpy = vi.spyOn(chromium, 'launchPersistentContext').mockResolvedValue(fakeContext);
+
+    await launchExtensionContext({ blockExternalNetwork: true });
+    await launchExtensionContext();
+
+    expect(launchSpy).toHaveBeenCalledTimes(2);
+    expect(launchSpy.mock.calls[0][1]).toMatchObject({
+      proxy: OFFLINE_EXTERNAL_NETWORK_PROXY,
+    });
+    expect(launchSpy.mock.calls[0][1].proxy).toEqual({
+      server: 'http://127.0.0.1:0',
+      bypass: '127.0.0.1',
+    });
+    expect(launchSpy.mock.calls[1][1].proxy).toBeUndefined();
   });
 
   it('returns an existing Service Worker without opening a bootstrap page', async () => {
@@ -242,6 +330,7 @@ describe('Playwright E2E preflight contract', () => {
     const worker = await waitForExtensionServiceWorker(context);
 
     expect(worker).toBe(startedWorker);
+    expect(context.waitForEvent).toHaveBeenCalledWith('serviceworker', { timeout: 30_000 });
     expect(typeof SERVICE_WORKER_BOOTSTRAP_URL).toBe('string');
     const bootstrapUrl = new URL(SERVICE_WORKER_BOOTSTRAP_URL);
     expect(bootstrapUrl.protocol).toBe('http:');
@@ -339,6 +428,7 @@ describe('Playwright E2E preflight contract', () => {
       await expect(waitForExtensionServiceWorker(context)).rejects.toThrow(
         'Extension Service Worker 未能啟動。請確認 Extension 構建正確。'
       );
+      expect(context.waitForEvent).toHaveBeenCalledWith('serviceworker', { timeout: 30_000 });
       expect(tempPage.unroute).toHaveBeenCalledTimes(1);
       expect(tempPage.close).toHaveBeenCalledTimes(1);
     } finally {
@@ -347,17 +437,33 @@ describe('Playwright E2E preflight contract', () => {
   });
 
   it.each([
-    ['enabled', { accountUiEnabled: true }, true],
-    ['disabled', { accountUiEnabled: false }, false],
+    ['enabled', true],
+    ['disabled', false],
   ])(
-    'inspects loaded options page and reports account UI %s capability while closing the page',
-    async (_label, handleValue, expectedEnabled) => {
-      const handle = { jsonValue: vi.fn().mockResolvedValue(handleValue) };
+    'evaluates the real options.html DOM predicate for account UI %s capability and closes the page',
+    async (_label, expectedEnabled) => {
+      document.body.innerHTML = extractHtmlBody(OPTIONS_HTML_SOURCE);
+
       const optionsPage = {
         on: vi.fn(),
         off: vi.fn(),
         goto: vi.fn().mockResolvedValue(undefined),
-        waitForFunction: vi.fn().mockResolvedValue(handle),
+        waitForFunction: vi.fn(async predicate => {
+          // 1. 驗證未初始化的原生 options.html DOM 會回傳 null（等待 initAccountUI 執行）
+          expect(predicate()).toBeNull();
+
+          // 2. 模擬 initAccountUI() 根據 ENABLE_ACCOUNT 落地的互斥 DOM 終態
+          if (expectedEnabled) {
+            document.querySelector('#account-card').classList.remove('hidden');
+          } else {
+            document.querySelector('#tab-advanced').classList.add('hidden');
+            document.querySelector('#section-advanced').classList.add('hidden');
+          }
+
+          const resolved = predicate();
+          expect(resolved).toEqual({ accountUiEnabled: expectedEnabled });
+          return { jsonValue: vi.fn().mockResolvedValue(resolved) };
+        }),
         close: vi.fn().mockResolvedValue(undefined),
       };
       const context = {
@@ -366,8 +472,7 @@ describe('Playwright E2E preflight contract', () => {
 
       const result = await inspectLoadedAccountCapability({
         context,
-        serviceWorkerUrl: 'chrome-extension://abcdef123456/dist/scripts/background.js',
-        expectedServiceWorkerPath: 'dist/scripts/background.js',
+        serviceWorkerUrl: `chrome-extension://abcdef123456/${DEFAULT_EXPECTED_SERVICE_WORKER_PATH}`,
       });
 
       expect(result).toEqual({ accountUiEnabled: expectedEnabled });
@@ -380,7 +485,35 @@ describe('Playwright E2E preflight contract', () => {
     }
   );
 
-  it('rejects Service Worker URL whose path does not match manifest background.service_worker', async () => {
+  it('returns null from the options DOM predicate when required account UI elements are missing', async () => {
+    document.body.innerHTML = '<div id="account-card"></div>';
+    let predicateResult;
+    const optionsPage = {
+      on: vi.fn(),
+      off: vi.fn(),
+      goto: vi.fn().mockResolvedValue(undefined),
+      waitForFunction: vi.fn(async predicate => {
+        predicateResult = predicate();
+        throw new Error('Timeout waiting for account UI');
+      }),
+      close: vi.fn().mockResolvedValue(undefined),
+    };
+    const context = {
+      newPage: vi.fn().mockResolvedValue(optionsPage),
+    };
+
+    await expect(
+      inspectLoadedAccountCapability({
+        context,
+        serviceWorkerUrl: `chrome-extension://abcdef123456/${DEFAULT_EXPECTED_SERVICE_WORKER_PATH}`,
+      })
+    ).rejects.toThrow(/Timeout waiting for account UI/);
+
+    expect(predicateResult).toBeNull();
+    expect(optionsPage.close).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects Service Worker URL whose path does not match manifest background.service_worker with build configuration mismatch', async () => {
     const context = { newPage: vi.fn() };
 
     await expect(
@@ -389,7 +522,9 @@ describe('Playwright E2E preflight contract', () => {
         serviceWorkerUrl: 'chrome-extension://abcdef123456/scripts/unexpected.js',
         expectedServiceWorkerPath: 'dist/scripts/background.js',
       })
-    ).rejects.toThrow(/background\.service_worker/);
+    ).rejects.toThrow(
+      /E2E preflight failed \[build configuration mismatch\]:.*background\.service_worker.*npm run build:prod/
+    );
 
     expect(context.newPage).not.toHaveBeenCalled();
   });
