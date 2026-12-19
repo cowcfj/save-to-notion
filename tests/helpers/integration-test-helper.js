@@ -77,18 +77,6 @@ export function createSendResponseWaiter(maxWaitMs = 1500) {
 }
 
 /**
- * Flushes the Promise microtask queue.
- * Useful for ensuring all pending promises verify before assertions.
- *
- * @param {number} [ticks=3] - Number of microtask ticks to flush
- */
-export async function flushPromises(ticks = 3) {
-  for (let i = 0; i < ticks; i++) {
-    await Promise.resolve();
-  }
-}
-
-/**
  * Creates a standard mock Logger for tests.
  *
  * @returns {object} Mock Logger object

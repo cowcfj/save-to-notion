@@ -45,7 +45,6 @@ export {
   createStorageServiceHarness,
   mockStorageLookup,
   flushReadTimeUpgrade,
-  flattenRemovedKeys,
   buildAliasPageState,
   expectLockKeysToTarget,
 } from '../../../helpers/storageServiceTestHarness.js';

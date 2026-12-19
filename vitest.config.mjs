@@ -68,7 +68,6 @@ const coverageExclude = [
   'scripts/highlighter/ui/ToolbarUI.js',
   'scripts/highlighter/ui/styles/toolbarStyles.js',
   'scripts/highlighter/ui/components/ColorPicker.js',
-  'scripts/highlighter/ui/components/MiniIcon.js',
   'scripts/highlighter/ui/components/ToolbarContainer.js',
   'scripts/**/*.test.js',
   'scripts/**/*.spec.js',
