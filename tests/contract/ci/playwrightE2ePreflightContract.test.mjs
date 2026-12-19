@@ -4,24 +4,102 @@ import {
   SERVICE_WORKER_BOOTSTRAP_URL,
   waitForExtensionServiceWorker,
 } from '../../../tests/e2e/fixtures.js';
-import { runE2EPreflight } from '../../../tests/e2e/preflight.js';
+import { inspectLoadedAccountCapability, runE2EPreflight } from '../../../tests/e2e/preflight.js';
 
 describe('Playwright E2E preflight contract', () => {
-  it('accepts account-enabled build config and closes the preflight context', async () => {
+  it('accepts account-enabled build config and loaded artifact capability, then closes the preflight context', async () => {
     const context = { close: vi.fn().mockResolvedValue(undefined) };
-    const serviceWorker = { url: () => 'chrome-extension://extension-id/scripts/background.js' };
+    const serviceWorker = {
+      url: () => 'chrome-extension://extension-id/dist/scripts/background.js',
+    };
     const launchExtensionContext = vi.fn().mockResolvedValue(context);
     const waitForExtensionServiceWorker = vi.fn().mockResolvedValue(serviceWorker);
+    const inspectLoadedAccountCapabilityMock = vi.fn().mockResolvedValue({
+      accountUiEnabled: true,
+    });
 
     const serviceWorkerUrl = await runE2EPreflight({
       buildEnv: { ENABLE_ACCOUNT: true },
       launchExtensionContext,
       waitForExtensionServiceWorker,
+      inspectLoadedAccountCapability: inspectLoadedAccountCapabilityMock,
+      expectedServiceWorkerPath: 'dist/scripts/background.js',
     });
 
-    expect(serviceWorkerUrl).toBe('chrome-extension://extension-id/scripts/background.js');
+    expect(serviceWorkerUrl).toBe('chrome-extension://extension-id/dist/scripts/background.js');
     expect(launchExtensionContext).toHaveBeenCalledTimes(1);
     expect(waitForExtensionServiceWorker).toHaveBeenCalledWith(context);
+    expect(inspectLoadedAccountCapabilityMock).toHaveBeenCalledWith({
+      context,
+      serviceWorkerUrl: 'chrome-extension://extension-id/dist/scripts/background.js',
+      expectedServiceWorkerPath: 'dist/scripts/background.js',
+    });
+    expect(context.close).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects source-vs-bundle account capability mismatch as build configuration mismatch and closes the context', async () => {
+    const context = { close: vi.fn().mockResolvedValue(undefined) };
+    const serviceWorker = {
+      url: () => 'chrome-extension://extension-id/dist/scripts/background.js',
+    };
+
+    await expect(
+      runE2EPreflight({
+        buildEnv: { ENABLE_ACCOUNT: true },
+        launchExtensionContext: vi.fn().mockResolvedValue(context),
+        waitForExtensionServiceWorker: vi.fn().mockResolvedValue(serviceWorker),
+        inspectLoadedAccountCapability: vi.fn().mockResolvedValue({
+          accountUiEnabled: false,
+        }),
+      })
+    ).rejects.toThrow(
+      /E2E preflight failed \[build configuration mismatch\]:.*source ENABLE_ACCOUNT is true.*loaded artifact.*false.*npm run build:prod/
+    );
+
+    expect(context.close).toHaveBeenCalledTimes(1);
+  });
+
+  it('preserves build configuration mismatch when context cleanup also fails', async () => {
+    const cleanupError = new Error('Context close failed');
+    const context = { close: vi.fn().mockRejectedValue(cleanupError) };
+    const serviceWorker = {
+      url: () => 'chrome-extension://extension-id/dist/scripts/background.js',
+    };
+
+    await expect(
+      runE2EPreflight({
+        buildEnv: { ENABLE_ACCOUNT: true },
+        launchExtensionContext: vi.fn().mockResolvedValue(context),
+        waitForExtensionServiceWorker: vi.fn().mockResolvedValue(serviceWorker),
+        inspectLoadedAccountCapability: vi.fn().mockResolvedValue({
+          accountUiEnabled: false,
+        }),
+      })
+    ).rejects.toMatchObject({
+      message: expect.stringMatching(/\[build configuration mismatch\].*cleanup also failed/),
+      cleanupError,
+    });
+  });
+
+  it('classifies loaded artifact inspection errors as environment startup failures', async () => {
+    const inspectError = new Error('Options page failed to initialize');
+    const context = { close: vi.fn().mockResolvedValue(undefined) };
+    const serviceWorker = {
+      url: () => 'chrome-extension://extension-id/dist/scripts/background.js',
+    };
+
+    await expect(
+      runE2EPreflight({
+        buildEnv: { ENABLE_ACCOUNT: true },
+        launchExtensionContext: vi.fn().mockResolvedValue(context),
+        waitForExtensionServiceWorker: vi.fn().mockResolvedValue(serviceWorker),
+        inspectLoadedAccountCapability: vi.fn().mockRejectedValue(inspectError),
+      })
+    ).rejects.toMatchObject({
+      message: expect.stringContaining('[環境啟動失敗]'),
+      cause: inspectError,
+    });
+
     expect(context.close).toHaveBeenCalledTimes(1);
   });
 
@@ -266,6 +344,86 @@ describe('Playwright E2E preflight contract', () => {
     } finally {
       consoleErrorSpy.mockRestore();
     }
+  });
+
+  it.each([
+    ['enabled', { accountUiEnabled: true }, true],
+    ['disabled', { accountUiEnabled: false }, false],
+  ])(
+    'inspects loaded options page and reports account UI %s capability while closing the page',
+    async (_label, handleValue, expectedEnabled) => {
+      const handle = { jsonValue: vi.fn().mockResolvedValue(handleValue) };
+      const optionsPage = {
+        on: vi.fn(),
+        off: vi.fn(),
+        goto: vi.fn().mockResolvedValue(undefined),
+        waitForFunction: vi.fn().mockResolvedValue(handle),
+        close: vi.fn().mockResolvedValue(undefined),
+      };
+      const context = {
+        newPage: vi.fn().mockResolvedValue(optionsPage),
+      };
+
+      const result = await inspectLoadedAccountCapability({
+        context,
+        serviceWorkerUrl: 'chrome-extension://abcdef123456/dist/scripts/background.js',
+        expectedServiceWorkerPath: 'dist/scripts/background.js',
+      });
+
+      expect(result).toEqual({ accountUiEnabled: expectedEnabled });
+      expect(optionsPage.goto).toHaveBeenCalledWith(
+        'chrome-extension://abcdef123456/pages/options/options.html',
+        { waitUntil: 'domcontentloaded', timeout: 30_000 }
+      );
+      expect(optionsPage.waitForFunction).toHaveBeenCalledTimes(1);
+      expect(optionsPage.close).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it('rejects Service Worker URL whose path does not match manifest background.service_worker', async () => {
+    const context = { newPage: vi.fn() };
+
+    await expect(
+      inspectLoadedAccountCapability({
+        context,
+        serviceWorkerUrl: 'chrome-extension://abcdef123456/scripts/unexpected.js',
+        expectedServiceWorkerPath: 'dist/scripts/background.js',
+      })
+    ).rejects.toThrow(/background\.service_worker/);
+
+    expect(context.newPage).not.toHaveBeenCalled();
+  });
+
+  it('rejects with pageerror details and closes the options page when options initialization fails', async () => {
+    const pageError = new Error('Failed to load dist/pages/options.js');
+    let pageErrorListener;
+    const optionsPage = {
+      on: vi.fn((event, listener) => {
+        if (event === 'pageerror') {
+          pageErrorListener = listener;
+        }
+      }),
+      off: vi.fn(),
+      goto: vi.fn(async () => {
+        pageErrorListener?.(pageError);
+      }),
+      waitForFunction: vi.fn().mockRejectedValue(new Error('Timeout waiting for account UI')),
+      close: vi.fn().mockResolvedValue(undefined),
+    };
+    const context = {
+      newPage: vi.fn().mockResolvedValue(optionsPage),
+    };
+
+    await expect(
+      inspectLoadedAccountCapability({
+        context,
+        serviceWorkerUrl: 'chrome-extension://abcdef123456/dist/scripts/background.js',
+        expectedServiceWorkerPath: 'dist/scripts/background.js',
+      })
+    ).rejects.toThrow(/Failed to load dist\/pages\/options\.js/);
+
+    expect(optionsPage.off).toHaveBeenCalledWith('pageerror', pageErrorListener);
+    expect(optionsPage.close).toHaveBeenCalledTimes(1);
   });
 
   it('runs the preflight dependency only for functional Chromium E2E', () => {
