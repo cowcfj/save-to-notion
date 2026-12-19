@@ -416,7 +416,6 @@ Legend:
 - `.nh-btn-primary` background: `#2eaadc`，保留。
 - `.nh-btn-primary:hover` background: `#2590ba`，保留。
 - `.nh-color-btn.active` box-shadow: `#2eaadc` ring，保留並與 primary color 一致。
-- `scripts/highlighter/ui/components/MiniIcon.js` SVG stroke: `#2eaadc`，保留。
 
 **Historical Toolbar Save scope:**
 - `.nh-btn-save` ("Save to Notion" action) 當時使用 global Primary Blue (`#2563eb`)。目前 Popup 與 Floating Rail 的 Save action 使用 Action Save token；歷史 Toolbar 配色不代表現行 action 規格。

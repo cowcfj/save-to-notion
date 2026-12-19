@@ -1,16 +1,5 @@
 import { vi } from 'vitest';
 
-export function appendSaveFormFields() {
-  document.body.innerHTML += `
-    <input id="api-key" value="key_123" />
-    <input id="database-id" value="a1b2c3d4e5f67890abcdef1234567890" />
-    <input id="title-template" value="{title}" />
-    <input type="checkbox" id="add-source" checked />
-    <input type="checkbox" id="add-timestamp" />
-    <input id="database-type" value="database" />
-  `;
-}
-
 export async function flushAsyncClick() {
   for (let i = 0; i < 10; i += 1) {
     await Promise.resolve();
@@ -190,14 +179,6 @@ export function buildProfileManagerMock(overrides = {}) {
     deleteProfile: vi.fn().mockResolvedValue(profiles),
     ...overrides,
   };
-}
-
-export async function clickAndFlush(selector) {
-  const el = document.querySelector(selector);
-  if (el) {
-    el.click();
-  }
-  await flushAsyncClick();
 }
 
 export function mockSignedInAccountProfile(

@@ -76,16 +76,6 @@ export async function flushReadTimeUpgrade() {
 }
 
 /**
- * 扁平化所有被呼叫 local.remove 刪除的 key
- *
- * @param {object} mockStorage - 模擬的 chromeStorage
- * @returns {Array<string>} 扁平後的刪除鍵列表
- */
-export function flattenRemovedKeys(mockStorage) {
-  return mockStorage.local.remove.mock.calls.flatMap(args => args[0]);
-}
-
-/**
  * 建立具有 URL Alias 指向的 page_state 資料，用於 lookup 測試
  *
  * @param {object} params
