@@ -19,14 +19,14 @@ This file is an experimental, public-safe context snapshot for Jules. It does no
 
 ## Repository Sources
 
-Load only the relevant synchronized knowledge files instead of scanning the whole repository documentation set. Use Skill trigger descriptions to select applicable Skills, and read plan policy when planning implementation work:
+只載入與任務相關的同步知識檔案，避免掃描整份 repository 文件。規劃實作工作時，另須參照 plan policy 與文件影響矩陣：
 
 - Bug fixes: `.agents/.shared/knowledge/debugging_rules.json`
 - Runtime message contracts: `.agents/.shared/knowledge/message_bus.json`
 - Storage keys and lifecycle: `.agents/.shared/knowledge/storage_schema.json`
 - Notion API behavior: `.agents/.shared/knowledge/notion_constraints.json`
 - Security-sensitive changes: `.agents/.shared/knowledge/security_rules.json`
-- Implementation plans: `.agents/.shared/knowledge/plan_policy.json`
+- 實作計劃：`.agents/.shared/knowledge/plan_policy.json`、`.agents/.shared/knowledge/doc_impact_matrix.json`
 - Code review, bundling and test changes: `.agents/.shared/knowledge/review_red_lines.json`
 
 ## Plan Levels
