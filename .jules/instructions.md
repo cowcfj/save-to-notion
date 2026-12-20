@@ -17,20 +17,16 @@ This file is an experimental, public-safe context snapshot for Jules. It does no
 - MUST NOT leave `console.log` in production code. `console.error` is allowed only when necessary.
 - MUST keep code, tests, and docs free of AI scratch notes, hidden reasoning, and conversational self-reference.
 
-## Routing
+## Repository Sources
 
-Before planning a task, read the synchronized knowledge files when present:
-
-- `.agents/.shared/knowledge/task_routing.json`
-- `.agents/.shared/knowledge/plan_policy.json`
-
-For task-specific work, load only the relevant synchronized knowledge files instead of scanning the whole repository documentation set:
+Load only the relevant synchronized knowledge files instead of scanning the whole repository documentation set. Use Skill trigger descriptions to select applicable Skills, and read plan policy when planning implementation work:
 
 - Bug fixes: `.agents/.shared/knowledge/debugging_rules.json`
 - Runtime message contracts: `.agents/.shared/knowledge/message_bus.json`
 - Storage keys and lifecycle: `.agents/.shared/knowledge/storage_schema.json`
 - Notion API behavior: `.agents/.shared/knowledge/notion_constraints.json`
 - Security-sensitive changes: `.agents/.shared/knowledge/security_rules.json`
+- Implementation plans: `.agents/.shared/knowledge/plan_policy.json`
 - Code review, bundling and test changes: `.agents/.shared/knowledge/review_red_lines.json`
 
 ## Plan Levels
