@@ -351,6 +351,11 @@ export const DOMAIN_CLEANING_RULES = {
     container: 'main article, [role="main"] article',
     remove: ['.related-articles'],
   },
+  'hk.news.yahoo.com': {
+    container: '.module-article-body',
+    removeBeforeParse: ['#module-coview', '#recommended-article-stream'],
+    remove: [],
+  },
 };
 
 export const GENERIC_CLEANING_RULES = [
