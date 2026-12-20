@@ -353,6 +353,7 @@ export const DOMAIN_CLEANING_RULES = {
   },
   'hk.news.yahoo.com': {
     container: '.module-article-body',
+    removeBeforeParse: ['#module-coview', '#recommended-article-stream'],
     remove: [],
   },
 };

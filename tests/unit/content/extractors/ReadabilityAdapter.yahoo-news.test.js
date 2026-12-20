@@ -26,14 +26,18 @@ describe('ReadabilityAdapter - Yahoo News HK', () => {
   test('應只提取正文並排除其他人也在看推薦區', () => {
     const document = loadFixtureDocument();
     const result = parseArticleWithReadability(document);
+    const recommendationTexts = Array.from(
+      document.querySelectorAll('#module-coview .recommended-card')
+    ).flatMap(card => [card.querySelector('h3').textContent, card.querySelector('p').textContent]);
 
     expect(result.content).toContain('Yahoo 正文第一段');
     expect(result.content).toContain('Yahoo 正文第二段');
     expect(result.content).toContain('正文圖片圖說');
     expect(result.content).toContain('Yahoo 正文第三段');
     expect(result.content).not.toContain('其他人也在看');
-    expect(result.content).not.toContain('推薦文章標題一');
-    expect(result.content).not.toContain('推薦文章摘要五');
+    recommendationTexts.forEach(text => {
+      expect(result.content).not.toContain(text);
+    });
     expect(result.content).toContain('yahoo-news-hk.jpg');
   });
 
@@ -48,18 +52,31 @@ describe('ReadabilityAdapter - Yahoo News HK', () => {
     expect(originalRecommendation.textContent).toContain('推薦文章標題一');
   });
 
-  test('缺少正文容器時應保留既有 Readability fallback 行為', () => {
+  test('缺少正文容器 selector 時仍保留正文並排除全部推薦內容', () => {
     const document = loadFixtureDocument();
-    document.querySelector('.module-article-body').remove();
+    document.querySelector('.module-article-body').removeAttribute('class');
+    const originalHtml = document.documentElement.outerHTML;
+    const recommendationTexts = Array.from(
+      document.querySelectorAll('#module-coview h2, #module-coview h3, #module-coview p'),
+      element => element.textContent
+    );
 
     const result = parseArticleWithReadability(document);
 
-    expect(result.content).toContain('其他人也在看');
+    expect(result.content).toContain('Yahoo 正文第一段');
+    expect(result.content).toContain('Yahoo 正文第三段');
+    expect(result.content).toContain('正文圖片圖說');
+    expect(result.content).toContain('yahoo-news-hk.jpg');
+    recommendationTexts.forEach(text => {
+      expect(result.content).not.toContain(text);
+    });
+    expect(document.documentElement.outerHTML).toBe(originalHtml);
   });
 
   test('應只對 Yahoo News HK 套用 domain rule', () => {
     expect(getDomainRules('hk.news.yahoo.com')).toEqual({
       container: '.module-article-body',
+      removeBeforeParse: ['#module-coview', '#recommended-article-stream'],
       remove: [],
     });
     expect(getDomainRules('news.yahoo.com')).toBeNull();

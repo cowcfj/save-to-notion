@@ -1198,6 +1198,9 @@ function applyDomainContainerNarrowing(clonedDocument, domainRules) {
  */
 function prepareReadabilityDocument(targetDoc, domainRules) {
   const clonedDocument = targetDoc.cloneNode(true);
+  if (Array.isArray(domainRules?.removeBeforeParse)) {
+    removeElementsMatchingSelectors(clonedDocument, domainRules.removeBeforeParse);
+  }
   prepareLazyImages(clonedDocument);
   applyDomainContainerNarrowing(clonedDocument, domainRules);
   return clonedDocument;
