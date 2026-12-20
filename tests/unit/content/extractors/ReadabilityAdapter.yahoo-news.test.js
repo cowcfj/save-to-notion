@@ -2,23 +2,16 @@
  * @vitest-environment jsdom
  */
 
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
 import { describe, expect, test } from 'vitest';
+import fixtureHtml from '../../../fixtures/html/yahoo-news-hk-recommended-content.html?raw';
 import {
   getDomainRules,
   parseArticleWithReadability,
 } from '../../../../scripts/content/extractors/ReadabilityAdapter.js';
 
-const fixturePath = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  '../../../fixtures/html/yahoo-news-hk-recommended-content.html'
-);
-
 const loadFixtureDocument = () =>
-  new JSDOM(fs.readFileSync(fixturePath, 'utf8'), {
+  new JSDOM(fixtureHtml, {
     url: 'https://hk.news.yahoo.com/test-article.html',
   }).window.document;
 
