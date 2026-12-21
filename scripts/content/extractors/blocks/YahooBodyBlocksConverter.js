@@ -1,5 +1,5 @@
 /**
- * Normalize Yahoo News bodyBlocks to the shared Next.js block format.
+ * 將 Yahoo News bodyBlocks 正規化為共用的 Next.js block 格式。
  */
 
 const IMAGE_SIZE_KEYS = ['resized', 'original', 'lightbox'];
@@ -41,7 +41,10 @@ function normalizeParagraph(block) {
     return null;
   }
 
-  return { blockType: 'paragraph', text };
+  return {
+    blockType: 'paragraph',
+    text: text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;'),
+  };
 }
 
 function normalizeProviderImage(block) {

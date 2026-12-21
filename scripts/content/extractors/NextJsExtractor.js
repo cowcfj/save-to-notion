@@ -29,7 +29,7 @@ const PAYLOAD_PAGEPROPS_PATHS = [
 ];
 
 const ARTICLE_METADATA_PATHS = {
-  title: ['title', 'promo.headlines.seoHeadline'],
+  title: ['title', 'contentMeta.title', 'contentMeta.seoMeta.title', 'promo.headlines.seoHeadline'],
   excerpt: ['excerpt', 'description', 'summary'],
   byline: ['byline', 'author.name', 'author'],
 };
@@ -528,7 +528,10 @@ export const NextJsExtractor = {
     const blocks = this._processArticleContent(articleData);
 
     // 品質門檻：blocks 數量不足代表格式可能不相容，回退到標準提取
-    if (blocks.length < NEXTJS_CONFIG.MIN_VALID_BLOCKS) {
+    if (
+      blocks.length < NEXTJS_CONFIG.MIN_VALID_BLOCKS &&
+      !this._isShortYahooBodyBlocksFallback(articleData, blocks)
+    ) {
       Logger.info(
         `結構化提取品質不足 (${blocks.length}/${NEXTJS_CONFIG.MIN_VALID_BLOCKS} blocks)，回退到標準提取`,
         { action, source: extractionSource }
@@ -720,10 +723,6 @@ export const NextJsExtractor = {
   _processArticleContent(articleData) {
     let rawBlocks = [...this._getStructuredContentBlocks(articleData)];
 
-    if (rawBlocks.length === 0) {
-      rawBlocks = normalizeYahooBodyBlocks(articleData.bodyBlocks);
-    }
-
     // [BBC] 偵測 BBC {type, model} 巢狀格式，使用專用轉換器
     if (this._shouldUseBbcConverter(rawBlocks)) {
       return this._convertBbcBlocks(rawBlocks);
@@ -731,6 +730,10 @@ export const NextJsExtractor = {
 
     if (this._shouldUseStoryAtomsFallback(articleData, rawBlocks)) {
       return this._convertStoryAtoms(articleData.storyAtoms);
+    }
+
+    if (rawBlocks.length === 0) {
+      rawBlocks = normalizeYahooBodyBlocks(articleData.bodyBlocks);
     }
 
     if (rawBlocks.length === 0) {
@@ -759,6 +762,24 @@ export const NextJsExtractor = {
       return false;
     }
     return this._hasStoryAtoms(articleData);
+  },
+
+  /**
+   * 檢查是否為有效的短篇 Yahoo bodyBlocks 內容（不因低於 MIN_VALID_BLOCKS 而放棄）
+   *
+   * @param {object} articleData
+   * @param {Array} blocks
+   * @returns {boolean}
+   */
+  _isShortYahooBodyBlocksFallback(articleData, blocks) {
+    if (
+      blocks.length === 0 ||
+      this._getStructuredContentBlocks(articleData).length > 0 ||
+      this._hasStoryAtoms(articleData)
+    ) {
+      return false;
+    }
+    return normalizeYahooBodyBlocks(articleData.bodyBlocks).length > 0;
   },
 
   /**

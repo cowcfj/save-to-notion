@@ -717,6 +717,7 @@ describe('NextJsExtractor', () => {
 
       expect(result).not.toBeNull();
       expect(result.type).toBe('nextjs');
+      expect(result.metadata.title).toBe('Yahoo bodyBlocks fixture');
       expect(result.blocks.map(block => block.type)).toEqual([
         'paragraph',
         'image',
@@ -730,6 +731,61 @@ describe('NextJsExtractor', () => {
       expect(result.blocks[1].image.caption[0].text.content).toBe('Yahoo fixture image caption');
       expect(JSON.stringify(result.blocks)).not.toContain('RECOMMENDATION_ONLY_SENTINEL');
       expect(JSON.stringify(result.blocks)).not.toContain('MODULE_DECOY_SENTINEL');
+    });
+
+    it('allows a valid short Yahoo bodyBlocks article when no complete candidate exists', () => {
+      const shortArticle = {
+        pageData: {
+          pageState: {
+            article: {
+              data: {
+                contentMeta: { title: 'Short Yahoo article' },
+                bodyBlocks: [
+                  {
+                    type: 'paragraph',
+                    content: [{ type: 'text', text: 'Short article body.' }],
+                  },
+                ],
+              },
+            },
+          },
+        },
+      };
+      mockDoc.querySelector.mockReturnValue({ textContent: JSON.stringify(shortArticle) });
+      mockDoc.querySelectorAll.mockReturnValue([]);
+
+      const result = NextJsExtractor.extract(mockDoc);
+
+      expect(result).not.toBeNull();
+      expect(result.metadata.title).toBe('Short Yahoo article');
+      expect(result.blocks).toHaveLength(1);
+    });
+
+    it('extracts metadata title from Yahoo contentMeta.seoMeta.title', () => {
+      const seoTitleArticle = {
+        pageData: {
+          pageState: {
+            article: {
+              data: {
+                contentMeta: { seoMeta: { title: 'Yahoo SEO title' } },
+                bodyBlocks: [
+                  {
+                    type: 'paragraph',
+                    content: [{ type: 'text', text: 'Paragraph with SEO title.' }],
+                  },
+                ],
+              },
+            },
+          },
+        },
+      };
+      mockDoc.querySelector.mockReturnValue({ textContent: JSON.stringify(seoTitleArticle) });
+      mockDoc.querySelectorAll.mockReturnValue([]);
+
+      const result = NextJsExtractor.extract(mockDoc);
+
+      expect(result).not.toBeNull();
+      expect(result.metadata.title).toBe('Yahoo SEO title');
     });
 
     it('should ignore malformed RSC chunks but extract from valid ones in same script', () => {

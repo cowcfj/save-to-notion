@@ -191,11 +191,24 @@ describe('NextJsDataResolver Yahoo bodyBlocks candidates', () => {
     const rscItems = Array.from({ length: 21 }, (_, index) => ({ noise: index }));
     rscItems[0] = {
       module: {
-        bodyBlocks: [
-          { type: 'paragraph', content: [{ type: 'text', text: 'MODULE_DECOY_SENTINEL one.' }] },
-          { type: 'paragraph', content: [{ type: 'text', text: 'MODULE_DECOY_SENTINEL two.' }] },
-          { type: 'paragraph', content: [{ type: 'text', text: 'MODULE_DECOY_SENTINEL three.' }] },
-        ],
+        article: {
+          data: {
+            bodyBlocks: [
+              {
+                type: 'paragraph',
+                content: [{ type: 'text', text: 'MODULE_DECOY_SENTINEL one.' }],
+              },
+              {
+                type: 'paragraph',
+                content: [{ type: 'text', text: 'MODULE_DECOY_SENTINEL two.' }],
+              },
+              {
+                type: 'paragraph',
+                content: [{ type: 'text', text: 'MODULE_DECOY_SENTINEL three.' }],
+              },
+            ],
+          },
+        },
       },
     };
     rscItems[20] = {
@@ -230,9 +243,18 @@ describe('NextJsDataResolver Yahoo bodyBlocks candidates', () => {
 
   it('does not search beyond the Yahoo bodyBlocks depth limit', () => {
     let nested = {
-      bodyBlocks: yahooBodyBlocksFixture.articleData.pageData.pageState.article.data.bodyBlocks,
+      pageData: {
+        pageState: {
+          article: {
+            data: {
+              bodyBlocks:
+                yahooBodyBlocksFixture.articleData.pageData.pageState.article.data.bodyBlocks,
+            },
+          },
+        },
+      },
     };
-    for (let depth = 0; depth < 13; depth += 1) {
+    for (let depth = 0; depth < 7; depth += 1) {
       nested = { nested };
     }
 
@@ -241,18 +263,118 @@ describe('NextJsDataResolver Yahoo bodyBlocks candidates', () => {
     ).toBeNull();
   });
 
+  it('finds a valid Yahoo bodyBlocks owner at the depth limit', () => {
+    let nested = {
+      pageData: {
+        pageState: {
+          article: {
+            data: {
+              bodyBlocks:
+                yahooBodyBlocksFixture.articleData.pageData.pageState.article.data.bodyBlocks,
+            },
+          },
+        },
+      },
+    };
+    for (let depth = 0; depth < 6; depth += 1) {
+      nested = { nested };
+    }
+
+    expect(NextJsDataResolver.findArticleData({ appRouterFragments: [nested] })).toEqual(
+      expect.objectContaining({
+        bodyBlocks: expect.any(Array),
+      })
+    );
+  });
+
   it('does not search excluded recommendation subtrees', () => {
     const data = {
       appRouterFragments: [
         {
           recommendedContentsResp: {
-            nested: yahooBodyBlocksFixture.articleData.pageData.pageState.article.data,
+            pageData: {
+              pageState: {
+                article: {
+                  data: yahooBodyBlocksFixture.articleData.pageData.pageState.article.data,
+                },
+              },
+            },
           },
         },
       ],
     };
 
     expect(NextJsDataResolver.findArticleData(data, { earlyStop: true })).toBeNull();
+  });
+
+  it('does not recurse indefinitely through cyclic RSC objects', () => {
+    const cyclic = {};
+    cyclic.self = cyclic;
+
+    expect(NextJsDataResolver.findArticleData({ appRouterFragments: [cyclic] })).toBeNull();
+  });
+
+  it('ignores bodyBlocks on generic known candidate paths', () => {
+    const decoyKnownPath = {
+      props: {
+        pageProps: {
+          pageData: {
+            bodyBlocks: [
+              { type: 'paragraph', content: [{ type: 'text', text: 'KNOWN_PATH_DECOY one.' }] },
+              { type: 'paragraph', content: [{ type: 'text', text: 'KNOWN_PATH_DECOY two.' }] },
+              { type: 'paragraph', content: [{ type: 'text', text: 'KNOWN_PATH_DECOY three.' }] },
+            ],
+          },
+        },
+      },
+    };
+
+    expect(
+      NextJsDataResolver.findArticleData(
+        { appRouterFragments: [decoyKnownPath, yahooBodyBlocksFixture.articleData] },
+        { earlyStop: true }
+      )
+    ).toBe(yahooBodyBlocksFixture.articleData.pageData.pageState.article.data);
+  });
+
+  it('prefers scoped Yahoo article data before an earlier generic heuristic decoy', () => {
+    const heuristicDecoy = {
+      widget: {
+        title: 'Heuristic decoy',
+        paragraphs: ['Decoy paragraph'],
+      },
+    };
+
+    expect(
+      NextJsDataResolver.findArticleData({
+        appRouterFragments: [heuristicDecoy, yahooBodyBlocksFixture.articleData],
+      })
+    ).toBe(yahooBodyBlocksFixture.articleData.pageData.pageState.article.data);
+  });
+
+  it('prefers a complete Yahoo bodyBlocks candidate over an earlier short candidate', () => {
+    const shortCandidate = {
+      pageData: {
+        pageState: {
+          article: {
+            data: {
+              bodyBlocks:
+                yahooBodyBlocksFixture.articleData.pageData.pageState.article.data.bodyBlocks.slice(
+                  0,
+                  1
+                ),
+            },
+          },
+        },
+      },
+    };
+    const fullCandidate = yahooBodyBlocksFixture.articleData;
+
+    expect(
+      NextJsDataResolver.findArticleData({
+        appRouterFragments: [shortCandidate, fullCandidate],
+      })
+    ).toBe(fullCandidate.pageData.pageState.article.data);
   });
 
   it.each([

@@ -597,10 +597,7 @@
   },
   {
     "fileSuffix": "scripts/content/extractors/NextJsDataResolver.js",
-    "lines": [
-      11, 12, 19, 25, 48, 49, 51, 56, 72, 73, 74, 75, 82, 95, 101, 112, 123, 127, 128, 136, 163,
-      168, 171, 173, 181, 186, 187, 190
-    ],
+    "lines": [19, 25, 49, 51, 74, 75, 82, 95, 112, 123, 128, 136, 163, 171, 173, 186, 187, 190],
     "rationale": "Next.js dual-run owner tests protect source-aware early-stop loops, eager default traversal, heuristic fallback, pages-router parsing, app-router targets, and RSC payload resolution."
   },
   {

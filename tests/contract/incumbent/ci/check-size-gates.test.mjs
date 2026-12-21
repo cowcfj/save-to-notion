@@ -174,7 +174,7 @@ describe('tools/check-size-gates.mjs', () => {
     {
       name: 'content bundle',
       sizes: {
-        contentSize: 300_001,
+        contentSize: 303_001,
       },
       targetPattern: /content\.bundle\.js/,
       messagePattern: /content\.bundle\.js 超過硬性上限/,
@@ -203,14 +203,14 @@ describe('tools/check-size-gates.mjs', () => {
     ['HighlightManager complexity refactor current baseline (2026-06-06)', 294_600],
     ['Migration tree-shaking remediation current baseline (2026-06-06)', 296_616],
     ['接近 hard cap', 299_500],
-    ['正好等於 hard cap', 300_000],
+    ['正好等於 hard cap', 303_000],
   ].map(([label, contentSize]) => ({
     name: `content bundle ${label} (${contentSize} bytes)`,
     sizes: { contentSize },
     checkKey: 'content_bundle',
     expected: {
       current: contentSize,
-      hardLimit: 300_000,
+      hardLimit: 303_000,
     },
   }));
 

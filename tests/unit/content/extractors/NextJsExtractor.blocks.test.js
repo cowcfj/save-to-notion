@@ -40,6 +40,54 @@ describe('YahooBodyBlocksConverter', () => {
     ]);
   });
 
+  it('escapes paragraph text before the shared HTML stripper parses it', () => {
+    const source = [
+      {
+        type: 'paragraph',
+        content: [{ type: 'text', text: '<Button> &amp; <script>alert(1)</script>' }],
+      },
+    ];
+
+    expect(normalizeYahooBodyBlocks(source)).toEqual([
+      {
+        blockType: 'paragraph',
+        text: '&lt;Button&gt; &amp;amp; &lt;script&gt;alert(1)&lt;/script&gt;',
+      },
+    ]);
+    expect(NextJsExtractor.convertBlocks(normalizeYahooBodyBlocks(source))).toEqual([
+      expect.objectContaining({
+        type: 'paragraph',
+        paragraph: {
+          rich_text: [
+            { type: 'text', text: { content: '<Button> &amp; <script>alert(1)</script>' } },
+          ],
+        },
+      }),
+    ]);
+  });
+
+  it('keeps storyAtoms ahead of partial Yahoo bodyBlocks', () => {
+    const blocks = NextJsExtractor._processArticleContent({
+      bodyBlocks: [
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: 'PARTIAL_BODY_BLOCK_SENTINEL' }],
+        },
+      ],
+      storyAtoms: [
+        { type: 'text', content: '<p>Complete story atom one.</p>', tagName: 'p' },
+        { type: 'text', content: '<p>Complete story atom two.</p>', tagName: 'p' },
+        { type: 'text', content: '<p>Complete story atom three.</p>', tagName: 'p' },
+      ],
+    });
+
+    expect(blocks.map(block => block.paragraph.rich_text[0].text.content)).toEqual([
+      'Complete story atom one.',
+      'Complete story atom two.',
+      'Complete story atom three.',
+    ]);
+  });
+
   it.each([
     ['original', { original: { url: 'https://example.com/original.jpg' } }, 'original'],
     ['lightbox', { lightbox: { url: 'https://example.com/lightbox.jpg' } }, 'lightbox'],
