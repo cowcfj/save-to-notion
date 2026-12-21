@@ -1,5 +1,8 @@
 import Logger from '../../utils/Logger.js';
 import { NEXTJS_CONFIG } from '../../config/shared/content.js';
+import { normalizeYahooBodyBlocks } from './blocks/YahooBodyBlocksConverter.js';
+
+const YAHOO_BODY_BLOCKS_SEARCH_MAX_DEPTH = 12;
 
 /**
  * 搜尋文章候選；只有已解析的 JSON 來源可明確啟用早停。
@@ -22,7 +25,41 @@ export function findArticleData(data, options = {}) {
   }
 
   Logger.log('NextJsExtractor: 使用啟發式搜索');
-  return heuristicSearch(data);
+  const heuristicResult = heuristicSearch(data);
+  if (heuristicResult) {
+    return heuristicResult;
+  }
+
+  const yahooArticle = findYahooBodyBlocksArticle(data);
+  if (yahooArticle) {
+    Logger.log('NextJsExtractor: 使用深層 Yahoo bodyBlocks');
+    return yahooArticle;
+  }
+
+  return null;
+}
+
+function findYahooBodyBlocksArticle(root, depth = 0) {
+  if (depth > YAHOO_BODY_BLOCKS_SEARCH_MAX_DEPTH || !isObjectLike(root)) {
+    return null;
+  }
+
+  if (normalizeYahooBodyBlocks(root.bodyBlocks).length > 0) {
+    return root;
+  }
+
+  for (const [key, value] of Object.entries(root)) {
+    if (shouldSkipKey(key)) {
+      continue;
+    }
+
+    const result = findYahooBodyBlocksArticle(value, depth + 1);
+    if (result) {
+      return result;
+    }
+  }
+
+  return null;
 }
 
 function resultHasUsableContent(result) {
@@ -37,6 +74,7 @@ function resultHasUsableContent(result) {
     () => typeof result.body === 'string',
     () => typeof result.markup === 'string',
     () => Array.isArray(result.storyAtoms),
+    () => normalizeYahooBodyBlocks(result.bodyBlocks).length > 0,
   ];
 
   return detectors.some(detect => detect());
@@ -431,6 +469,9 @@ function scoreSpecialCmsFields(node) {
   if (hasStoryAtoms(node)) {
     score += 60;
   }
+  if (hasYahooBodyBlocks(node)) {
+    score += 40;
+  }
   return score;
 }
 
@@ -444,6 +485,10 @@ function hasMarkup(node) {
 
 function hasStoryAtoms(node) {
   return Array.isArray(node.storyAtoms) && node.storyAtoms.length > 0;
+}
+
+function hasYahooBodyBlocks(node) {
+  return normalizeYahooBodyBlocks(node.bodyBlocks).length > 0;
 }
 
 export function getValueByPath(obj, path) {

@@ -8,6 +8,7 @@ import { sanitizeUrlForLogging } from '../../../../scripts/utils/LogSanitizer.js
 import { NextJsExtractor } from '../../../../scripts/content/extractors/NextJsExtractor.js';
 import { NEXTJS_CONFIG } from '../../../../scripts/config/shared/content.js';
 import yahooNewsRscFixture from '../../../fixtures/json/nextjs-rsc-yahoo-news.json';
+import yahooBodyBlocksFixture from '../../../fixtures/json/nextjs-rsc-yahoo-body-blocks.json';
 
 const DEFAULT_ORIGIN = 'https://example.com';
 const DEFAULT_NEXT_DATA_BUILD_ID = 'build123';
@@ -679,6 +680,43 @@ describe('NextJsExtractor', () => {
       expect(result.blocks[0].paragraph.rich_text[0].text.content).toBe('This is paragraph 1.');
       expect(result.blocks[1].type).toBe('image');
       expect(result.blocks[1].image.external.url).toBe('https://example.com/test.jpg');
+    });
+
+    it('extracts Yahoo bodyBlocks from nested App Router data without recommendation blocks', () => {
+      const rscItems = Array.from({ length: 21 }, (_, index) => ({ noise: index }));
+      rscItems[20] = {
+        children: [null, null, null, yahooBodyBlocksFixture.articleData],
+      };
+      const fragment = {
+        _rscItems: rscItems,
+        ...yahooBodyBlocksFixture.recommendationData,
+      };
+      mockDoc.querySelector.mockReturnValue(null);
+      mockDoc.querySelectorAll.mockReturnValue([
+        {
+          textContent: `self.__next_f.push(${JSON.stringify([
+            1,
+            `1:${JSON.stringify(fragment)}\n`,
+          ])})`,
+        },
+      ]);
+
+      const result = NextJsExtractor.extract(mockDoc);
+
+      expect(result).not.toBeNull();
+      expect(result.type).toBe('nextjs');
+      expect(result.blocks.map(block => block.type)).toEqual([
+        'paragraph',
+        'image',
+        'paragraph',
+        'paragraph',
+      ]);
+      expect(result.blocks[0].paragraph.rich_text[0].text.content).toBe(
+        'Yahoo body paragraph one.'
+      );
+      expect(result.blocks[1].image.external.url).toBe('https://example.com/yahoo-resized.jpg');
+      expect(result.blocks[1].image.caption[0].text.content).toBe('Yahoo fixture image caption');
+      expect(JSON.stringify(result.blocks)).not.toContain('RECOMMENDATION_ONLY_SENTINEL');
     });
 
     it('should ignore malformed RSC chunks but extract from valid ones in same script', () => {

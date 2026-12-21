@@ -15,6 +15,7 @@ import { sanitizeUrlForLogging } from '../../utils/LogSanitizer.js';
 import * as BbcBlockConverter from './blocks/BbcBlockConverter.js';
 import * as NextJsDataResolver from './NextJsDataResolver.js';
 import * as StoryAtomsConverter from './blocks/StoryAtomsConverter.js';
+import { normalizeYahooBodyBlocks } from './blocks/YahooBodyBlocksConverter.js';
 
 const PAGES_ROUTER = 'pages-router';
 const APP_ROUTER = 'app-router';
@@ -717,7 +718,11 @@ export const NextJsExtractor = {
    * @returns {Array} blocks
    */
   _processArticleContent(articleData) {
-    const rawBlocks = [...this._getStructuredContentBlocks(articleData)];
+    let rawBlocks = [...this._getStructuredContentBlocks(articleData)];
+
+    if (rawBlocks.length === 0) {
+      rawBlocks = normalizeYahooBodyBlocks(articleData.bodyBlocks);
+    }
 
     // [BBC] 偵測 BBC {type, model} 巢狀格式，使用專用轉換器
     if (this._shouldUseBbcConverter(rawBlocks)) {

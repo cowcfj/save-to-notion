@@ -5,7 +5,73 @@
 import { vi } from 'vitest';
 import Logger from '../../../../scripts/utils/Logger.js';
 import { NextJsExtractor } from '../../../../scripts/content/extractors/NextJsExtractor.js';
+import { normalizeYahooBodyBlocks } from '../../../../scripts/content/extractors/blocks/YahooBodyBlocksConverter.js';
 import bbcNewsBlocksFixture from '../../../fixtures/json/bbc-news-blocks.json';
+
+describe('YahooBodyBlocksConverter', () => {
+  it('normalizes paragraph text in source order and provider image fields', () => {
+    const source = [
+      {
+        type: 'paragraph',
+        content: [
+          { type: 'text', text: 'First ' },
+          { type: 'image', text: 'ignored' },
+          { type: 'text', text: 'paragraph.' },
+        ],
+      },
+      {
+        type: 'providerImage',
+        transformed: {
+          caption: 'Image caption',
+          size: {
+            resized: { url: 'https://example.com/resized.jpg' },
+            original: { url: 'https://example.com/original.jpg' },
+          },
+        },
+      },
+    ];
+
+    expect(normalizeYahooBodyBlocks(source)).toEqual([
+      { blockType: 'paragraph', text: 'First paragraph.' },
+      {
+        blockType: 'image',
+        image: { url: 'https://example.com/resized.jpg', caption: 'Image caption' },
+      },
+    ]);
+  });
+
+  it.each([
+    ['original', { original: { url: 'https://example.com/original.jpg' } }, 'original'],
+    ['lightbox', { lightbox: { url: 'https://example.com/lightbox.jpg' } }, 'lightbox'],
+  ])('falls back to the %s provider image URL', (_label, size, expected) => {
+    expect(normalizeYahooBodyBlocks([{ type: 'providerImage', transformed: { size } }])).toEqual([
+      {
+        blockType: 'image',
+        image: { url: `https://example.com/${expected}.jpg`, caption: '' },
+      },
+    ]);
+  });
+
+  it('skips unsupported and malformed blocks without mutating source data', () => {
+    const paragraph = Object.freeze({
+      type: 'paragraph',
+      content: Object.freeze([Object.freeze({ type: 'text', text: 'Kept text.' })]),
+    });
+    const source = Object.freeze([
+      paragraph,
+      null,
+      'invalid',
+      Object.freeze({ type: 'paragraph', content: 'invalid' }),
+      Object.freeze({ type: 'providerImage', transformed: { size: {} } }),
+      Object.freeze({ type: 'recommendation', text: 'must not be guessed as paragraph' }),
+    ]);
+
+    expect(normalizeYahooBodyBlocks(source)).toEqual([
+      { blockType: 'paragraph', text: 'Kept text.' },
+    ]);
+    expect(paragraph.content[0].text).toBe('Kept text.');
+  });
+});
 
 describe('NextJsExtractor Block Conversion', () => {
   let mockDoc;
