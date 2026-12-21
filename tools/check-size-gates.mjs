@@ -10,10 +10,10 @@ const BUDGETS = Object.freeze({
       label: 'content.bundle.js',
       type: 'file',
       relPath: 'dist/content.bundle.js',
-      // 2026-06-06 content extraction refactor plus OPTIONS copy moved the content
-      // baseline to ~296.6KB. Keep ~3.4KB headroom while delta gate still guards
-      // single-PR growth.
-      hardLimit: 300_000,
+      // 2026-12-21 Yahoo bodyBlocks structured extraction moved the content
+      // baseline to ~300.9KB. Keep ~2.1KB headroom while delta gate still
+      // guards single-PR growth.
+      hardLimit: 303_000,
       deltaLimit: 30_000,
     },
     {
