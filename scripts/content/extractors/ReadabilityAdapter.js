@@ -232,7 +232,7 @@ function expandCollapsedClassElements(expanded) {
  * @param {Array} expanded - 用於記錄已展開元素的陣列
  */
 function revealHiddenContentElements(expanded) {
-  const elements = document.querySelectorAll('[style*="display" i], [hidden]');
+  const elements = safeQueryElements(document, '[style*="display" i], [hidden]');
 
   for (const el of elements) {
     const style = el.getAttribute('style') || '';
