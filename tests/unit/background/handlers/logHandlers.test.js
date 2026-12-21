@@ -1,27 +1,13 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
+import loggerMockHelpers from '../../../helpers/loggerMock.cjs';
+
+const { createLoggerMock } = loggerMockHelpers;
 
 let createLogHandlers;
-
-function createLoggerMock(overrides = {}) {
-  return {
-    debugEnabled: false,
-    success: jest.fn(),
-    start: jest.fn(),
-    ready: jest.fn(),
-    info: jest.fn(),
-    debug: jest.fn(),
-    log: jest.fn(),
-    warn: jest.fn(),
-    error: jest.fn(),
-    getBuffer: jest.fn(() => []),
-    addLogToBuffer: jest.fn(),
-    ...overrides,
-  };
-}
 
 function parseArgsToContext(args) {
   if (!Array.isArray(args) || args.length === 0) {
@@ -46,20 +32,15 @@ const mockLoggerModule = {
 const mockLogExporterModule = {
   __esModule: true,
   LogExporter: {
-    exportLogs: jest.fn(),
+    exportLogs: vi.fn(),
   },
 };
 
 const Logger = mockLoggerModule.default;
 const { LogExporter } = mockLogExporterModule;
 
-if (process.env.NODE_OPTIONS?.includes('--experimental-vm-modules')) {
-  jest.unstable_mockModule('../../../../scripts/utils/Logger.js', () => mockLoggerModule);
-  jest.unstable_mockModule('../../../../scripts/utils/LogExporter.js', () => mockLogExporterModule);
-} else {
-  jest.mock('../../../../scripts/utils/Logger.js', () => mockLoggerModule);
-  jest.mock('../../../../scripts/utils/LogExporter.js', () => mockLogExporterModule);
-}
+vi.doMock('../../../../scripts/utils/Logger.js', () => mockLoggerModule);
+vi.doMock('../../../../scripts/utils/LogExporter.js', () => mockLogExporterModule);
 
 beforeAll(async () => {
   ({ createLogHandlers } = await import('../../../../scripts/background/handlers/logHandlers.js'));
@@ -69,7 +50,7 @@ describe('logHandlers', () => {
   let handlers = null;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     globalThis.chrome = {
       runtime: {
         id: 'mock-extension-id',
@@ -84,7 +65,7 @@ describe('logHandlers', () => {
 
   describe('Security Checks', () => {
     test('exportDebugLogs 應拒絕外部請求', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const sender = { id: 'wrong-id' };
       handlers.exportDebugLogs({}, sender, sendResponse);
       expect(sendResponse).toHaveBeenCalledWith(
@@ -93,7 +74,7 @@ describe('logHandlers', () => {
     });
 
     test('devLogSink 應拒絕非法請求', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const sender = { id: 'other-id', url: 'https://evil.com' };
       handlers.devLogSink({}, sender, sendResponse);
       expect(sendResponse).toHaveBeenCalledWith(
@@ -102,7 +83,7 @@ describe('logHandlers', () => {
     });
 
     test('devLogSinkBatch 應拒絕外部請求', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const sender = { id: 'wrong-id' };
       handlers.devLogSinkBatch({}, sender, sendResponse);
       expect(sendResponse).toHaveBeenCalledWith(
@@ -111,7 +92,7 @@ describe('logHandlers', () => {
     });
 
     test('devLogSink 應允許來自內部或 Content Script 的請求', () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const internalSender = {
         id: 'mock-extension-id',
         url: 'chrome-extension://mock-extension-id/popup.html',
@@ -132,7 +113,7 @@ describe('logHandlers', () => {
     });
 
     test('devLogSinkBatch 應允許來自 Content Script 的請求並處理批量日誌', () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const csSender = {
         id: 'mock-extension-id',
         tab: { id: 1 },
@@ -179,7 +160,7 @@ describe('logHandlers', () => {
     });
 
     test('devLogSinkBatch 處理無效的 logs 格式應返回錯誤', () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const internalSender = { id: 'mock-extension-id' };
 
       // logs 不是 array
@@ -188,7 +169,7 @@ describe('logHandlers', () => {
     });
 
     test('devLogSinkBatch 發生內部錯誤時應靜默失敗', () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const internalSender = { id: 'mock-extension-id' };
 
       // 強制 addLogToBuffer 拋出異常
@@ -219,7 +200,7 @@ describe('logHandlers', () => {
       expectedSource,
       excludedRawSource,
     }) => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       handlers[handlerName](message, sender, sendResponse);
 
@@ -233,7 +214,7 @@ describe('logHandlers', () => {
     };
 
     test('exportDebugLogs 應在合法請求時調用 Exporter', () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const sender = { id: 'mock-extension-id' };
       LogExporter.exportLogs.mockReturnValue({ logs: [] });
 
@@ -244,7 +225,7 @@ describe('logHandlers', () => {
     });
 
     test('exportDebugLogs 應接受 txt 格式並回傳可下載內容', () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const sender = { id: 'mock-extension-id' };
       const txtExport = {
         filename: 'logs.txt',
@@ -264,7 +245,7 @@ describe('logHandlers', () => {
     });
 
     test('exportDebugLogs 在 Exporter 拋出錯誤時應回傳錯誤格式', () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const sender = { id: 'mock-extension-id' };
 
       // 確保回傳一個自定義的 error.type 讓覆蓋率走 default || INTERNAL
@@ -285,7 +266,7 @@ describe('logHandlers', () => {
     });
 
     test('devLogSink 應正確解析多個參數的陣列為 context 與 details', () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const csSender = { id: 'mock-extension-id', tab: { id: 1 }, url: 'http://test.com' };
 
       handlers.devLogSink(
@@ -307,7 +288,7 @@ describe('logHandlers', () => {
     });
 
     test('devLogSink 在 Logger.addLogToBuffer 拋出錯誤時應靜默失敗', () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const csSender = { id: 'mock-extension-id', tab: { id: 1 }, url: 'http://test.com' };
 
       Logger.addLogToBuffer.mockImplementationOnce(() => {
@@ -319,7 +300,7 @@ describe('logHandlers', () => {
     });
 
     test('devLogSinkBatch 應截斷超過 MAX_BATCH_SIZE (20) 的批次', () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const internalSender = { id: 'mock-extension-id' };
 
       const logs = Array.from({ length: 25 }, (_, i) => ({
@@ -335,7 +316,7 @@ describe('logHandlers', () => {
     });
 
     test('exportDebugLogs 在錯誤沒有自定義 type 時應回傳 INTERNAL 作為 errorType', () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const sender = { id: 'mock-extension-id' };
 
       LogExporter.exportLogs.mockImplementationOnce(() => {
@@ -353,7 +334,7 @@ describe('logHandlers', () => {
     });
 
     test('devLogSink 在 sender 沒有 url 時應使用 unknown_external 作為 source', () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const senderWithoutUrl = { id: 'mock-extension-id' };
 
       handlers.devLogSink(
@@ -369,7 +350,7 @@ describe('logHandlers', () => {
     });
 
     test('devLogSinkBatch 在 sender 沒有 url 時應使用 unknown_external 作為 source', () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const senderWithoutUrl = { id: 'mock-extension-id' };
 
       handlers.devLogSinkBatch(

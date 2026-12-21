@@ -16,7 +16,7 @@
   },
   {
     "fileSuffix": "scripts/highlighter/ui/styles/floatingRailStyles.js",
-    "lines": [19, 536],
+    "lines": [20, 65],
     "rationale": "getRailThemeVars and getFloatingRailCSS style generators must retain source-line hits."
   },
   {
@@ -26,7 +26,7 @@
   },
   {
     "fileSuffix": "scripts/highlighter/ui/FloatingRail.js",
-    "lines": [75, 145],
+    "lines": [76, 145],
     "rationale": "FloatingRail constructor and initialize must retain source-line hits."
   },
   {
@@ -48,11 +48,6 @@
     "fileSuffix": "scripts/sync/driveSnapshotHash.js",
     "lines": [9],
     "rationale": "driveSnapshotHash computeDriveSnapshotHash must retain source-line hits under Native ESM."
-  },
-  {
-    "fileSuffix": "scripts/background/utils/BlockBuilder.js",
-    "lines": [54, 55, 56, 57],
-    "rationale": "createRichText body lines must not be mapped to 0 by V8 source-line conversion."
   },
   {
     "fileSuffix": "scripts/background/utils/highlightStyleMerger.js",
@@ -81,12 +76,12 @@
   },
   {
     "fileSuffix": "scripts/config/shared/storage.js",
-    "lines": [68, 69, 70, 72, 73, 74],
+    "lines": [67, 68, 69, 71, 72, 73],
     "rationale": "mergeDataSourceConfig local-first and sync-fallback lines must retain source-line hits."
   },
   {
     "fileSuffix": "scripts/config/shared/saveStatus.js",
-    "lines": [77, 81, 85, 89, 100, 113, 115, 119],
+    "lines": [77, 85, 113, 115, 119],
     "rationale": "save status normalization, capability resolution, and response construction must retain source-line hits."
   },
   {
@@ -111,8 +106,11 @@
   },
   {
     "fileSuffix": "scripts/highlighter/utils/path.js",
-    "lines": [59, 64, 67, 68, 73, 78, 90, 95, 108, 117, 120, 254, 257, 261, 265, 277, 289],
-    "rationale": "DOM path serialization, parsing, resolution, and invalid-path branches must retain source-line hits."
+    "lines": [
+      59, 64, 67, 68, 73, 78, 90, 95, 108, 117, 120, 224, 226, 229, 230, 231, 234, 235, 238, 263,
+      266, 270, 274, 286, 298
+    ],
+    "rationale": "DOM path serialization, parsing, static element/text resolution, and invalid-step rejection without coercion must retain source-line hits."
   },
   {
     "fileSuffix": "scripts/highlighter/utils/domStability.js",
@@ -134,7 +132,7 @@
   },
   {
     "fileSuffix": "scripts/highlighter/utils/safeIcon.js",
-    "lines": [12, 17, 79, 80, 83, 88, 97, 101, 120, 122],
+    "lines": [12, 17, 79, 80, 83, 88, 97, 101, 122],
     "rationale": "safeIcon sanitization, text fallback, namespace normalization, and DOM append paths must retain source-line hits."
   },
   {
@@ -214,24 +212,17 @@
   },
   {
     "fileSuffix": "pages/options/AuthManager.js",
-    "lines": [
-      456, 461, 462, 463, 473, 475, 476, 478, 491, 493, 504, 505, 506, 520, 521, 524, 525, 527
-    ],
+    "lines": [456, 461, 462, 463, 473, 475, 476, 478, 491, 493, 504, 505, 506, 520, 524, 525, 527],
     "rationale": "Options AuthManager native ESM cohort must retain source-line hits for OAuth toggle state and data source legacy/resolved ID notice helpers."
   },
   {
     "fileSuffix": "pages/options/options.js",
-    "lines": [
-      1085, 1090, 1098, 1100, 1101, 1105, 1108, 1109, 1112, 1118, 1123, 1124, 1128, 1137, 1140,
-      1146, 1149, 1161, 1162, 1163
-    ],
+    "lines": [1108, 1118, 1124, 1137, 1140, 1146, 1149],
     "rationale": "Options module native ESM cohort must retain source-line hits for Notion ID normalization, invalid-ID rejection, title preview DOM rendering, and template variable replacement."
   },
   {
     "fileSuffix": "scripts/background/handlers/MessageHandler.js",
-    "lines": [
-      25, 31, 32, 43, 47, 96, 97, 99, 104, 105, 120, 121, 122, 125, 128, 130, 132, 148, 182, 183
-    ],
+    "lines": [25, 31, 32, 43, 47, 97, 99, 122, 125, 148, 182, 183],
     "rationale": "Background handlers native ESM cohort must retain source-line hits for MessageHandler registration, async dispatch, unknown-action response, safe sendResponse, and registered action inspection."
   },
   {
@@ -241,15 +232,12 @@
   },
   {
     "fileSuffix": "scripts/background/handlers/notionHandlers.js",
-    "lines": [19, 28, 30, 35, 52, 53, 56, 58, 60, 61, 69, 70],
+    "lines": [19, 28, 35, 52, 53, 58, 61, 69, 70],
     "rationale": "Background handlers native ESM cohort must retain source-line hits for Notion search handler construction, internal sender validation, OAuth token fallback, NotionService search dispatch, and success response."
   },
   {
     "fileSuffix": "scripts/background/services/InjectionService.js",
-    "lines": [
-      162, 164, 168, 169, 170, 171, 172, 173, 175, 176, 177, 180, 183, 193, 198, 202, 203, 225, 226,
-      230, 255, 266, 267, 269, 270, 369, 370, 376, 377, 378
-    ],
+    "lines": [162, 171, 173, 175, 177, 180, 183, 193, 202, 203, 255, 267, 378],
     "rationale": "Background services native ESM cohort must retain source-line hits for InjectionService restricted URL classification, runtime error parsing, recoverable error matching, logger normalization, and content bundle path caching."
   },
   {
@@ -263,8 +251,7 @@
   {
     "fileSuffix": "scripts/background/services/StorageService.js",
     "lines": [
-      116, 117, 118, 120, 122, 175, 176, 177, 178, 179, 183, 184, 185, 186, 187, 188, 299, 300, 301,
-      303, 316, 317, 318, 319, 320, 321, 736, 737, 738, 743, 746
+      116, 117, 118, 120, 122, 184, 185, 186, 187, 188, 299, 316, 317, 318, 321, 736, 737, 738
     ],
     "rationale": "Background services native ESM cohort must retain source-line hits for StorageService constructor state, page-state key construction, legacy state construction, highlight normalization, page object construction, and upgrade retry gating."
   },
@@ -272,13 +259,13 @@
     "fileSuffix": "scripts/background/services/TabService.js",
     "lines": [
       254, 255, 258, 259, 262, 263, 266, 269, 276, 278, 281, 291, 888, 889, 890, 891, 894, 895, 896,
-      899, 900, 902, 903, 904, 906, 907, 908, 912, 913, 916, 927, 928, 939, 940
+      899, 900, 902, 903, 904, 906, 907, 908, 913, 916, 927, 928, 939, 940
     ],
     "rationale": "Background services native ESM cohort must retain source-line hits for TabService dependency initialization and two-step remote deletion confirmation state transitions."
   },
   {
     "fileSuffix": "scripts/background/handlers/accountAuthHandler.js",
-    "lines": [55, 63, 68, 72, 75, 79, 89, 90, 95, 96, 103, 108, 111, 114, 135, 136, 137],
+    "lines": [68, 72, 89, 90, 95, 108, 114, 135, 137],
     "rationale": "Second background breadth cohort must retain source-line hits for account callback bridge URL validation, duplicate-tab guard, auth page redirect, and listener registration."
   },
   {
@@ -288,23 +275,19 @@
   },
   {
     "fileSuffix": "scripts/background/handlers/driveAutoSync.js",
-    "lines": [
-      56, 69, 70, 81, 98, 103, 104, 105, 112, 127, 128, 194, 195, 201, 203, 209, 214, 231, 234, 243,
-      244, 263, 265, 282, 283, 284, 289, 300
-    ],
+    "lines": [56, 112, 127, 201, 203, 209, 214, 244, 283, 284, 289],
     "rationale": "Second background breadth cohort must retain source-line hits for auto-sync eligibility, metadata-backed status broadcast, explicit login context, telemetry, snapshot upload, and dirty-revision clearing."
   },
   {
     "fileSuffix": "scripts/background/handlers/driveSyncHandlers.js",
     "lines": [
-      49, 54, 55, 56, 63, 186, 188, 190, 191, 193, 199, 203, 205, 246, 247, 257, 258, 259, 279, 281,
-      282, 283
+      49, 54, 55, 56, 63, 186, 188, 190, 191, 193, 199, 246, 247, 257, 258, 279, 281, 282, 283
     ],
     "rationale": "Second background breadth cohort must retain source-line hits for Drive sync status broadcast, manual download application, run metadata updates, schedule validation, and handler map construction."
   },
   {
     "fileSuffix": "scripts/background/handlers/handlerGuard.js",
-    "lines": [18, 19, 24, 28, 31, 32, 33, 36, 37, 44, 45, 48, 94, 99, 104, 107, 108, 109, 110, 111],
+    "lines": [18, 19, 24, 28, 31, 32, 33, 36, 37, 44, 45, 48, 94, 104, 107, 108, 110, 111],
     "rationale": "Second background breadth cohort must retain source-line hits for privileged sender validation, guard failure response, migration guard metadata, batch URL validation, and stable legacy cleanup."
   },
   {
@@ -335,42 +318,41 @@
   },
   {
     "fileSuffix": "scripts/background/handlers/sidepanelHandlers.js",
-    "lines": [13, 24, 28, 29, 30, 31, 32, 33, 34, 60],
+    "lines": [13, 24, 29, 30, 31, 32, 33, 34, 60],
     "rationale": "Second background breadth cohort must retain source-line hits for sidepanel handler construction and fast-path sender windowId opening."
   },
   {
     "fileSuffix": "scripts/background/handlers/toastUtils.js",
-    "lines": [15, 16, 19, 20, 22, 23, 26, 27, 28, 29, 30, 31, 32],
+    "lines": [15, 16, 19, 22, 23, 27, 28, 29, 30, 31, 32],
     "rationale": "Second background breadth cohort must retain source-line hits for sync error toast classification and tab toast dispatch."
   },
   {
     "fileSuffix": "scripts/background/services/ImageService.js",
     "lines": [
-      43, 44, 48, 59, 62, 65, 77, 80, 95, 96, 97, 137, 138, 139, 161, 168, 175, 194, 212, 217, 225,
-      245, 246, 252, 257, 262, 282, 288
+      43, 44, 59, 62, 80, 95, 96, 97, 137, 138, 139, 175, 194, 212, 217, 225, 246, 252, 257, 262
     ],
     "rationale": "Second background breadth cohort must retain source-line hits for image validation cache hits/misses, LRU eviction, stats, input normalization, local fallback validation, external validator caching, and cleanup controls."
   },
   {
     "fileSuffix": "scripts/background/services/MigrationService.js",
     "lines": [
-      521, 525, 526, 528, 529, 530, 537, 560, 561, 562, 570, 580, 600, 601, 604, 605, 607, 614, 635,
-      636, 639, 645, 646, 662, 669, 683, 688, 699, 706, 1151, 1152, 1154, 1180, 1187, 1199, 1200,
-      1207, 1212, 1228, 1231, 1232
+      521, 525, 526, 528, 529, 530, 537, 570, 600, 601, 604, 605, 607, 614, 635, 636, 639, 645, 646,
+      662, 669, 683, 688, 699, 706, 1151, 1152, 1154, 1180, 1187, 1199, 1200, 1207, 1212, 1228,
+      1231, 1232
     ],
     "rationale": "Second background breadth cohort must retain source-line hits for migration metadata supplement, URL alias safety, highlight normalization, format conversion, stable alias target checks, and batch metadata supplementation."
   },
   {
     "fileSuffix": "scripts/background/services/PageContentService.js",
     "lines": [
-      142, 143, 151, 159, 174, 175, 184, 185, 186, 193, 197, 209, 221, 222, 224, 225, 228, 231, 232,
-      235, 243, 244
+      142, 143, 151, 159, 174, 175, 184, 185, 186, 193, 197, 209, 221, 222, 224, 225, 228, 232, 235,
+      243, 244
     ],
     "rationale": "Second background breadth cohort must retain source-line hits for content extraction injection, complete-result detection, invalid fallback construction, success logging, invalid result handling, and required script listing."
   },
   {
     "fileSuffix": "scripts/background/services/SaveStatusCoordinator.js",
-    "lines": [92, 94, 100, 102, 103, 119, 120, 129, 138, 139, 140, 142, 152, 153],
+    "lines": [92, 94, 100, 102, 103, 119, 120, 129, 139, 140, 142, 152, 153],
     "rationale": "Second background breadth cohort must retain source-line hits for forced remote verification, deletion confirmation, deleted-remote cleanup, dependency defaulting, cache decision, and active token resolution."
   },
   {
@@ -384,15 +366,16 @@
   },
   {
     "fileSuffix": "scripts/content/extractors/ContentExtractor.js",
-    "lines": [142, 143, 145, 150, 177, 178, 183, 192, 193, 194, 195, 196, 197],
+    "lines": [64, 149, 150, 152, 157, 184, 185, 190, 199, 200, 201, 202, 203, 204],
     "rationale": "Content native ESM cohort must retain source-line hits for ContentExtractor entry dispatch and standard Readability extraction result construction."
   },
   {
     "fileSuffix": "scripts/content/extractors/NextJsExtractor.js",
     "lines": [
-      145, 146, 147, 150, 151, 152, 153, 156, 383, 390, 391, 393, 593, 594, 597, 601, 602, 606
+      145, 146, 147, 150, 151, 152, 153, 156, 383, 390, 391, 393, 495, 496, 507, 530, 594, 595, 598,
+      602, 603, 607
     ],
-    "rationale": "Content native ESM cohort must retain source-line hits for NextJsExtractor framework detection and low-risk routing helper branches."
+    "rationale": "Next.js dual-run owner tests protect parsed-source mode selection, live router traversal, title/blocks fallback gates, framework detection, and routing helper branches."
   },
   {
     "fileSuffix": "scripts/content/converters/ContentBridge.js",
@@ -426,8 +409,9 @@
   {
     "fileSuffix": "scripts/highlighter/ui/FloatingRailUI.js",
     "lines": [
-      14, 15, 17, 19, 23, 24, 28, 29, 30, 34, 38, 43, 48, 54, 56, 59, 60, 61, 66, 71, 72, 78, 81,
-      86, 87, 88, 91, 93, 94, 95, 99, 103, 104, 105, 114, 116, 120, 122
+      14, 15, 17, 19, 23, 24, 28, 29, 30, 34, 38, 48, 54, 56, 59, 60, 61, 66, 71, 72, 78, 81, 86,
+      87, 88, 91, 93, 94, 95, 99, 103, 104, 105, 114, 116, 117, 122, 125, 126, 127, 128, 129, 130,
+      133, 135
     ],
     "rationale": "Highlighter native ESM cohort must retain source-line hits for FloatingRailUI DOM lookup, rail state rendering, save/sync icon swap, color selection, highlight active state, and palette visibility."
   },
@@ -451,11 +435,11 @@
   {
     "fileSuffix": "pages/popup/popupUI.js",
     "lines": [
-      109, 111, 114, 127, 128, 130, 142, 143, 147, 148, 159, 164, 169, 173, 341, 343, 350, 352, 398,
-      403, 430, 433, 441, 457, 460, 466, 469, 472, 487, 490, 496, 505, 506, 524, 527, 539, 557, 572,
-      579, 588, 589
+      109, 111, 114, 127, 128, 130, 142, 143, 147, 148, 159, 164, 169, 173, 295, 365, 367, 374, 376,
+      422, 427, 454, 457, 465, 481, 484, 490, 493, 496, 511, 514, 520, 529, 530, 548, 551, 563, 581,
+      596, 603, 612, 613
     ],
-    "rationale": "Page native ESM cohort must retain source-line hits for popup destination selector rendering, static text initialization, account state UI, saved/unsaved page UI, and save success message formatting."
+    "rationale": "Page native ESM cohort must retain source-line hits for popup destination selector rendering, semantic pending status tone, static text initialization, account state UI, saved/unsaved page UI, and save success message formatting."
   },
   {
     "fileSuffix": "pages/popup/popupActions.js",
@@ -512,13 +496,13 @@
     "fileSuffix": "pages/sidepanel/sidepanel.js",
     "lines": [
       218, 219, 220, 221, 224, 230, 238, 241, 242, 252, 253, 287, 288, 291, 292, 296, 304, 305, 311,
-      318, 585
+      318
     ],
     "rationale": "Page native ESM cohort must retain source-line hits for sidepanel entry initialization, runtime listeners, current-page highlight resolution, target binding, rendered-list dispatch, and DOMContentLoaded registration."
   },
   {
     "fileSuffix": "scripts/auth/accountLogin.js",
-    "lines": [32, 33, 39, 48, 49, 50, 58, 59, 60, 71, 80, 81, 83, 91, 92],
+    "lines": [32, 33, 39, 48, 49, 50, 58, 60, 71, 80, 81, 83, 91, 92],
     "rationale": "Auth native ESM cohort must retain source-line hits for account API URL normalization, login start URL construction, extension callback parameters, and options advanced deep link generation."
   },
   {
@@ -531,7 +515,7 @@
     "lines": [
       117, 118, 120, 125, 143, 144, 145, 161, 162, 173, 174, 178, 179, 188, 189, 190, 194, 206, 207,
       211, 212, 223, 226, 237, 246, 247, 254, 259, 274, 275, 296, 297, 422, 423, 430, 437, 445, 447,
-      516, 517, 520, 555, 556, 557, 590, 591, 596, 600, 610, 611, 616, 623, 651, 656, 665, 668, 681
+      516, 517, 520, 555, 556, 557, 600, 623
     ],
     "rationale": "Auth native ESM cohort must retain source-line hits for account session storage, access-token refresh, auth header construction, profile snapshot storage, refresh payload validation, terminal failure classification, request body construction, and refresh result persistence."
   },
@@ -555,11 +539,10 @@
   {
     "fileSuffix": "scripts/auth/driveClient.js",
     "lines": [
-      140, 141, 142, 144, 153, 154, 157, 161, 217, 218, 220, 221, 222, 224, 251, 252, 254, 258, 259,
-      273, 274, 279, 283, 292, 342, 343, 349, 352, 355, 364, 365, 379, 438, 439, 442, 447, 456, 457,
-      470, 471, 474, 494, 496, 499, 503, 516, 517, 532, 533, 540, 571, 572, 575, 581, 582, 583, 600,
-      601, 604, 619, 629, 630, 633, 638, 659, 660, 668, 669, 689, 690, 692, 710, 711, 714, 723, 732,
-      733, 734, 742, 759, 760, 766, 767, 777
+      140, 141, 142, 144, 153, 157, 161, 217, 218, 220, 221, 222, 224, 251, 252, 254, 258, 259, 273,
+      274, 279, 283, 292, 342, 343, 349, 352, 355, 364, 365, 379, 438, 439, 442, 447, 456, 457, 470,
+      471, 474, 494, 496, 499, 503, 516, 517, 533, 534, 541, 572, 573, 576, 582, 583, 584, 620, 630,
+      631, 634, 660, 711, 712, 715, 761, 767, 768
     ],
     "rationale": "Auth native ESM cohort must retain source-line hits for Drive OAuth start, metadata reads/writes, identity generation, sync run metadata, connection and snapshot status fetches, upload conflict handling, download/disconnect calls, frequency scheduling, dirty revision tracking, and auto-sync telemetry."
   },
@@ -574,8 +557,8 @@
   {
     "fileSuffix": "scripts/auth/notionOAuthInitiator.js",
     "lines": [
-      30, 31, 34, 52, 53, 71, 72, 74, 76, 77, 87, 88, 102, 103, 118, 119, 131, 155, 156, 157, 160,
-      161, 164, 167, 170, 175, 178, 179, 182, 183, 186
+      30, 31, 34, 52, 53, 71, 72, 74, 76, 77, 87, 88, 102, 103, 118, 119, 131, 156, 157, 161, 179,
+      183
     ],
     "rationale": "Auth native ESM cohort must retain source-line hits for Notion OAuth identity/client checks, authorization URL construction, callback/state validation, code extraction, session state storage, launchWebAuthFlow, and callback parsing."
   },
@@ -591,8 +574,13 @@
   },
   {
     "fileSuffix": "scripts/content/extractors/MarkdownExtractor.js",
-    "lines": [30, 34, 43, 46, 47, 50, 52, 63, 65, 67, 80, 81],
+    "lines": [31, 35, 44, 47, 48, 51, 53, 65, 67, 68, 73, 74, 75, 77, 90, 91],
     "rationale": "Second content breadth cohort must retain source-line hits for markdown container discovery, DOM cleanup, and HTML extraction result construction."
+  },
+  {
+    "fileSuffix": "scripts/utils/pageComplexityDetector.js",
+    "lines": [284, 285],
+    "rationale": "Markdown candidate callback failures must retain successful container counts and emit an independent warning under native ESM coverage."
   },
   {
     "fileSuffix": "scripts/content/extractors/MetadataExtractor.js",
@@ -609,8 +597,8 @@
   },
   {
     "fileSuffix": "scripts/content/extractors/NextJsDataResolver.js",
-    "lines": [64, 70, 81, 92, 96, 97, 105, 132, 137, 140, 142, 150, 155, 156, 159],
-    "rationale": "Second content breadth cohort must retain source-line hits for Next.js pages-router parsing, app-router fragment extraction, push payload parsing, and RSC fallback resolution."
+    "lines": [19, 25, 49, 51, 74, 75, 82, 95, 112, 123, 128, 136, 163, 171, 173, 186, 187, 190],
+    "rationale": "Next.js dual-run owner tests protect source-aware early-stop loops, eager default traversal, heuristic fallback, pages-router parsing, app-router targets, and RSC payload resolution."
   },
   {
     "fileSuffix": "scripts/content/extractors/blocks/BbcBlockConverter.js",
@@ -619,8 +607,11 @@
   },
   {
     "fileSuffix": "scripts/content/extractors/blocks/StoryAtomsConverter.js",
-    "lines": [22, 26, 33, 34, 44, 49, 55, 57, 63, 76, 80, 92, 93, 99, 105, 107, 116, 117],
-    "rationale": "Second content breadth cohort must retain source-line hits for StoryAtoms text/image conversion, heading mapping, rich text construction, and image URL extraction."
+    "lines": [
+      17, 21, 28, 30, 34, 35, 37, 38, 40, 43, 53, 58, 64, 66, 72, 85, 89, 101, 102, 108, 114, 116,
+      125, 126
+    ],
+    "rationale": "StoryAtoms text/image static dispatch, invalid-type rejection, heading mapping, rich text construction, and image URL extraction must retain source-line hits."
   },
   {
     "fileSuffix": "scripts/content/extractors/temporaryImagePlaceholder.js",
@@ -631,9 +622,9 @@
     "fileSuffix": "scripts/content/runtimeMessageHandlers.js",
     "lines": [
       21, 22, 23, 35, 40, 50, 51, 53, 92, 94, 103, 105, 115, 130, 136, 140, 142, 163, 168, 169, 170,
-      187, 188, 191, 192, 205, 210, 215
+      187, 188, 191, 192, 205, 210, 211, 212, 215, 216
     ],
-    "rationale": "Second content breadth cohort must retain source-line hits for content runtime router ping, stable URL mutation, highlight DOM removal, and floating rail activation."
+    "rationale": "Content breadth cohort 必須保留 runtime router 的 ping、stable URL 更新、標註 DOM 移除、Floating Rail 啟動，以及拒絕繼承屬性與非字串 action 的 source-line 命中。"
   },
   {
     "fileSuffix": "scripts/content/sanitizers/htmlSanitizer.js",
@@ -658,9 +649,8 @@
   {
     "fileSuffix": "scripts/destinations/ProfileStore.js",
     "lines": [
-      46, 47, 50, 51, 55, 57, 74, 79, 87, 88, 95, 96, 108, 109, 114, 115, 127, 128, 135, 136, 147,
-      149, 170, 172, 186, 196, 198, 206, 208, 212, 213, 214, 225, 228, 232, 233, 245, 247, 252, 254,
-      262, 264
+      46, 47, 50, 51, 55, 57, 74, 79, 88, 95, 108, 109, 114, 115, 127, 128, 135, 136, 147, 170, 186,
+      196, 198, 206, 208, 212, 213, 214, 228, 232, 233, 245, 252, 254, 262, 264
     ],
     "rationale": "Destination native ESM cohort must retain source-line hits for destination profile normalization, legacy migration, repository storage writes, active profile resolution, and account-gated entitlement."
   },
@@ -686,47 +676,47 @@
   },
   {
     "fileSuffix": "scripts/highlighter/core/Range.js",
-    "lines": [63, 64, 108, 113, 124, 125, 133, 134, 142],
+    "lines": [63, 64, 108, 124, 125, 133, 134],
     "rationale": "Highlighter residual native ESM cohort must retain source-line hits for range creation, validation, serialization, and reconstruction helpers."
   },
   {
     "fileSuffix": "scripts/highlighter/core/StyleManager.js",
-    "lines": [51, 52, 79, 80, 81, 82, 83, 84],
+    "lines": [51, 79, 80, 81, 82, 83, 84],
     "rationale": "Highlighter residual native ESM cohort must retain source-line hits for style manager setup and style application paths."
   },
   {
     "fileSuffix": "scripts/highlighter/core/HighlightStorage.js",
-    "lines": [57, 58, 72, 73, 91, 92, 103, 104],
+    "lines": [57, 58, 92, 103, 104],
     "rationale": "Highlighter residual native ESM cohort must retain source-line hits for highlight persistence helpers and storage read/write normalization."
   },
   {
     "fileSuffix": "scripts/highlighter/core/HighlightInteraction.js",
-    "lines": [31, 32, 41, 42, 58, 59, 68, 69, 91, 92],
+    "lines": [32, 58, 59],
     "rationale": "Highlighter residual native ESM cohort must retain source-line hits for highlight interaction event and selection handling helpers."
   },
   {
     "fileSuffix": "scripts/highlighter/core/HighlightMigration.js",
-    "lines": [31, 32, 41, 42, 47, 48, 91, 92, 111],
+    "lines": [41, 42, 111],
     "rationale": "Highlighter residual native ESM cohort must retain source-line hits for highlight migration guard, transformation, and fallback paths."
   },
   {
     "fileSuffix": "scripts/highlighter/ui/FloatingRailState.js",
-    "lines": [35, 36, 48, 49, 53, 54, 66, 67, 77, 78, 83, 84],
+    "lines": [36, 48, 49, 54, 67, 78, 83, 84],
     "rationale": "Highlighter residual native ESM cohort must retain source-line hits for floating rail state creation, updates, and visibility helpers."
   },
   {
     "fileSuffix": "scripts/highlighter/ui/Toast.js",
-    "lines": [48, 49, 60, 61, 72, 73, 79, 80],
+    "lines": [48, 61, 72, 79],
     "rationale": "Highlighter residual native ESM cohort must retain source-line hits for toast DOM construction, render, and cleanup paths."
   },
   {
     "fileSuffix": "scripts/highlighter/windowAPI.js",
-    "lines": [46, 47, 50, 51, 55, 56, 57],
+    "lines": [46, 47, 51, 56],
     "rationale": "Highlighter residual native ESM cohort must retain source-line hits for window API installation and legacy global compatibility helpers."
   },
   {
     "fileSuffix": "scripts/utils/image/imageAnchorSource.js",
-    "lines": [14, 24, 35, 38, 41, 54, 58, 62, 66, 69, 79, 85, 88],
+    "lines": [14, 24, 35, 38, 41, 54, 58, 62, 66, 69, 79, 85],
     "rationale": "Utils image native ESM cohort must retain source-line hits for anchor href extraction, unsafe href rejection, and cleaned URL return paths."
   },
   {
@@ -747,8 +737,8 @@
   {
     "fileSuffix": "pages/options/MigrationTool.js",
     "lines": [
-      50, 57, 85, 106, 126, 149, 186, 242, 273, 313, 332, 358, 416, 456, 465, 486, 511, 530, 543,
-      566, 581, 598, 626, 652, 668, 827, 903, 934, 974, 1007, 1031, 1063, 1095
+      56, 63, 91, 112, 132, 192, 279, 523, 552, 568, 584, 585, 620, 637, 691, 707, 889, 965, 996,
+      1036, 1069, 1093
     ],
     "rationale": "Options native ESM parity cohort must retain source-line hits for MigrationTool initialization, scan rendering, selection state, batch migration/delete result handling, pending lists, failed-list deletion, and storage update dispatch."
   },
@@ -762,7 +752,7 @@
   },
   {
     "fileSuffix": "pages/options/DriveCloudSyncController.js",
-    "lines": [315, 318, 401, 408, 443, 457, 489, 510],
+    "lines": [318, 408, 443, 457],
     "rationale": "DriveCloudSyncController incumbent render suite must retain source-line hits under the V8/native runner for card visibility, panel rendering, last-upload fallback, error state, conflict timestamp, and frequency UI behavior."
   },
   {

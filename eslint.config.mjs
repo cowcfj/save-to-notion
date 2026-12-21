@@ -3,12 +3,27 @@ import regexp from 'eslint-plugin-regexp';
 import sonarjs from 'eslint-plugin-sonarjs';
 import security from 'eslint-plugin-security';
 import unicorn from 'eslint-plugin-unicorn';
-import jest from 'eslint-plugin-jest';
 import promise from 'eslint-plugin-promise';
 import compat from 'eslint-plugin-compat';
 import jsdoc from 'eslint-plugin-jsdoc';
 
 const nonAdoptedUnicornRules = {
+  // 保留既有 JSDoc 與明確控制流程；recommended 新增的樣式規則需個別採納。
+  'unicorn/no-asterisk-prefix-in-documentation-comments': 'off',
+  'unicorn/single-line-block-comment-style': 'off',
+  'unicorn/prefer-combined-guards': 'off',
+  'unicorn/prefer-simple-condition-first': 'off',
+  'unicorn/no-unnecessary-parameters': 'off',
+  'unicorn/no-useless-coercion': 'off',
+  'unicorn/no-unnecessary-boolean-comparison': 'off',
+  'unicorn/prefer-block-statement-over-iife': 'off',
+  'unicorn/prefer-default-parameters': 'off',
+  'unicorn/prefer-options-parameter': 'off',
+  'unicorn/prefer-dom-node-html-methods': 'off',
+  'unicorn/prefer-single-object-destructuring': 'off',
+  'unicorn/no-unnecessary-string-trim': 'off',
+  'unicorn/prefer-then-catch': 'off',
+  'unicorn/no-negated-condition': 'off',
   'unicorn/better-dom-traversing': 'off',
   'unicorn/class-reference-in-static-methods': 'off',
   'unicorn/consistent-boolean-name': 'off',
@@ -88,6 +103,10 @@ export default [
         document: 'readonly',
         console: 'readonly',
         navigator: 'readonly',
+        Image: 'readonly',
+        performance: 'readonly',
+        CustomEvent: 'readonly',
+        devicePixelRatio: 'readonly',
 
         // Node.js globals
         process: 'readonly',
@@ -97,15 +116,16 @@ export default [
         module: 'readonly',
         exports: 'readonly',
 
-        // Jest globals
+        // Vitest globals
         describe: 'readonly',
+        it: 'readonly',
         test: 'readonly',
         expect: 'readonly',
         beforeEach: 'readonly',
         afterEach: 'readonly',
         beforeAll: 'readonly',
         afterAll: 'readonly',
-        jest: 'readonly',
+        vi: 'readonly',
 
         // Chrome Extension globals
         chrome: 'readonly',
@@ -127,7 +147,6 @@ export default [
       sonarjs,
       security,
       unicorn,
-      jest,
       promise,
       compat,
       jsdoc,
@@ -231,7 +250,9 @@ export default [
       'jsdoc/check-property-names': 'warn',
       'jsdoc/check-tag-names': [
         'warn',
-        { definedTags: ['jest-environment', 'jest-environment-options'] },
+        {
+          definedTags: ['vitest-environment', 'vitest-environment-options'],
+        },
       ],
       'jsdoc/check-types': 'warn',
       'jsdoc/check-values': 'warn',
@@ -285,7 +306,18 @@ export default [
     rules: {},
   },
   {
-    files: ['scripts/content/**/*.js', 'scripts/highlighter/**/*.js', 'scripts/performance/**/*.js'],
+    files: ['scripts/**/*.js', 'pages/**/*.js', 'site/**/*.js'],
+    rules: {
+      // 此範圍由 Sonar S3776（threshold=15）主責；其他路徑保留本地檢查。
+      'sonarjs/cognitive-complexity': 'off',
+    },
+  },
+  {
+    files: [
+      'scripts/content/**/*.js',
+      'scripts/highlighter/**/*.js',
+      'scripts/performance/**/*.js',
+    ],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -343,11 +375,9 @@ export default [
     },
     plugins: {
       security,
-      jest,
     },
     rules: {
       'security/detect-non-literal-fs-filename': 'warn',
-      'jest/expect-expect': 'warn',
     },
   },
   {
@@ -377,17 +407,8 @@ export default [
   },
   {
     files: ['tests/**/*.js'],
-    plugins: { jest },
     rules: {
-      ...jest.configs.recommended.rules,
       ...testHarnessGlobalRules,
-      'jest/expect-expect': 'warn',
-      'jest/no-disabled-tests': 'warn',
-      'jest/no-focused-tests': 'warn',
-      'jest/no-identical-title': 'warn',
-      'jest/prefer-to-have-length': 'warn',
-      'jest/valid-expect': 'warn',
-      'jest/no-conditional-expect': 'off',
       'init-declarations': 'off',
       'no-magic-numbers': 'off',
       'id-length': 'off',
@@ -405,11 +426,13 @@ export default [
       'jsdoc/require-jsdoc': 'off',
       'jsdoc/require-param': 'off',
       'jsdoc/require-returns': 'off',
-      'jsdoc/valid-types': 'off', // 測試文件中的 jest docblock 標籤（如 @jest-environment-options）含 JSON，不是標準 JSDoc 類型
+      'jsdoc/valid-types': 'off', // 測試文件中的 Vitest docblock 標籤含 JSON，不是標準 JSDoc 類型
       'jsdoc/check-tag-names': [
         'warn',
-        { definedTags: ['jest-environment', 'jest-environment-options'] },
-      ], // 允許 Jest docblock 標籤
+        {
+          definedTags: ['vitest-environment', 'vitest-environment-options'],
+        },
+      ], // 允許 Vitest docblock 標籤
     },
   },
 ];

@@ -16,25 +16,25 @@ describe('StorageMigrationScanner', () => {
   beforeEach(() => {
     mockStorage = {
       local: {
-        get: jest.fn(),
-        set: jest.fn(),
-        remove: jest.fn(),
+        get: vi.fn(),
+        set: vi.fn(),
+        remove: vi.fn(),
       },
       sync: {
-        get: jest.fn(),
-        set: jest.fn(),
+        get: vi.fn(),
+        set: vi.fn(),
       },
     };
 
     mockLogger = {
-      log: jest.fn(),
-      success: jest.fn(),
-      start: jest.fn(),
-      ready: jest.fn(),
-      info: jest.fn(),
-      debug: jest.fn(),
-      warn: jest.fn(),
-      error: jest.fn(),
+      log: vi.fn(),
+      success: vi.fn(),
+      start: vi.fn(),
+      ready: vi.fn(),
+      info: vi.fn(),
+      debug: vi.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
     };
 
     scanner = new StorageMigrationScanner({

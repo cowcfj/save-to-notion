@@ -1,8 +1,8 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 /* global document, chrome */
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 import { UI_MESSAGES } from '../../../scripts/config/shared/messages.js';
 import { NOTION_OAUTH } from '../../../scripts/config/extension/notionAuth.js';
 import { DATA_SOURCE_KEYS } from '../../../scripts/config/shared/storage.js';
@@ -14,16 +14,16 @@ const mockBuildEnv = {
   EXTENSION_API_KEY: 'test-api-key',
 };
 
-const mockConfirmDialog = jest.fn().mockResolvedValue(true);
+const mockConfirmDialog = vi.fn(() => Promise.resolve(true));
 
 const mockLogger = {
-  debug: jest.fn(),
-  success: jest.fn(),
-  start: jest.fn(),
-  ready: jest.fn(),
-  info: jest.fn(),
-  error: jest.fn(),
-  warn: jest.fn(),
+  debug: vi.fn(),
+  success: vi.fn(),
+  start: vi.fn(),
+  ready: vi.fn(),
+  info: vi.fn(),
+  error: vi.fn(),
+  warn: vi.fn(),
 };
 
 const mockEnvModule = {
@@ -33,20 +33,11 @@ const mockEnvModule = {
   },
 };
 
-jest.unstable_mockModule('../../../scripts/config/env/index.js', () => mockEnvModule);
-jest.unstable_mockModule('../../../pages/options/confirmDialog.js', () => ({
+vi.doMock('../../../scripts/config/env/index.js', () => mockEnvModule);
+vi.doMock('../../../pages/options/confirmDialog.js', () => ({
   confirmDialog: mockConfirmDialog,
 }));
-jest.unstable_mockModule('../../../scripts/utils/Logger.js', () => ({
-  __esModule: true,
-  default: mockLogger,
-}));
-
-jest.mock('../../../scripts/config/env/index.js', () => mockEnvModule);
-jest.mock('../../../pages/options/confirmDialog.js', () => ({
-  confirmDialog: mockConfirmDialog,
-}));
-jest.mock('../../../scripts/utils/Logger.js', () => ({
+vi.doMock('../../../scripts/utils/Logger.js', () => ({
   __esModule: true,
   default: mockLogger,
 }));
@@ -60,9 +51,9 @@ const OAUTH_REDIRECT_ORIGIN = 'https://mocked.chromiumapp.org/';
 
 function createChromeStorageAreaMock() {
   return {
-    get: jest.fn().mockResolvedValue({}),
-    set: jest.fn().mockResolvedValue(),
-    remove: jest.fn().mockResolvedValue(),
+    get: vi.fn().mockResolvedValue({}),
+    set: vi.fn().mockResolvedValue(),
+    remove: vi.fn().mockResolvedValue(),
   };
 }
 
@@ -74,11 +65,11 @@ function installChromeMock({ includeRuntime = false } = {}) {
       session: createChromeStorageAreaMock(),
     },
     tabs: {
-      create: jest.fn().mockResolvedValue(),
+      create: vi.fn().mockResolvedValue(),
     },
     identity: {
-      launchWebAuthFlow: jest.fn().mockResolvedValue(),
-      getRedirectURL: jest.fn().mockReturnValue(OAUTH_REDIRECT_ORIGIN),
+      launchWebAuthFlow: vi.fn().mockResolvedValue(),
+      getRedirectURL: vi.fn().mockReturnValue(OAUTH_REDIRECT_ORIGIN),
     },
     ...(includeRuntime
       ? {
@@ -135,9 +126,9 @@ function renderExtendedAuthDom() {
 
 function createOptionsUiManagerMock() {
   const uiManager = new UIManager();
-  uiManager.showStatus = jest.fn();
-  uiManager.showDataSourceUpgradeNotice = jest.fn();
-  uiManager.hideDataSourceUpgradeNotice = jest.fn();
+  uiManager.showStatus = vi.fn();
+  uiManager.showDataSourceUpgradeNotice = vi.fn();
+  uiManager.hideDataSourceUpgradeNotice = vi.fn();
   return uiManager;
 }
 
@@ -173,7 +164,7 @@ function setManualAuthStatusStorage(sync = {}) {
 }
 
 function arrangeOAuthCodeCallback({ state, code = 'oauth_code_abc' }) {
-  jest.spyOn(globalThis.crypto, 'randomUUID').mockReturnValue(state);
+  vi.spyOn(globalThis.crypto, 'randomUUID').mockReturnValue(state);
   chrome.identity.launchWebAuthFlow.mockResolvedValueOnce(
     `${OAUTH_REDIRECT_ORIGIN}?code=${code}&state=${state}`
   );
@@ -181,7 +172,7 @@ function arrangeOAuthCodeCallback({ state, code = 'oauth_code_abc' }) {
 }
 
 function arrangeOAuthErrorCallback({ state, error }) {
-  jest.spyOn(globalThis.crypto, 'randomUUID').mockReturnValue(state);
+  vi.spyOn(globalThis.crypto, 'randomUUID').mockReturnValue(state);
   chrome.identity.launchWebAuthFlow.mockResolvedValueOnce(
     `${OAUTH_REDIRECT_ORIGIN}?error=${error}&state=${state}`
   );
@@ -192,7 +183,7 @@ function mockTokenExchangeResponse(body, { ok = true, status } = {}) {
   globalThis.fetch.mockResolvedValueOnce({
     ok,
     ...(status ? { status } : {}),
-    json: jest.fn().mockResolvedValue(body),
+    json: vi.fn().mockResolvedValue(body),
   });
 }
 
@@ -215,7 +206,7 @@ describe('AuthManager', () => {
   beforeEach(async () => {
     renderBasicAuthDom();
     mockUiManager = createOptionsUiManagerMock();
-    mockLoadDatabases = jest.fn();
+    mockLoadDatabases = vi.fn();
 
     installChromeMock();
     authManager = await createInitializedAuthManager(mockUiManager, mockLoadDatabases);
@@ -223,8 +214,8 @@ describe('AuthManager', () => {
 
   afterEach(() => {
     document.body.innerHTML = '';
-    jest.clearAllMocks();
-    jest.restoreAllMocks();
+    vi.clearAllMocks();
+    vi.restoreAllMocks();
     delete globalThis.chrome;
   });
 
@@ -296,18 +287,18 @@ describe('AuthManager Extended', () => {
   beforeEach(async () => {
     renderExtendedAuthDom();
     mockUiManager = createOptionsUiManagerMock();
-    mockLoadDatabases = jest.fn();
+    mockLoadDatabases = vi.fn();
 
     installChromeMock({ includeRuntime: true });
-    globalThis.fetch = jest.fn();
+    globalThis.fetch = vi.fn();
 
     authManager = await createInitializedAuthManager(mockUiManager, mockLoadDatabases);
   });
 
   afterEach(() => {
     document.body.innerHTML = '';
-    jest.clearAllMocks();
-    jest.restoreAllMocks();
+    vi.clearAllMocks();
+    vi.restoreAllMocks();
     delete globalThis.chrome;
     delete globalThis.fetch;
   });
@@ -320,7 +311,7 @@ describe('AuthManager Extended', () => {
     });
 
     test('應立即綁定事件，不受遷移流程阻塞', async () => {
-      const setupSpy = jest.spyOn(authManager, 'setupEventListeners');
+      const setupSpy = vi.spyOn(authManager, 'setupEventListeners');
 
       const initPromise = authManager.init({ loadDataSources: mockLoadDatabases });
 
@@ -331,7 +322,7 @@ describe('AuthManager Extended', () => {
     test('API Key 輸入應使用類別常數控制資料來源載入門檻與防抖延遲', () => {
       const originalMinLength = AuthManager.MIN_API_KEY_LENGTH_FOR_DATASOURCE_LOAD;
       const originalDebounceMs = AuthManager.API_KEY_INPUT_DEBOUNCE_MS;
-      jest.useFakeTimers();
+      vi.useFakeTimers();
 
       try {
         AuthManager.MIN_API_KEY_LENGTH_FOR_DATASOURCE_LOAD = 3;
@@ -340,20 +331,20 @@ describe('AuthManager Extended', () => {
 
         apiKeyInput.value = 'abc';
         apiKeyInput.dispatchEvent(new Event('input'));
-        jest.advanceTimersByTime(AuthManager.API_KEY_INPUT_DEBOUNCE_MS);
+        vi.advanceTimersByTime(AuthManager.API_KEY_INPUT_DEBOUNCE_MS);
         expect(mockLoadDatabases).not.toHaveBeenCalled();
 
         apiKeyInput.value = 'abcd';
         apiKeyInput.dispatchEvent(new Event('input'));
-        jest.advanceTimersByTime(AuthManager.API_KEY_INPUT_DEBOUNCE_MS - 1);
+        vi.advanceTimersByTime(AuthManager.API_KEY_INPUT_DEBOUNCE_MS - 1);
         expect(mockLoadDatabases).not.toHaveBeenCalled();
 
-        jest.advanceTimersByTime(1);
+        vi.advanceTimersByTime(1);
         expect(mockLoadDatabases).toHaveBeenCalledWith('abcd');
       } finally {
         AuthManager.MIN_API_KEY_LENGTH_FOR_DATASOURCE_LOAD = originalMinLength;
         AuthManager.API_KEY_INPUT_DEBOUNCE_MS = originalDebounceMs;
-        jest.useRealTimers();
+        vi.useRealTimers();
       }
     });
   });
@@ -382,7 +373,7 @@ describe('AuthManager Extended', () => {
     });
 
     test('讀取 local storage 失敗時應記錄錯誤', async () => {
-      jest.spyOn(authManager, '_handleManualConnectedState').mockImplementationOnce(() => {
+      vi.spyOn(authManager, '_handleManualConnectedState').mockImplementationOnce(() => {
         throw new Error('storage read failed');
       });
 
@@ -785,7 +776,7 @@ describe('AuthManager Extended', () => {
 
   describe('startOAuthFlow', () => {
     test('成功流程應儲存 token 並更新狀態', async () => {
-      const checkAuthStatusSpy = jest.spyOn(authManager, 'checkAuthStatus').mockResolvedValue();
+      const checkAuthStatusSpy = vi.spyOn(authManager, 'checkAuthStatus').mockResolvedValue();
       arrangeOAuthCodeCallback({ state: 'state-123' });
       mockTokenExchangeResponse({
         access_token: 'oauth_access_token',
@@ -877,7 +868,7 @@ describe('AuthManager Extended', () => {
         workspace_name: 'Workspace A',
         bot_id: 'bot_id',
       });
-      jest.spyOn(authManager, 'checkAuthStatus').mockResolvedValue();
+      vi.spyOn(authManager, 'checkAuthStatus').mockResolvedValue();
 
       await authManager.startOAuthFlow();
 
@@ -915,7 +906,7 @@ describe('AuthManager Extended', () => {
         workspace_name: 'Workspace Proof',
         bot_id: 'bot_id_proof',
       });
-      jest.spyOn(authManager, 'checkAuthStatus').mockResolvedValue();
+      vi.spyOn(authManager, 'checkAuthStatus').mockResolvedValue();
 
       await authManager.startOAuthFlow();
 
@@ -980,7 +971,7 @@ describe('AuthManager Extended', () => {
     );
 
     test('CSRF 驗證失敗時應顯示錯誤且恢復按鈕', async () => {
-      jest.spyOn(globalThis.crypto, 'randomUUID').mockReturnValue('state-abc');
+      vi.spyOn(globalThis.crypto, 'randomUUID').mockReturnValue('state-abc');
       chrome.identity.launchWebAuthFlow.mockResolvedValueOnce(
         'https://mocked.chromiumapp.org/?code=oauth_code_abc&state=state-mismatch'
       );
@@ -1079,7 +1070,7 @@ describe('AuthManager Extended', () => {
 
   describe('disconnectOAuth', () => {
     test('有手動 API Key 時應保留資料來源設定', async () => {
-      const checkAuthStatusSpy = jest.spyOn(authManager, 'checkAuthStatus').mockResolvedValue();
+      const checkAuthStatusSpy = vi.spyOn(authManager, 'checkAuthStatus').mockResolvedValue();
       chrome.storage.sync.get.mockResolvedValueOnce({ notionApiKey: 'secret_manual_fallback' });
 
       await authManager.disconnectOAuth();
@@ -1102,7 +1093,7 @@ describe('AuthManager Extended', () => {
     });
 
     test('無手動 API Key 時應清除資料來源設定', async () => {
-      const checkAuthStatusSpy = jest.spyOn(authManager, 'checkAuthStatus').mockResolvedValue();
+      const checkAuthStatusSpy = vi.spyOn(authManager, 'checkAuthStatus').mockResolvedValue();
       chrome.storage.sync.get.mockResolvedValueOnce({});
 
       await authManager.disconnectOAuth();
@@ -1127,7 +1118,7 @@ describe('AuthManager Extended', () => {
     test('取消斷開 OAuth 時應維持 toggle ON 且不執行清除', async () => {
       mockConfirmDialog.mockResolvedValueOnce(false);
 
-      const checkAuthStatusSpy = jest.spyOn(authManager, 'checkAuthStatus').mockResolvedValue();
+      const checkAuthStatusSpy = vi.spyOn(authManager, 'checkAuthStatus').mockResolvedValue();
 
       await authManager.disconnectOAuth();
 
@@ -1201,7 +1192,7 @@ describe('AuthManager Extended', () => {
       });
       globalThis.fetch.mockResolvedValueOnce({
         ok: true,
-        json: jest.fn().mockResolvedValue({
+        json: vi.fn().mockResolvedValue({
           access_token: 'new_access_token',
           refresh_token: 'new_refresh_token',
           refresh_proof: 'proof_2_new',

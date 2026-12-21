@@ -223,7 +223,7 @@ function registerPopupEventListeners(elements, context) {
 
     if (response?.success) {
       const message = formatSaveSuccessMessage(response);
-      setStatus(elements, message);
+      setStatus(elements, message, '', 'success');
 
       // savePage 成功回應已帶 canonical status，直接交給 UI 消費
       updateUIForSavedPage(elements, response);
@@ -315,7 +315,7 @@ function registerPopupEventListeners(elements, context) {
       if (!result.success) {
         const safe = sanitizeApiError(result.error || DEFAULT_ERROR, 'popup_open_notion');
         const msg = ErrorHandler.formatUserMessage(safe);
-        setStatus(elements, msg);
+        setStatus(elements, msg, '', 'error');
         Logger.error('Failed to open Notion page', {
           action: 'openNotionPage',
           error: result.error,
@@ -362,7 +362,7 @@ export async function initPopup() {
     // 檢查設置
     const settings = await checkSettings();
     if (!settings.valid) {
-      setStatus(elements, resolveMissingSettingsMessage(settings));
+      setStatus(elements, resolveMissingSettingsMessage(settings), '', 'error');
       disablePrimaryPopupActions(elements);
       return;
     }

@@ -1,0 +1,149 @@
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+  line-height: 1.8;
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 20px;
+  color: #ffffff;
+  background: linear-gradient(135deg, #4c63d2 0%, #5d3b8e 100%);
+  min-height: 100vh;
+}
+
+.container {
+  background: #fff;
+  color: #333;
+  border-radius: 16px;
+  padding: 40px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+}
+
+h1 {
+  color: #2c3e50;
+  border-bottom: 3px solid #667eea;
+  padding-bottom: 15px;
+  margin-bottom: 10px;
+  font-size: 2em;
+}
+
+.last-updated {
+  color: #888;
+  font-size: 0.9em;
+  margin-bottom: 30px;
+}
+
+h2 {
+  color: #34495e;
+  margin-top: 35px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid #eee;
+  font-size: 1.4em;
+}
+
+h3 {
+  color: #667eea;
+  margin-top: 25px;
+  font-size: 1.1em;
+}
+
+p,
+li {
+  color: #555;
+}
+
+ul,
+ol {
+  padding-left: 25px;
+}
+
+li {
+  margin: 10px 0;
+}
+
+strong {
+  color: #2c3e50;
+}
+
+.highlight-box {
+  background: linear-gradient(135deg, #f5f7fa 0%, #e4e8ec 100%);
+  border-left: 4px solid #667eea;
+  padding: 15px 20px;
+  margin: 20px 0;
+  border-radius: 0 8px 8px 0;
+}
+
+.highlight-box p {
+  margin: 0;
+}
+
+a {
+  color: #667eea;
+  text-decoration: none;
+  transition: color 0.2s;
+}
+
+a:hover {
+  color: #764ba2;
+  text-decoration: underline;
+}
+
+.back-link {
+  display: inline-block;
+  margin-bottom: 20px;
+  padding: 10px 20px;
+  background: linear-gradient(135deg, #4c63d2 0%, #5d3b8e 100%);
+  color: white;
+  border-radius: 25px;
+  text-decoration: none;
+  font-weight: 500;
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
+}
+
+.back-link:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+  text-decoration: none;
+  color: white;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  a,
+  .back-link {
+    transition: none;
+  }
+
+  .back-link:hover {
+    transform: none;
+  }
+}
+
+.contact-box {
+  background: #f8f9fa;
+  border-radius: 12px;
+  padding: 20px;
+  margin-top: 20px;
+}
+
+.contact-box ul {
+  list-style: none;
+  padding: 0;
+}
+
+.contact-box li {
+  padding: 8px 0;
+  border-bottom: 1px solid #eee;
+}
+
+.contact-box li:last-child {
+  border-bottom: none;
+}
+
+footer {
+  text-align: center;
+  margin-top: 40px;
+  padding-top: 20px;
+  border-top: 1px solid #eee;
+  color: #888;
+  font-size: 0.9em;
+}

@@ -1,22 +1,22 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, vi, test } from 'vitest';
 
 const loggerMock = {
-  error: jest.fn(),
-  warn: jest.fn(),
+  error: vi.fn(),
+  warn: vi.fn(),
 };
-const normalizeUrlMock = jest.fn(url => String(url || '').replace(/#.*$/, ''));
+const normalizeUrlMock = vi.fn(url => String(url || '').replace(/#.*$/, ''));
 
-await jest.unstable_mockModule('../../../../scripts/utils/Logger.js', () => ({
+await vi.doMock('../../../../scripts/utils/Logger.js', () => ({
   default: loggerMock,
 }));
 
-await jest.unstable_mockModule('../../../../scripts/utils/urlUtils.js', () => ({
-  computeStableUrl: jest.fn(url => String(url || '').replace(/#.*$/, '')),
-  isRootUrl: jest.fn(url => {
+await vi.doMock('../../../../scripts/utils/urlUtils.js', () => ({
+  computeStableUrl: vi.fn(url => String(url || '').replace(/#.*$/, '')),
+  isRootUrl: vi.fn(url => {
     try {
       const parsed = new URL(url);
       return parsed.pathname === '/' || parsed.pathname === '';
@@ -27,35 +27,40 @@ await jest.unstable_mockModule('../../../../scripts/utils/urlUtils.js', () => ({
   normalizeUrl: normalizeUrlMock,
 }));
 
-await jest.unstable_mockModule('../../../../scripts/utils/ApiErrorSanitizer.js', () => ({
-  sanitizeApiError: jest.fn(error => error?.message || String(error || 'UNKNOWN_ERROR')),
+await vi.doMock('../../../../scripts/utils/ApiErrorSanitizer.js', () => ({
+  sanitizeApiError: vi.fn(error => error?.message || String(error || 'UNKNOWN_ERROR')),
 }));
 
-await jest.unstable_mockModule('../../../../scripts/utils/ErrorHandler.js', () => ({
+await vi.doMock('../../../../scripts/utils/ErrorHandler.js', () => ({
   ErrorHandler: {
-    formatUserMessage: jest.fn(error => String(error || 'UNKNOWN_ERROR')),
+    formatUserMessage: vi.fn(error => String(error || 'UNKNOWN_ERROR')),
   },
 }));
 
-await jest.unstable_mockModule('../../../../scripts/utils/LogSanitizer.js', () => ({
-  sanitizeUrlForLogging: jest.fn(url => url),
+await vi.doMock('../../../../scripts/utils/LogSanitizer.js', () => ({
+  sanitizeUrlForLogging: vi.fn(url => url),
 }));
 
-await jest.unstable_mockModule('../../../../scripts/utils/keyOrdering.js', () => ({
+await vi.doMock('../../../../scripts/utils/keyOrdering.js', () => ({
   compareKeysAlphabetically: (left, right) => String(left).localeCompare(String(right)),
 }));
 
-await jest.unstable_mockModule('../../../../scripts/highlighter/core/HighlightLookupResolver.js', () => ({
+await vi.doMock('../../../../scripts/highlighter/core/HighlightLookupResolver.js', () => ({
   getAliasLookupKeys: (url, original) => [`url_alias:${url}`, `url_alias:${original}`],
   pickAliasCandidate: (data, url) => data[`url_alias:${url}`] || null,
-  pickHighlightsFromStorage: jest.fn(() => []),
+  pickHighlightsFromStorage: vi.fn(() => []),
   resolveKeys: (url, alias) => {
     const canonicalUrl = alias || url;
     return {
       canonicalUrl,
       legacyCleanupKeys: [`highlights_${url}`],
       legacyKeys: [`highlights_${canonicalUrl}`, `highlights_${url}`],
-      lookupOrder: [`page_${canonicalUrl}`, `page_${url}`, `highlights_${canonicalUrl}`, `highlights_${url}`],
+      lookupOrder: [
+        `page_${canonicalUrl}`,
+        `page_${url}`,
+        `highlights_${canonicalUrl}`,
+        `highlights_${url}`,
+      ],
       mutationTargetKey: `page_${canonicalUrl}`,
       pageKeys: [`page_${canonicalUrl}`, `page_${url}`],
     };
@@ -71,11 +76,11 @@ const unsyncedView = await import('../../../../pages/sidepanel/sidepanel-unsynce
 function installChrome(storageSnapshot = {}) {
   globalThis.chrome = {
     runtime: {
-      sendMessage: jest.fn(async () => ({ success: true })),
+      sendMessage: vi.fn(async () => ({ success: true })),
     },
     storage: {
       local: {
-        get: jest.fn(async keys => {
+        get: vi.fn(async keys => {
           if (keys === null) {
             return storageSnapshot;
           }
@@ -84,18 +89,18 @@ function installChrome(storageSnapshot = {}) {
           }
           return { [keys]: storageSnapshot[keys] };
         }),
-        remove: jest.fn(async () => {}),
-        set: jest.fn(async patch => Object.assign(storageSnapshot, patch)),
+        remove: vi.fn(async () => {}),
+        set: vi.fn(async patch => Object.assign(storageSnapshot, patch)),
       },
-      onChanged: { addListener: jest.fn() },
+      onChanged: { addListener: vi.fn() },
     },
     tabs: {
-      create: jest.fn(async ({ url }) => ({ id: 10, url })),
-      get: jest.fn(async id => ({ id, url: 'https://example.com/article#section' })),
-      onActivated: { addListener: jest.fn() },
-      onUpdated: { addListener: jest.fn() },
-      query: jest.fn(async () => [{ id: 7, url: 'https://example.com/article#section' }]),
-      sendMessage: jest.fn(async () => ({ stableUrl: 'https://example.com/article' })),
+      create: vi.fn(async ({ url }) => ({ id: 10, url })),
+      get: vi.fn(async id => ({ id, url: 'https://example.com/article#section' })),
+      onActivated: { addListener: vi.fn() },
+      onUpdated: { addListener: vi.fn() },
+      query: vi.fn(async () => [{ id: 7, url: 'https://example.com/article#section' }]),
+      sendMessage: vi.fn(async () => ({ stableUrl: 'https://example.com/article' })),
     },
   };
 }
@@ -154,7 +159,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  jest.clearAllMocks();
+  vi.clearAllMocks();
   delete globalThis.chrome;
 });
 
@@ -171,7 +176,7 @@ describe('sidepanel native ESM diagnostics', () => {
       elements,
       [{ id: 'h1', text: 'Native sidepanel highlight', color: 'blue' }],
       'page_https://example.com/article',
-      jest.fn()
+      vi.fn()
     );
     expect(elements.highlightsList.querySelectorAll('.highlight-card')).toHaveLength(1);
 
@@ -194,7 +199,7 @@ describe('sidepanel native ESM diagnostics', () => {
       ],
       startIndex: 0,
       count: 1,
-      callbacks: { onDelete: jest.fn(), onOpen: jest.fn() },
+      callbacks: { onDelete: vi.fn(), onOpen: vi.fn() },
     });
     expect(rendered).toBe(1);
     expect(elements.unsyncedView.querySelector('.page-title').textContent).toBe('Article');
@@ -213,7 +218,9 @@ describe('sidepanel native ESM diagnostics', () => {
     };
 
     expect(transforms.normalizeStorageSnapshot(null)).toEqual({});
-    expect(transforms.buildPageEntry(pageKey, 'https://example.com/article', snapshot[pageKey])).toMatchObject({
+    expect(
+      transforms.buildPageEntry(pageKey, 'https://example.com/article', snapshot[pageKey])
+    ).toMatchObject({
       highlightCount: 1,
       storageKey: pageKey,
       title: 'Article',
@@ -244,7 +251,7 @@ describe('sidepanel native ESM diagnostics', () => {
   test('sidepanel current and unsynced view controllers execute request guards and fallback UI', async () => {
     renderSidepanelDom();
     const context = {
-      applySyncButtonSavedState: jest.fn(),
+      applySyncButtonSavedState: vi.fn(),
       cachedUnsyncedPages: [],
       currentActiveView: 'unsynced',
       displayedCardCount: 0,
@@ -258,7 +265,12 @@ describe('sidepanel native ESM diagnostics', () => {
     const currentRequest = currentView.beginCurrentViewRequest(context);
     expect(currentView.isCurrentViewRequestActive(context, currentRequest)).toBe(false);
 
-    currentView.applyCurrentPageTargets(context, 'https://example.com/article', 'https://example.com/original', true);
+    currentView.applyCurrentPageTargets(
+      context,
+      'https://example.com/article',
+      'https://example.com/original',
+      true
+    );
     expect(context.els.syncButton.dataset.targetUrl).toBe('https://example.com/article');
     expect(context.els.openNotionButton.dataset.targetUrl).toBe('https://example.com/original');
     currentView.renderCurrentEmptyState(context, false);

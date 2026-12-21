@@ -1,0 +1,27 @@
+{
+  "_meta": {
+    "sourceStatus": "SUCCESS",
+    "sourceKind": "synthetic-control",
+    "evidenceClass": "synthetic-control",
+    "framework": "nextjs-pages-router",
+    "payloadSources": [{ "kind": "next-data", "stale": true }],
+    "identityEvidence": {
+      "classification": "same-article-equivalent",
+      "reason": "synthetic current URL and page title identify the same article"
+    }
+  },
+  "capture": {
+    "url": "https://fixture.invalid/news/current",
+    "finalUrl": "https://fixture.invalid/news/current",
+    "title": "Current article",
+    "canonical": "https://fixture.invalid/news/current",
+    "wafStatus": "clear",
+    "captureTimestamp": "2026-12-10T00:00:00Z"
+  },
+  "payload": {
+    "page": "/",
+    "asPath": "/",
+    "buildId": "fixture-build",
+    "props": { "pageProps": {} }
+  }
+}

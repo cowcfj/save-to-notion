@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
 let sanitizeArticleHtml;
@@ -103,7 +103,7 @@ describe('htmlSanitizer', () => {
     test('non-string attribute values at the hook boundary should not throw', () => {
       const originalGetAttribute = Element.prototype.getAttribute;
       const nonStringValue = { value: 'data:text/html,<html>' };
-      const getAttributeSpy = jest
+      const getAttributeSpy = vi
         .spyOn(Element.prototype, 'getAttribute')
         .mockImplementation(function getAttribute(attributeName) {
           if (attributeName === 'src') {

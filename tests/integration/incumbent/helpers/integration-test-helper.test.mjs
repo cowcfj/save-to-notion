@@ -2,8 +2,8 @@ import { createSendResponseWaiter } from '../../../helpers/integration-test-help
 
 describe('integration-test-helper', () => {
   afterEach(() => {
-    jest.useRealTimers();
-    jest.clearAllMocks();
+    vi.useRealTimers();
+    vi.clearAllMocks();
     delete globalThis.chrome;
   });
 
@@ -19,12 +19,12 @@ describe('integration-test-helper', () => {
   });
 
   test('createSendResponseWaiter：超時時會 reject', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
 
     const sendResponse = createSendResponseWaiter(100);
     const waitPromise = sendResponse.waitForCall();
 
-    jest.advanceTimersByTime(100);
+    vi.advanceTimersByTime(100);
 
     await expect(waitPromise).rejects.toThrow(
       'waitForSend timeout: function was not called within 100ms'

@@ -93,7 +93,9 @@ body {
   cursor: pointer;
   padding: 4px 6px;
   border-radius: 4px;
-  transition: all 0.2s;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
 }
 
 .close-btn:hover {
@@ -161,7 +163,9 @@ body {
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    background-color 0.2s,
+    transform 0.2s;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -185,4 +189,19 @@ body {
 
 .btn-secondary:hover {
   background: #cbd5e0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .container {
+    animation: none;
+  }
+
+  .btn,
+  .close-btn {
+    transition: none;
+  }
+
+  .btn-primary:hover {
+    transform: none;
+  }
 }

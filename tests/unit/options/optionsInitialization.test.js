@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 /**
  * optionsInitialization.test.js
@@ -7,6 +7,7 @@
  * Tests for options initialization, sidebar navigation, and URL routing logic.
  */
 
+import { vi } from 'vitest';
 import { sanitizeApiError } from '../../../scripts/utils/ApiErrorSanitizer.js';
 import { UI_MESSAGES } from '../../../scripts/config/shared/messages.js';
 import {
@@ -48,22 +49,52 @@ describe('optionsInitialization', () => {
 
     beforeEach(() => {
       resetOptionsBootstrapMocks();
-      jest.clearAllMocks();
+      vi.clearAllMocks();
       BUILD_ENV.ENABLE_OAUTH = originalEnableOauth;
 
       // Setup mock instances
-      mockUiInstance = { init: jest.fn(), showStatus: jest.fn() };
-      mockAuthInstance = { init: jest.fn(), checkAuthStatus: jest.fn() };
-      mockDataSourceInstance = { init: jest.fn(), loadDataSources: jest.fn() };
-      mockStorageInstance = { init: jest.fn(), updateStorageUsage: jest.fn() };
-      mockMigrationInstance = { init: jest.fn() };
+      mockUiInstance = { init: vi.fn(), showStatus: vi.fn() };
+      mockAuthInstance = { init: vi.fn(), checkAuthStatus: vi.fn() };
+      mockDataSourceInstance = { init: vi.fn(), loadDataSources: vi.fn() };
+      mockStorageInstance = { init: vi.fn(), updateStorageUsage: vi.fn() };
+      mockMigrationInstance = { init: vi.fn() };
 
       // Setup implementations
-      UIManager.mockImplementation(() => mockUiInstance);
-      AuthManager.mockImplementation(() => mockAuthInstance);
-      DataSourceManager.mockImplementation(() => mockDataSourceInstance);
-      StorageManager.mockImplementation(() => mockStorageInstance);
-      MigrationTool.mockImplementation(() => mockMigrationInstance);
+      UIManager.mockImplementation(
+        class {
+          constructor() {
+            return mockUiInstance;
+          }
+        }
+      );
+      AuthManager.mockImplementation(
+        class {
+          constructor() {
+            return mockAuthInstance;
+          }
+        }
+      );
+      DataSourceManager.mockImplementation(
+        class {
+          constructor() {
+            return mockDataSourceInstance;
+          }
+        }
+      );
+      StorageManager.mockImplementation(
+        class {
+          constructor() {
+            return mockStorageInstance;
+          }
+        }
+      );
+      MigrationTool.mockImplementation(
+        class {
+          constructor() {
+            return mockMigrationInstance;
+          }
+        }
+      );
 
       // Setup DOM
       document.body.innerHTML = `
@@ -107,11 +138,11 @@ describe('optionsInitialization', () => {
     };
 
     const buildFailingAutosaveStorage = getPreferenceValue => ({
-      local: { get: jest.fn().mockResolvedValue({}), remove: jest.fn().mockResolvedValue() },
+      local: { get: vi.fn().mockResolvedValue({}), remove: vi.fn().mockResolvedValue() },
       sync: {
-        get: jest.fn(getPreferenceValue),
-        set: jest.fn().mockRejectedValue(new Error('storage failed')),
-        remove: jest.fn().mockResolvedValue(),
+        get: vi.fn(getPreferenceValue),
+        set: vi.fn().mockRejectedValue(new Error('storage failed')),
+        remove: vi.fn().mockResolvedValue(),
       },
     });
 
@@ -140,15 +171,17 @@ describe('optionsInitialization', () => {
         <input id="destination-profile-name" />
       `;
       const initError = new Error('Storage unavailable with token secret_12345');
-      ProfileManager.mockImplementationOnce(() => ({
-        ensureMigratedDefaultProfile: jest.fn().mockRejectedValue(initError),
-        listProfiles: jest.fn(),
-        getDestinationEntitlement: jest.fn(),
-        createProfile: jest.fn(),
-        getProfile: jest.fn(),
-        updateProfile: jest.fn(),
-        deleteProfile: jest.fn(),
-      }));
+      ProfileManager.mockImplementationOnce(
+        class {
+          ensureMigratedDefaultProfile = vi.fn().mockRejectedValue(initError);
+          listProfiles = vi.fn();
+          getDestinationEntitlement = vi.fn();
+          createProfile = vi.fn();
+          getProfile = vi.fn();
+          updateProfile = vi.fn();
+          deleteProfile = vi.fn();
+        }
+      );
 
       initOptions();
       const logCall = await waitForLoggerWarn(Logger, '初始化保存目標 UI 失敗');
@@ -168,7 +201,13 @@ describe('optionsInitialization', () => {
 
     it('account session 更新後應重新初始化保存目標 UI', async () => {
       const service = buildProfileManagerMock();
-      ProfileManager.mockImplementationOnce(() => service);
+      ProfileManager.mockImplementationOnce(
+        class {
+          constructor() {
+            return service;
+          }
+        }
+      );
       document.body.innerHTML += `
         <div id="destination-profile-list"></div>
         <button id="add-destination-profile"></button>
@@ -193,7 +232,7 @@ describe('optionsInitialization', () => {
       });
 
       it('should return token from AuthManager if activeAuth exists', async () => {
-        AuthManager.getActiveNotionToken = jest.fn().mockResolvedValue({ token: 'oauth-token' });
+        AuthManager.getActiveNotionToken = vi.fn().mockResolvedValue({ token: 'oauth-token' });
         initOptions();
 
         const getApiKeyCallback = DataSourceManager.mock.calls[0][1];
@@ -204,7 +243,7 @@ describe('optionsInitialization', () => {
       });
 
       it('should fallback to #api-key if token is missing', async () => {
-        AuthManager.getActiveNotionToken = jest.fn().mockResolvedValue({ token: null });
+        AuthManager.getActiveNotionToken = vi.fn().mockResolvedValue({ token: null });
         initOptions();
 
         const getApiKeyCallback = DataSourceManager.mock.calls[0][1];
@@ -214,7 +253,7 @@ describe('optionsInitialization', () => {
       });
 
       it('should fallback to #api-key if activeAuth is null', async () => {
-        AuthManager.getActiveNotionToken = jest.fn().mockResolvedValue(null);
+        AuthManager.getActiveNotionToken = vi.fn().mockResolvedValue(null);
         initOptions();
 
         const getApiKeyCallback = DataSourceManager.mock.calls[0][1];
@@ -224,7 +263,7 @@ describe('optionsInitialization', () => {
       });
 
       it('should return empty string if fallback input is missing or empty', async () => {
-        AuthManager.getActiveNotionToken = jest.fn().mockResolvedValue(null);
+        AuthManager.getActiveNotionToken = vi.fn().mockResolvedValue(null);
         document.querySelector('#api-key').value = '';
         initOptions();
 
@@ -236,14 +275,14 @@ describe('optionsInitialization', () => {
     });
 
     it('should display app version', () => {
-      globalThis.chrome.runtime.getManifest = jest.fn(() => ({ version: '1.2.3' }));
+      globalThis.chrome.runtime.getManifest = vi.fn(() => ({ version: '1.2.3' }));
       initOptions();
       const versionEl = document.querySelector('#app-version');
       expect(versionEl.textContent).toBe('v1.2.3');
     });
 
     it('should handle version display error gracefully', () => {
-      globalThis.chrome.runtime.getManifest = jest.fn(() => {
+      globalThis.chrome.runtime.getManifest = vi.fn(() => {
         throw new Error('No manifest');
       });
       initOptions();
@@ -397,7 +436,7 @@ describe('optionsInitialization', () => {
     });
 
     it('should initialize zoom level', async () => {
-      globalThis.chrome.storage.sync.get = jest.fn().mockResolvedValue({ uiZoomLevel: '1.1' });
+      globalThis.chrome.storage.sync.get = vi.fn().mockResolvedValue({ uiZoomLevel: '1.1' });
 
       initOptions();
       await flushAsyncClick();
@@ -412,11 +451,11 @@ describe('optionsInitialization', () => {
       buildOptionsPreferenceDOM();
       globalThis.chrome = buildChromeMock({
         storage: {
-          local: { get: jest.fn().mockResolvedValue({}), remove: jest.fn().mockResolvedValue() },
+          local: { get: vi.fn().mockResolvedValue({}), remove: vi.fn().mockResolvedValue() },
           sync: {
-            get: jest.fn().mockResolvedValue({}),
-            set: jest.fn().mockResolvedValue(),
-            remove: jest.fn().mockResolvedValue(),
+            get: vi.fn().mockResolvedValue({}),
+            set: vi.fn().mockResolvedValue(),
+            remove: vi.fn().mockResolvedValue(),
           },
         },
       });
@@ -441,14 +480,14 @@ describe('optionsInitialization', () => {
       buildOptionsPreferenceDOM();
       globalThis.chrome = buildChromeMock({
         storage: {
-          local: { get: jest.fn().mockResolvedValue({}), remove: jest.fn().mockResolvedValue() },
+          local: { get: vi.fn().mockResolvedValue({}), remove: vi.fn().mockResolvedValue() },
           sync: {
-            get: jest.fn().mockResolvedValue({
+            get: vi.fn().mockResolvedValue({
               highlightContentStyle: 'COLOR_TEXT',
               highlightContentStyleLastEnabled: 'COLOR_TEXT',
             }),
-            set: jest.fn().mockResolvedValue(),
-            remove: jest.fn().mockResolvedValue(),
+            set: vi.fn().mockResolvedValue(),
+            remove: vi.fn().mockResolvedValue(),
           },
         },
       });
@@ -478,9 +517,9 @@ describe('optionsInitialization', () => {
       const storedSyncValues = { highlightContentStyle: 'BOLD' };
       globalThis.chrome = buildChromeMock({
         storage: {
-          local: { get: jest.fn().mockResolvedValue({}), remove: jest.fn().mockResolvedValue() },
+          local: { get: vi.fn().mockResolvedValue({}), remove: vi.fn().mockResolvedValue() },
           sync: {
-            get: jest.fn(async request => {
+            get: vi.fn(async request => {
               if (Array.isArray(request)) {
                 return Object.fromEntries(
                   request
@@ -496,8 +535,8 @@ describe('optionsInitialization', () => {
                 ])
               );
             }),
-            set: jest.fn().mockResolvedValue(),
-            remove: jest.fn().mockResolvedValue(),
+            set: vi.fn().mockResolvedValue(),
+            remove: vi.fn().mockResolvedValue(),
           },
         },
       });
@@ -522,14 +561,14 @@ describe('optionsInitialization', () => {
       buildOptionsPreferenceDOM();
       globalThis.chrome = buildChromeMock({
         storage: {
-          local: { get: jest.fn().mockResolvedValue({}), remove: jest.fn().mockResolvedValue() },
+          local: { get: vi.fn().mockResolvedValue({}), remove: vi.fn().mockResolvedValue() },
           sync: {
-            get: jest.fn().mockResolvedValue({
+            get: vi.fn().mockResolvedValue({
               highlightContentStyle: 'NONE',
               highlightContentStyleLastEnabled: 'BOLD',
             }),
-            set: jest.fn().mockResolvedValue(),
-            remove: jest.fn().mockResolvedValue(),
+            set: vi.fn().mockResolvedValue(),
+            remove: vi.fn().mockResolvedValue(),
           },
         },
       });

@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 /**
  * optionsAccountUI.test.js
@@ -7,6 +7,7 @@
  * Tests for Account UI (initAccountUI / renderAccountUI).
  */
 
+import { vi } from 'vitest';
 import { UI_MESSAGES } from '../../../scripts/config/shared/messages.js';
 import { ACCOUNT_API } from '../../../scripts/config/extension/accountApi.js';
 import {
@@ -34,7 +35,7 @@ beforeAll(async () => {
 describe('Account UI (initAccountUI / renderAccountUI)', () => {
   beforeEach(() => {
     resetOptionsBootstrapMocks();
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     buildAccountCardDOM();
     globalThis.chrome = buildChromeMock();
     BUILD_ENV.ENABLE_ACCOUNT = true;
@@ -47,12 +48,12 @@ describe('Account UI (initAccountUI / renderAccountUI)', () => {
   });
 
   afterEach(() => {
-    jest.runOnlyPendingTimers();
-    jest.useRealTimers();
+    vi.runOnlyPendingTimers();
+    vi.useRealTimers();
     delete globalThis.chrome;
     BUILD_ENV.ENABLE_ACCOUNT = true;
     BUILD_ENV.OAUTH_SERVER_URL = 'https://worker.test';
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   const createAccountProfile = (overrides = {}) => ({
@@ -322,7 +323,7 @@ describe('Account UI (initAccountUI / renderAccountUI)', () => {
       expect(statusEl.textContent).toContain(UI_MESSAGES.ACCOUNT.LOGOUT_SUCCESS);
       expect(statusEl.className).toContain('success');
 
-      jest.advanceTimersByTime(3000);
+      vi.advanceTimersByTime(3000);
       expect(statusEl.textContent).toBe('');
     });
 

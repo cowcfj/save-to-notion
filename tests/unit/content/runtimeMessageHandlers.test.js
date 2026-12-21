@@ -1,8 +1,11 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-const { createLoggerMock } = require('../../helpers/loggerMock.cjs');
+import { vi } from 'vitest';
+import loggerMock from '../../helpers/loggerMock.cjs';
+
+const { createLoggerMock } = loggerMock;
 
 let CONTENT_BRIDGE_ACTIONS;
 let HIGHLIGHTER_ACTIONS;
@@ -20,15 +23,15 @@ beforeAll(async () => {
 
 function createRouter(overrides = {}) {
   const dependencies = {
-    getPreloaderCache: jest.fn(() => null),
-    isBundleReady: jest.fn(() => true),
-    getStableUrl: jest.fn(() => undefined),
-    setStableUrl: jest.fn(),
-    getHighlighterRuntime: jest.fn(() => undefined),
+    getPreloaderCache: vi.fn(() => null),
+    isBundleReady: vi.fn(() => true),
+    getStableUrl: vi.fn(() => undefined),
+    setStableUrl: vi.fn(),
+    getHighlighterRuntime: vi.fn(() => undefined),
     logger: createLoggerMock(),
-    withAvailableFloatingRail: jest.fn(),
-    revealFloatingRail: jest.fn(),
-    formatRuntimeErrorMessage: jest.fn((_error, fallback) => fallback),
+    withAvailableFloatingRail: vi.fn(),
+    revealFloatingRail: vi.fn(),
+    formatRuntimeErrorMessage: vi.fn((_error, fallback) => fallback),
     ...overrides,
   };
 
@@ -40,7 +43,7 @@ function createRouter(overrides = {}) {
 
 function runSetStableUrlRequest({ stableUrl, routerOverrides = {} }) {
   const { handler, dependencies } = createRouter(routerOverrides);
-  const sendResponse = jest.fn();
+  const sendResponse = vi.fn();
 
   const result = handler(
     { action: CONTENT_BRIDGE_ACTIONS.SET_STABLE_URL, stableUrl },
@@ -72,7 +75,7 @@ describe('content runtime message router', () => {
     'malformed request %p returns false without response',
     request => {
       const { handler } = createRouter();
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       expect(() => handler(request, {}, sendResponse)).not.toThrow();
       expect(handler(request, {}, sendResponse)).toBe(false);
@@ -80,15 +83,55 @@ describe('content runtime message router', () => {
     }
   );
 
+  test.each([
+    { name: 'unknown', action: 'UNKNOWN_ACTION' },
+    { name: '__proto__', action: '__proto__' },
+    { name: 'constructor', action: 'constructor' },
+    { name: 'toString', action: 'toString' },
+    { name: 'hasOwnProperty', action: 'hasOwnProperty' },
+    { name: 'missing', action: undefined },
+    { name: 'null', action: null },
+    { name: 'number', action: 42 },
+    { name: 'boolean', action: true },
+    { name: 'empty array', action: [] },
+    { name: 'array containing a valid action', action: ['PING'] },
+    { name: 'object', action: {} },
+  ])('rejects $name action without response or business side effects', ({ action }) => {
+    const { handler, dependencies } = createRouter();
+    const sendResponse = vi.fn();
+
+    expect(handler({ action }, {}, sendResponse)).toBe(false);
+    expect(sendResponse).not.toHaveBeenCalled();
+    expect(dependencies.getPreloaderCache).not.toHaveBeenCalled();
+    expect(dependencies.isBundleReady).not.toHaveBeenCalled();
+    expect(dependencies.getStableUrl).not.toHaveBeenCalled();
+    expect(dependencies.setStableUrl).not.toHaveBeenCalled();
+    expect(dependencies.getHighlighterRuntime).not.toHaveBeenCalled();
+    expect(dependencies.withAvailableFloatingRail).not.toHaveBeenCalled();
+    expect(dependencies.revealFloatingRail).not.toHaveBeenCalled();
+  });
+
+  test('rejects object action without coercing it to a registered action', () => {
+    const { handler, dependencies } = createRouter();
+    const sendResponse = vi.fn();
+    const toString = vi.fn(() => CONTENT_BRIDGE_ACTIONS.PING);
+
+    expect(handler({ action: { toString } }, {}, sendResponse)).toBe(false);
+    expect(toString).not.toHaveBeenCalled();
+    expect(sendResponse).not.toHaveBeenCalled();
+    expect(dependencies.getPreloaderCache).not.toHaveBeenCalled();
+    expect(dependencies.isBundleReady).not.toHaveBeenCalled();
+  });
+
   test('PING responds with bundle readiness and preloader metadata', () => {
     const { handler } = createRouter({
-      getPreloaderCache: jest.fn(() => ({
+      getPreloaderCache: vi.fn(() => ({
         nextRouteInfo: { page: '/article' },
         shortlink: 'https://wp.me/p1',
       })),
-      isBundleReady: jest.fn(() => true),
+      isBundleReady: vi.fn(() => true),
     });
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
 
     const result = handler({ action: CONTENT_BRIDGE_ACTIONS.PING }, {}, sendResponse);
 
@@ -108,7 +151,7 @@ describe('content runtime message router', () => {
     const { result, dependencies, sendResponse } = runSetStableUrlRequest({
       stableUrl: 'https://example.com/',
       routerOverrides: {
-        getStableUrl: jest.fn(() => 'https://example.com/old'),
+        getStableUrl: vi.fn(() => 'https://example.com/old'),
       },
     });
 
@@ -137,7 +180,7 @@ describe('content runtime message router', () => {
 
   test('SET_STABLE_URL valid input updates stable URL', () => {
     const { handler, dependencies } = createRouter();
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
 
     const result = handler(
       {
@@ -164,9 +207,9 @@ describe('content runtime message router', () => {
 
   test('GET_STABLE_URL responds with stableUrl', () => {
     const { handler } = createRouter({
-      getStableUrl: jest.fn(() => 'https://example.com/posts/123'),
+      getStableUrl: vi.fn(() => 'https://example.com/posts/123'),
     });
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
 
     const result = handler({ action: CONTENT_BRIDGE_ACTIONS.GET_STABLE_URL }, {}, sendResponse);
 
@@ -176,7 +219,7 @@ describe('content runtime message router', () => {
 
   test('INIT_BUNDLE responds with ready and bufferedEvents contract', () => {
     const { handler } = createRouter();
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
 
     const result = handler({ action: CONTENT_BRIDGE_ACTIONS.INIT_BUNDLE }, {}, sendResponse);
 
@@ -185,11 +228,11 @@ describe('content runtime message router', () => {
   });
 
   test('SHOW_TOAST is fire-and-forget and does not require a response', () => {
-    const show = jest.fn();
+    const show = vi.fn();
     const { handler } = createRouter({
-      getHighlighterRuntime: jest.fn(() => ({ toast: { show } })),
+      getHighlighterRuntime: vi.fn(() => ({ toast: { show } })),
     });
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
 
     const result = handler(
       {
@@ -208,7 +251,7 @@ describe('content runtime message router', () => {
 
   test('SHOW_FLOATING_RAIL uses the injected floating rail reveal helper', () => {
     const { handler, dependencies } = createRouter();
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
 
     expect(handler({ action: CONTENT_BRIDGE_ACTIONS.SHOW_FLOATING_RAIL }, {}, sendResponse)).toBe(
       true
@@ -222,7 +265,7 @@ describe('content runtime message router', () => {
 
   test('ACTIVATE_FLOATING_RAIL_HIGHLIGHT uses the shared activation flow', async () => {
     const { handler, dependencies } = createRouter();
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
 
     const result = handler(
       {
@@ -238,7 +281,7 @@ describe('content runtime message router', () => {
     expect(options).toEqual({ sessionOverride: true });
 
     const rail = {
-      activateHighlighting: jest.fn(),
+      activateHighlighting: vi.fn(),
     };
     await activateRail(rail);
 
@@ -247,11 +290,11 @@ describe('content runtime message router', () => {
   });
 
   test('REMOVE_HIGHLIGHT_DOM responds with removal result', () => {
-    const removeHighlight = jest.fn(() => true);
+    const removeHighlight = vi.fn(() => true);
     const { handler } = createRouter({
-      getHighlighterRuntime: jest.fn(() => ({ manager: { removeHighlight } })),
+      getHighlighterRuntime: vi.fn(() => ({ manager: { removeHighlight } })),
     });
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
 
     const result = handler(
       { action: HIGHLIGHTER_ACTIONS.REMOVE_HIGHLIGHT_DOM, highlightId: 'hl-123' },
@@ -293,7 +336,7 @@ describe('activateFloatingRailHighlighting', () => {
     {
       name: 'reveals the rail before activating highlighting',
       createShowMock: calls =>
-        jest.fn(() => {
+        vi.fn(() => {
           calls.push('show');
         }),
       expectedCalls: ['show', 'activate'],
@@ -301,7 +344,7 @@ describe('activateFloatingRailHighlighting', () => {
     {
       name: 'waits for async reveal before activating highlighting',
       createShowMock: calls =>
-        jest.fn(async () => {
+        vi.fn(async () => {
           calls.push('show-start');
           await Promise.resolve();
           calls.push('show-end');
@@ -312,7 +355,7 @@ describe('activateFloatingRailHighlighting', () => {
     const calls = [];
     const rail = {
       show: createShowMock(calls),
-      activateHighlighting: jest.fn(() => {
+      activateHighlighting: vi.fn(() => {
         calls.push('activate');
       }),
     };

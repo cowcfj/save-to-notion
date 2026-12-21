@@ -2,7 +2,7 @@
  * Onboarding wizard controller
  *
  * 純邏輯模組，與 DOM 互動但不持有 module-level state，
- * 便於 jest 在 jsdom 環境下注入自製 root 與 mock storage 進行單元測試。
+ * 便於 Vitest 在 jsdom 環境下注入自製 root 與 mock storage 進行單元測試。
  *
  * Entry script (onboarding.js) 將 document 作為 root 傳入並接線 click handler。
  */

@@ -442,7 +442,6 @@ if (globalThis.window !== undefined) {
 
   // 單元測試支持：如果檢測到測試環境，暴露 extraction promise 以便測試端 await
   if (globalThis.__UNIT_TESTING__) {
-    // eslint-disable-next-line unicorn/prefer-top-level-await
     globalThis.__notion_extraction_promise = (async () => {
       globalThis.__notion_extraction_result = undefined;
       try {

@@ -19,8 +19,8 @@ describe('StorageService - Canonical Lock', () => {
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
-    jest.restoreAllMocks();
+    vi.clearAllMocks();
+    vi.restoreAllMocks();
   });
 
   describe('Canonical lock alignment across writers', () => {
@@ -39,7 +39,7 @@ describe('StorageService - Canonical Lock', () => {
         },
       });
 
-      const lockSpy = jest.spyOn(service, '_withLock');
+      const lockSpy = vi.spyOn(service, '_withLock');
 
       await Promise.all([
         service.updateHighlights(originalUrl, [{ id: 'h-update', text: 'u', color: 'yellow' }]),
@@ -99,7 +99,7 @@ describe('StorageService - Canonical Lock', () => {
         },
       });
 
-      const lockSpy = jest.spyOn(service, '_withLock');
+      const lockSpy = vi.spyOn(service, '_withLock');
 
       await action(service, originalUrl);
 

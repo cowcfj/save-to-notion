@@ -17,11 +17,11 @@ General language, commit-message, and PR-title conventions are defined in user-l
 
 此專案為 **Chrome Extension (Manifest V3)**，請嚴格遵循以下技術棧：
 
-- **Core:** Vanilla JavaScript (ES6+ Modules), CommonJS (for Node scripts).
-- **Build System:** Rollup.js.
+- **Core:** Vanilla JavaScript。專案根目錄、`scripts/`、`pages/` 與 Node `.mjs` 工具使用 ESM。保留既有 `.cjs` 測試相容邊界。
+- **Build System:** Rollup。Background 與 Pages 獨立建置，注入腳本輸出自包含的單檔 IIFE。
 - **Testing:**
-  - Unit Logic: `Jest` (Mocking patterns required).
-  - E2E / Integration: `Playwright`.
+  - Unit Logic / DOM Integration / Coverage: 單一 `Vitest` runner，coverage 使用 V8 provider。
+  - E2E / Browser Integration: `Playwright`。Runner 設定見 [`playwright.config.js`](../playwright.config.js) 與 [`package.json`](../package.json) 的 `test:e2e`。
 - **API Client:** `@notionhq/client` (version fixed).
 - **Documentation:** Markdown.
 
@@ -29,16 +29,13 @@ General language, commit-message, and PR-title conventions are defined in user-l
 
 ### Context Awareness
 
-**前置檢查:** 若以下文件未在當前工作區或無法讀取，請在回覆開頭提醒使用者提供這些文件的內容或路徑。
+依任務涉及的 domain 讀取相關規則。審查時對照[共用紅線](../.agents/.shared/knowledge/review_red_lines.json)與[審查指引](copilot-review-rules.md)。Notion API 版本依[專案契約](../.agents/.shared/knowledge/notion_constraints.json)鎖定。
 
-在生成代碼前，**必須**查閱以下文件以確保一致性：
-
-- **`AGENTS.md`**: AI Agent 協議與 Notion API 版本 (Current Truth: **2025-09-03**)。
-- **`PROJECT_STANDARDS.md`**: 專案詳細規範。
+產生或審查程式碼前，先檢查任務所需的指南、共用規則與適用的專案或使用者層級 `AGENTS.md`。若有檔案無法讀取，請在回覆開頭說明缺少的上下文。若倉庫內的共用規則仍不足以判斷，先請使用者補充再繼續相關工作。
 
 ## Final Output Checklist
 
 1.  代碼是否符合專案技術棧（**Vanilla JS + Rollup**）？若使用 TypeScript，是否為用戶明確要求？
-2.  測試代碼是否使用 **Jest / Playwright**，且遵循專案既有的 mocking patterns？
+2.  測試代碼是否使用 **Vitest / Playwright**，且遵循專案既有的 mocking patterns？
 3.  是否已檢查 **Security-by-Design** 原則（CSP 合規、XSS 防護、權限最小化）？
-4.  若需要查閱的上下文檔案（`AGENTS.md`, `PROJECT_STANDARDS.md`）不可用，是否已提醒使用者？
+4.  涉及打包或測試時，是否已核對相應契約與實際執行結果？

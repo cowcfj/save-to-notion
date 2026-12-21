@@ -1,15 +1,4 @@
-import { jest } from '@jest/globals';
-
-export function appendSaveFormFields() {
-  document.body.innerHTML += `
-    <input id="api-key" value="key_123" />
-    <input id="database-id" value="a1b2c3d4e5f67890abcdef1234567890" />
-    <input id="title-template" value="{title}" />
-    <input type="checkbox" id="add-source" checked />
-    <input type="checkbox" id="add-timestamp" />
-    <input id="database-type" value="database" />
-  `;
-}
+import { vi } from 'vitest';
 
 export async function flushAsyncClick() {
   for (let i = 0; i < 10; i += 1) {
@@ -118,7 +107,7 @@ export function buildAccountCardDOM() {
 }
 
 export function buildChromeMock(overrides = {}) {
-  const getEmptySyncStorage = jest.fn((_keys, cb) => {
+  const getEmptySyncStorage = vi.fn((_keys, cb) => {
     const result = {};
     cb?.(result);
     return Promise.resolve(result);
@@ -127,19 +116,19 @@ export function buildChromeMock(overrides = {}) {
   return {
     runtime: {
       id: 'ext_id_123',
-      onMessage: { addListener: jest.fn() },
-      sendMessage: jest.fn().mockResolvedValue(),
-      getManifest: jest.fn(() => ({ version: '1.0.0' })),
+      onMessage: { addListener: vi.fn() },
+      sendMessage: vi.fn().mockResolvedValue(),
+      getManifest: vi.fn(() => ({ version: '1.0.0' })),
     },
     storage: {
-      local: { get: jest.fn().mockResolvedValue({}), remove: jest.fn().mockResolvedValue() },
+      local: { get: vi.fn().mockResolvedValue({}), remove: vi.fn().mockResolvedValue() },
       sync: {
         get: getEmptySyncStorage,
-        set: jest.fn(),
-        remove: jest.fn().mockResolvedValue(),
+        set: vi.fn(),
+        remove: vi.fn().mockResolvedValue(),
       },
     },
-    tabs: { create: jest.fn() },
+    tabs: { create: vi.fn() },
     ...overrides,
   };
 }
@@ -170,34 +159,26 @@ export function buildProfileManagerMock(overrides = {}) {
   ];
 
   return {
-    ensureMigratedDefaultProfile: jest.fn().mockResolvedValue(profiles),
-    listProfiles: jest.fn().mockResolvedValue(profiles),
-    getDestinationEntitlement: jest.fn().mockResolvedValue({
+    ensureMigratedDefaultProfile: vi.fn().mockResolvedValue(profiles),
+    listProfiles: vi.fn().mockResolvedValue(profiles),
+    getDestinationEntitlement: vi.fn().mockResolvedValue({
       maxProfiles: 2,
       accountSignedIn: true,
       source: 'test',
     }),
-    getProfile: jest.fn().mockResolvedValue({
+    getProfile: vi.fn().mockResolvedValue({
       id: 'default',
       name: 'Default',
       notionDataSourceId: 'source-1',
       notionDataSourceType: 'database',
     }),
-    updateProfile: jest.fn(),
-    createProfile: jest.fn().mockResolvedValue({ id: 'profile-2' }),
-    getActiveProfile: jest.fn().mockResolvedValue(profiles[0]),
-    setActiveProfile: jest.fn().mockResolvedValue(profiles[0]),
-    deleteProfile: jest.fn().mockResolvedValue(profiles),
+    updateProfile: vi.fn(),
+    createProfile: vi.fn().mockResolvedValue({ id: 'profile-2' }),
+    getActiveProfile: vi.fn().mockResolvedValue(profiles[0]),
+    setActiveProfile: vi.fn().mockResolvedValue(profiles[0]),
+    deleteProfile: vi.fn().mockResolvedValue(profiles),
     ...overrides,
   };
-}
-
-export async function clickAndFlush(selector) {
-  const el = document.querySelector(selector);
-  if (el) {
-    el.click();
-  }
-  await flushAsyncClick();
 }
 
 export function mockSignedInAccountProfile(

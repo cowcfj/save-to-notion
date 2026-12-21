@@ -1,7 +1,8 @@
 /**
- * @jest-environment node
+ * @vitest-environment node
  */
 
+import { assertPageBundleBoundaries } from '../../../../rollup/plugins/assertPageBundleBoundaries.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -167,5 +168,46 @@ describe('tools/audit-page-shared-chunks.mjs', () => {
 
     expect(output).toContain('[WARN] options.js 匯入 6 個 shared chunks');
     expect(output).toContain('頁面 shared chunk 稽核完成');
+  });
+});
+
+describe('Pages 實際輸出圖', () => {
+  function check(entry, moduleId, lazy = false) {
+    const context = {
+      error(message) {
+        throw new Error(message);
+      },
+    };
+    const shared = { type: 'chunk', modules: {}, imports: [] };
+    assertPageBundleBoundaries().generateBundle.call(
+      context,
+      { format: 'es', hoistTransitiveImports: false },
+      {
+        [entry + '.js']: {
+          ...shared,
+          isEntry: true,
+          name: entry,
+          imports: ['a'],
+          dynamicImports: lazy ? ['b'] : [],
+        },
+        a: { ...shared, imports: lazy ? [] : ['b'] },
+        b: { ...shared, imports: ['a'], modules: { [moduleId]: { renderedLength: 42 } } },
+      }
+    );
+  }
+
+  test.each([
+    ['popup', 'MigrationTool'],
+    ['sidepanel', 'DriveCloudSyncController'],
+    ['update-notification', 'SearchableDatabaseSelector'],
+  ])('%s 不可間接載入 %s', (entry, moduleName) => {
+    const id = '/repo/pages/options/' + moduleName + '.js';
+    expect(() => check(entry, id)).toThrow(moduleName);
+    expect(() => check('options', id)).not.toThrow();
+    expect(() => check(entry, id, true)).not.toThrow();
+  });
+
+  test('所有頁面禁止帶入 Background 入口', () => {
+    expect(() => check('options', '/repo/scripts/background.js')).toThrow(/background.js/);
   });
 });

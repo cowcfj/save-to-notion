@@ -1,0 +1,83 @@
+{
+  "_meta": {
+    "sourceStatus": "SUCCESS",
+    "sourceKind": "public-observation",
+    "evidenceClass": "dynamic-dom-multi-article",
+    "framework": "nextjs-pages-router",
+    "candidateEvidence": {
+      "0:props.initialProps.pageProps.article": {
+        "classification": "same-article-equivalent",
+        "reason": "initial structured payload matches the captured article ID"
+      }
+    },
+    "payloadSources": [
+      {
+        "kind": "next-data",
+        "path": "props.initialProps.pageProps.article",
+        "articleId": 60408632,
+        "blockCount": 8
+      }
+    ],
+    "identityEvidence": {
+      "classification": "different-content",
+      "reason": "捲動後 DOM 新增 article-body-60408714；其 article ID、title、author 與原文章不同"
+    },
+    "confidence": 0.98
+  },
+  "capture": {
+    "url": "https://www.hk01.com/即時中國/60408632/黃仁勳出軌-官媒-中國間諜-風聲驟起-背後是否有人攪動對立?hotNews=1",
+    "finalUrl": "https://www.hk01.com/即時中國/60408632/黃仁勳出軌-官媒-中國間諜-風聲驟起-背後是否有人攪動對立?hotNews=1",
+    "title": "黃仁勳出軌｜官媒：｢中國間諜｣風聲驟起　背後是否有人攪動對立？",
+    "canonical": "https://www.hk01.com/即時中國/60408632/黃仁勳出軌-官媒-中國間諜-風聲驟起-背後是否有人攪動對立",
+    "wafStatus": "clear",
+    "captureTimestamp": "2026-12-10T00:00:00Z"
+  },
+  "payload": {
+    "page": "/article",
+    "asPath": "/即時中國/60408632/黃仁勳出軌-官媒-中國間諜-風聲驟起-背後是否有人攪動對立",
+    "props": {
+      "initialProps": {
+        "pageProps": {
+          "article": {
+            "articleId": 60408632,
+            "title": "黃仁勳出軌｜官媒：｢中國間諜｣風聲驟起　背後是否有人攪動對立？",
+            "canonicalUrl": "/即時中國/60408632/黃仁勳出軌-官媒-中國間諜-風聲驟起-背後是否有人攪動對立",
+            "blocks": [
+              { "blockType": "summary", "summary": ["摘要"] },
+              { "blockType": "image" },
+              { "blockType": "gallery" },
+              { "blockType": "text", "htmlTokens": [[{ "content": "第一段" }]] },
+              { "blockType": "gallery" },
+              { "blockType": "text", "htmlTokens": [[{ "content": "第二段" }]] },
+              { "blockType": "related" },
+              { "blockType": "code" }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "domObservation": {
+    "beforeScroll": [
+      {
+        "selector": "#article-body-60408632",
+        "articleId": 60408632,
+        "title": "黃仁勳出軌｜官媒：｢中國間諜｣風聲驟起　背後是否有人攪動對立？"
+      }
+    ],
+    "afterScroll": [
+      {
+        "selector": "#article-body-60408632",
+        "articleId": 60408632,
+        "title": "黃仁勳出軌｜官媒：｢中國間諜｣風聲驟起　背後是否有人攪動對立？"
+      },
+      {
+        "selector": "#article-body-60408714",
+        "articleId": 60408714,
+        "title": "黃仁勳出軌女子黃樂被指為中國間諜　北京：純屬捕風捉影污蔑抹黑"
+      }
+    ],
+    "urlAfterScrollUnchanged": true,
+    "canonicalAfterScrollUnchanged": true
+  }
+}

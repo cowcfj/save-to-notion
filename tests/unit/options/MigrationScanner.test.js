@@ -4,6 +4,7 @@
  * Tests for options page storage scanning and migration coordination
  */
 
+import { vi } from 'vitest';
 import { MigrationScanner } from '../../../pages/options/MigrationScanner';
 
 // Mock Chrome API (reset in beforeEach)
@@ -16,9 +17,9 @@ describe('MigrationScanner', () => {
 
   beforeEach(() => {
     // Initialize mocks
-    mockGet = jest.fn();
-    mockRemove = jest.fn();
-    mockSendMessage = jest.fn();
+    mockGet = vi.fn();
+    mockRemove = vi.fn();
+    mockSendMessage = vi.fn();
 
     globalThis.chrome = {
       storage: {
@@ -34,10 +35,10 @@ describe('MigrationScanner', () => {
 
     // Mock Logger to prevent console pollution and ensure function existence
     globalThis.Logger = {
-      info: jest.fn(),
-      warn: jest.fn(),
-      error: jest.fn(),
-      debug: jest.fn(),
+      info: vi.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
+      debug: vi.fn(),
     };
 
     // Explicitly set window.Logger for JSDOM
@@ -146,7 +147,7 @@ describe('MigrationScanner', () => {
       mockSendMessage.mockResolvedValue({ success: true });
 
       const urls = ['https://example1.com', 'https://example2.com'];
-      const onProgress = jest.fn();
+      const onProgress = vi.fn();
 
       const result = await MigrationScanner.requestBatchMigration(urls, onProgress);
 

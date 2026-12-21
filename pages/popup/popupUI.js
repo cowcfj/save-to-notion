@@ -281,14 +281,33 @@ export function renderDestinationSelector(elements, state) {
   renderDestinationMenu(elements.destinationMenu, profiles, selectedProfile.id);
 }
 
+function resolveStatusTone(content, color) {
+  const text = color === '' && typeof content === 'string' ? content : '';
+  let tone = 'neutral';
+  if (
+    color === '#d63384' ||
+    [UI_MESSAGES.POPUP.SAVE_FAILED_PREFIX, UI_MESSAGES.POPUP.HIGHLIGHT_FAILED_PREFIX].some(prefix =>
+      text.startsWith(prefix)
+    )
+  ) {
+    tone = 'error';
+  } else if ([UI_MESSAGES.POPUP.SAVING, UI_MESSAGES.POPUP.HIGHLIGHT_STARTING].includes(text)) {
+    tone = 'pending';
+  } else if ([UI_MESSAGES.POPUP.PAGE_READY, UI_MESSAGES.POPUP.HIGHLIGHT_ACTIVATED].includes(text)) {
+    tone = 'success';
+  }
+  return tone;
+}
+
 /**
  * 設置狀態訊息
  *
  * @param {PopupElements} elements - DOM 元素集合
  * @param {string|Array<string|{type: string, content: string}>} content - 狀態內容，可為純字串或結構化陣列
- * @param {string} [color=''] - 文字顏色（可選）
+ * @param {string} [color=''] - 自訂文字顏色；legacy #d63384 交由 error tone 呈現
+ * @param {'neutral'|'pending'|'success'|'error'} [tone] - 明確語意，省略時辨識既有狀態文字
  */
-export function setStatus(elements, content, color = '') {
+export function setStatus(elements, content, color = '', tone = resolveStatusTone(content, color)) {
   const status = elements.status;
 
   if (!status) {
@@ -296,7 +315,10 @@ export function setStatus(elements, content, color = '') {
   }
 
   status.replaceChildren();
-  status.style.color = color;
+  status.style.color = color === '#d63384' ? '' : color;
+  if (status.dataset) {
+    status.dataset.tone = tone;
+  }
   renderStatusContent(status, content);
 }
 
@@ -323,7 +345,9 @@ export function setButtonText(button, text) {
   if (!button) {
     return;
   }
-  /* 優先使用 .btn-text 元素，若不存在則直接設置 button.textContent */
+  /*
+  優先使用 .btn-text 元素，若不存在則直接設置 button.textContent
+  */
   const textSpan = button.querySelector('.btn-text');
   if (textSpan) {
     textSpan.textContent = text;

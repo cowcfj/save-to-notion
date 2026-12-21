@@ -1,0 +1,30 @@
+{
+  "_meta": {
+    "sourceStatus": "NO_STATE_FOUND",
+    "sourceKind": "public-observation",
+    "evidenceClass": "public-observation",
+    "framework": "nextjs-app-router",
+    "payloadSources": [
+      {
+        "kind": "app-router-rsc",
+        "fragmentCount": 65,
+        "observedFragmentLengths": [4600, 6123, 9566],
+        "contentBearingFragments": [25, 29, 32]
+      }
+    ],
+    "identityEvidence": {
+      "classification": "unresolved",
+      "reason": "Observed RSC fragments were summarized but no replayable payload state was retained"
+    },
+    "confidence": 0.8
+  },
+  "capture": {
+    "url": "https://nextjs.org/blog/next-16-5",
+    "finalUrl": "https://nextjs.org/blog/next-16-5",
+    "title": "Next.js 16.5 | Next.js",
+    "canonical": "https://nextjs.org/blog/next-16-5",
+    "wafStatus": "clear",
+    "captureTimestamp": "2026-12-10T00:00:00Z"
+  },
+  "payload": null
+}

@@ -1,5 +1,5 @@
 /**
- * @jest-environment node
+ * @vitest-environment node
  */
 /* eslint-disable security/detect-non-literal-fs-filename */
 
@@ -23,10 +23,20 @@ const ignoredPathSegments = new Set([
   'tests',
 ]);
 
-const contentLikeRoots = ['scripts/content', 'scripts/highlighter', 'scripts/performance'];
+const contentLikeRoots = [
+  'scripts/content',
+  'scripts/highlighter',
+  'scripts/performance',
+  'scripts/legacy/MigrationExecutor.js',
+];
 const backgroundRoots = ['scripts/background.js', 'scripts/background'];
 
 const forbiddenContentLikeRules = [
+  {
+    label: 'background source',
+    matches: relativePath =>
+      relativePath === 'scripts/background.js' || relativePath.startsWith('scripts/background/'),
+  },
   {
     label: 'shared UI_MESSAGES facade',
     matches: relativePath => relativePath === 'scripts/config/shared/messages.js',
@@ -210,6 +220,14 @@ describe('bundle-sensitive entry import boundaries', () => {
       'extension page source',
     ],
     [
+      'background service',
+      {
+        'scripts/content/index.js': "import '../background/service.js';\n",
+        'scripts/background/service.js': 'export const value = 1;\n',
+      },
+      'background source',
+    ],
+    [
       'ProfileManager source',
       {
         'scripts/content/index.js': "import '../destinations/ProfileManager.js';\n",
@@ -309,7 +327,7 @@ describe('bundle-sensitive entry import boundaries', () => {
     ]);
   });
 
-  test('content, highlighter, and preloader sources do not reach page or profile management modules', () => {
+  test('injected sources do not reach background, page or profile management modules', () => {
     const violations = findBoundaryViolations(
       projectRoot,
       contentLikeRoots,
@@ -327,6 +345,14 @@ describe('bundle-sensitive entry import boundaries', () => {
     );
 
     expect(violations).toEqual([]);
+  });
+
+  test('content bundle includes the Highlighter entry', () => {
+    expect(
+      collectReachableSources(projectRoot, 'scripts/content/index.js').has(
+        'scripts/highlighter/entryAutoInit.js'
+      )
+    ).toBe(true);
   });
 
   test('preloader imports the leaf runtime action contract instead of the shared runtime facade', () => {

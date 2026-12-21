@@ -57,6 +57,27 @@
       "title": "Missing Usage Side for New Action",
       "trigger": "Adding a runtime action without any matching sendMessage or handler registration in the same PR.",
       "enforcement": "Require action definition and usage to land together."
+    },
+    {
+      "id": "mv3_bundle_boundary_regression",
+      "severity": "critical",
+      "title": "MV3 Bundle Boundary Regression",
+      "trigger": "Background shares output chunks with Pages, loads dynamic imports, accesses the DOM at startup or ships test hooks. An injected IIFE needs another file, content.bundle.js becomes a persistent script, or web_accessible_resources expands beyond the restricted auth callback.",
+      "enforcement": "Verify production output and manifest against rollup-output-boundaries, audit-page-shared-chunks and manifest.auth. Reject confirmed violations. Pages may share chunks with other pages."
+    },
+    {
+      "id": "duplicate_vitest_correctness_execution",
+      "severity": "warning",
+      "title": "Single Vitest Correctness Execution",
+      "trigger": "A PR correctness job runs Vitest suites more than once outside the official coverage gate.",
+      "enforcement": "Check ciPolicyContract and vitestChangedSelectionContract. Keep one changed-test selector and a single full V8 coverage gate."
+    },
+    {
+      "id": "coverage_authority_drift",
+      "severity": "critical",
+      "title": "Coverage Authority Drift",
+      "trigger": "Vitest production coverage scope diverges, official thresholds or required line hits weaken, or a second coverage producer or upload is introduced.",
+      "enforcement": "Check coverageExclusionsContract and ciPolicyContract. Keep Vitest V8 as the sole official coverage owner. Use npm run test:coverage locally and npm run test:ci in the Coverage Gate. Require one Codecov unit upload of coverage/native-esm/lcov.info."
     }
   ]
 }

@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
 import {
@@ -10,7 +10,7 @@ import {
 
 function createSelectionWithoutRange() {
   return {
-    removeAllRanges: jest.fn(),
+    removeAllRanges: vi.fn(),
     rangeCount: 0,
   };
 }
@@ -32,19 +32,19 @@ describe('TextSearch Utils Coverage Tests', () => {
 
     // Mock window.Logger
     globalThis.Logger = {
-      debug: jest.fn(),
-      success: jest.fn(),
-      start: jest.fn(),
-      ready: jest.fn(),
-      info: jest.fn(),
-      log: jest.fn(),
-      error: jest.fn(),
-      warn: jest.fn(),
+      debug: vi.fn(),
+      success: vi.fn(),
+      start: vi.fn(),
+      ready: vi.fn(),
+      info: vi.fn(),
+      log: vi.fn(),
+      error: vi.fn(),
+      warn: vi.fn(),
     };
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   describe('findTextInPage', () => {
@@ -53,8 +53,8 @@ describe('TextSearch Utils Coverage Tests', () => {
 
       // Mock window.find
       const mockSelection = {
-        removeAllRanges: jest.fn(),
-        getRangeAt: jest.fn(() => {
+        removeAllRanges: vi.fn(),
+        getRangeAt: vi.fn(() => {
           const range = document.createRange();
           const textNode = document.body.firstChild.firstChild;
           range.setStart(textNode, 0);
@@ -64,8 +64,8 @@ describe('TextSearch Utils Coverage Tests', () => {
         rangeCount: 1,
       };
 
-      globalThis.getSelection = jest.fn(() => mockSelection);
-      globalThis.find = jest.fn(() => true);
+      globalThis.getSelection = vi.fn(() => mockSelection);
+      globalThis.find = vi.fn(() => true);
 
       const range = findTextInPage('Hello');
 
@@ -96,8 +96,8 @@ describe('TextSearch Utils Coverage Tests', () => {
       document.body.innerHTML = '<p>Test content</p>';
 
       const mockSelection = {
-        removeAllRanges: jest.fn(),
-        getRangeAt: jest.fn(() => {
+        removeAllRanges: vi.fn(),
+        getRangeAt: vi.fn(() => {
           const range = document.createRange();
           const textNode = document.body.firstChild.firstChild;
           range.setStart(textNode, 0);
@@ -107,8 +107,8 @@ describe('TextSearch Utils Coverage Tests', () => {
         rangeCount: 1,
       };
 
-      globalThis.getSelection = jest.fn(() => mockSelection);
-      globalThis.find = jest.fn(() => true);
+      globalThis.getSelection = vi.fn(() => mockSelection);
+      globalThis.find = vi.fn(() => true);
 
       const range = findTextInPage('Test', null);
 
@@ -120,16 +120,16 @@ describe('TextSearch Utils Coverage Tests', () => {
       document.body.innerHTML = '<p>Hello World</p>';
 
       const mockSelection = {
-        removeAllRanges: jest.fn(),
-        getRangeAt: jest.fn(() => {
+        removeAllRanges: vi.fn(),
+        getRangeAt: vi.fn(() => {
           const range = document.createRange();
           return range;
         }),
         rangeCount: 1,
       };
 
-      globalThis.getSelection = jest.fn(() => mockSelection);
-      globalThis.find = jest.fn(() => true);
+      globalThis.getSelection = vi.fn(() => mockSelection);
+      globalThis.find = vi.fn(() => true);
 
       findTextInPage('  Hello   World  ');
 
@@ -150,8 +150,8 @@ describe('TextSearch Utils Coverage Tests', () => {
         'window.find fails',
         () => {
           const mockSelection = createSelectionWithoutRange();
-          globalThis.getSelection = jest.fn(() => mockSelection);
-          globalThis.find = jest.fn(() => false);
+          globalThis.getSelection = vi.fn(() => mockSelection);
+          globalThis.find = vi.fn(() => false);
           return { mockSelection };
         },
         ({ mockSelection }) => {
@@ -161,8 +161,8 @@ describe('TextSearch Utils Coverage Tests', () => {
       [
         'getSelection returns null',
         () => {
-          globalThis.getSelection = jest.fn(() => null);
-          globalThis.find = jest.fn(() => true);
+          globalThis.getSelection = vi.fn(() => null);
+          globalThis.find = vi.fn(() => true);
           return {};
         },
         () => {
@@ -173,7 +173,7 @@ describe('TextSearch Utils Coverage Tests', () => {
         'getSelection is unavailable',
         () => {
           globalThis.getSelection = undefined;
-          globalThis.find = jest.fn(() => true);
+          globalThis.find = vi.fn(() => true);
           return {};
         },
         () => {
@@ -184,7 +184,7 @@ describe('TextSearch Utils Coverage Tests', () => {
         'window.find is unavailable',
         () => {
           const mockSelection = createSelectionWithoutRange();
-          globalThis.getSelection = jest.fn(() => mockSelection);
+          globalThis.getSelection = vi.fn(() => mockSelection);
           globalThis.find = undefined;
           return { mockSelection };
         },
@@ -196,8 +196,8 @@ describe('TextSearch Utils Coverage Tests', () => {
         'window.find leaves no selection range',
         () => {
           const mockSelection = createSelectionWithoutRange();
-          globalThis.getSelection = jest.fn(() => mockSelection);
-          globalThis.find = jest.fn(() => true);
+          globalThis.getSelection = vi.fn(() => mockSelection);
+          globalThis.find = vi.fn(() => true);
           return { mockSelection };
         },
         ({ mockSelection }) => {
@@ -213,8 +213,8 @@ describe('TextSearch Utils Coverage Tests', () => {
       document.body.innerHTML = '<p>Test content</p>';
 
       const mockSelection = {
-        removeAllRanges: jest.fn(),
-        getRangeAt: jest.fn(() => ({
+        removeAllRanges: vi.fn(),
+        getRangeAt: vi.fn(() => ({
           cloneRange: () => {
             throw new Error('cloneRange error');
           },
@@ -222,8 +222,8 @@ describe('TextSearch Utils Coverage Tests', () => {
         rangeCount: 1,
       };
 
-      globalThis.getSelection = jest.fn(() => mockSelection);
-      globalThis.find = jest.fn(() => true);
+      globalThis.getSelection = vi.fn(() => mockSelection);
+      globalThis.find = vi.fn(() => true);
 
       const range = findTextInPage('Test');
 
@@ -235,7 +235,7 @@ describe('TextSearch Utils Coverage Tests', () => {
     test('should continue fallback search when getSelection throws', () => {
       document.body.innerHTML = '<p>Test content</p>';
 
-      globalThis.getSelection = jest.fn(() => {
+      globalThis.getSelection = vi.fn(() => {
         throw new Error('Test error');
       });
 
@@ -269,7 +269,7 @@ describe('TextSearch Utils Coverage Tests', () => {
       document.body.innerHTML = `
                 <p>Visible text</p>
                 <script>Script content</script>
-                <style>Style content</style>
+                <style>/* Style content */</style>
             `;
 
       const range = findTextWithTreeWalker('Script');
@@ -325,9 +325,9 @@ describe('TextSearch Utils Coverage Tests', () => {
 
       const setStartError = new Error('setStart error');
       const originalCreateRange = document.createRange;
-      const createRangeSpy = jest.spyOn(document, 'createRange').mockImplementation(() => {
+      const createRangeSpy = vi.spyOn(document, 'createRange').mockImplementation(() => {
         const range = originalCreateRange.call(document);
-        range.setStart = jest.fn(() => {
+        range.setStart = vi.fn(() => {
           throw setStartError;
         });
         return range;
@@ -349,11 +349,9 @@ describe('TextSearch Utils Coverage Tests', () => {
 
     test('should log structured context when TreeWalker search throws', () => {
       const treeWalkerError = new Error('TreeWalker error');
-      const createTreeWalkerSpy = jest
-        .spyOn(document, 'createTreeWalker')
-        .mockImplementation(() => {
-          throw treeWalkerError;
-        });
+      const createTreeWalkerSpy = vi.spyOn(document, 'createTreeWalker').mockImplementation(() => {
+        throw treeWalkerError;
+      });
 
       try {
         const range = findTextWithTreeWalker('Test');

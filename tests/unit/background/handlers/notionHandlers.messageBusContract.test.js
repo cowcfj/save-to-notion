@@ -1,8 +1,11 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
+import loggerMockHelpers from '../../../helpers/loggerMock.cjs';
+
+const { createLoggerMock } = loggerMockHelpers;
 
 import {
   expectMessageBusResponseContract,
@@ -16,15 +19,11 @@ const SEARCH_NOTION_ERROR_FIELDS = ['success', 'error'];
 const REFRESH_OAUTH_TOKEN_FIELDS = ['success', 'token'];
 
 const mockNotionAuth = {
-  refreshOAuthToken: jest.fn(),
-  getActiveNotionToken: jest.fn(),
+  refreshOAuthToken: vi.fn(),
+  getActiveNotionToken: vi.fn(),
 };
 
-if (process.env.NODE_OPTIONS?.includes('--experimental-vm-modules')) {
-  jest.unstable_mockModule('../../../../scripts/utils/notionAuth.js', () => mockNotionAuth);
-} else {
-  jest.mock('../../../../scripts/utils/notionAuth.js', () => mockNotionAuth);
-}
+vi.doMock('../../../../scripts/utils/notionAuth.js', () => mockNotionAuth);
 
 let createNotionHandlers;
 let refreshOAuthToken;
@@ -90,24 +89,15 @@ describe('notionHandlers message_bus.json response contracts', () => {
   ];
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     globalThis.chrome = {
       runtime: {
         id: 'mock-extension-id',
       },
     };
-    globalThis.Logger = {
-      debug: jest.fn(),
-      success: jest.fn(),
-      start: jest.fn(),
-      ready: jest.fn(),
-      info: jest.fn(),
-      log: jest.fn(),
-      warn: jest.fn(),
-      error: jest.fn(),
-    };
+    globalThis.Logger = createLoggerMock();
     mockNotionService = {
-      search: jest.fn(),
+      search: vi.fn(),
     };
     handlers = createNotionHandlers({ notionService: mockNotionService });
   });
@@ -119,7 +109,7 @@ describe('notionHandlers message_bus.json response contracts', () => {
 
   test('searchNotion success response matches contract fields', async () => {
     const sender = { id: 'mock-extension-id' };
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
     const mockResult = { results: [] };
     mockNotionService.search.mockResolvedValue(mockResult);
 
@@ -135,7 +125,7 @@ describe('notionHandlers message_bus.json response contracts', () => {
 
   test('searchNotion missing active token keeps error envelope contract', async () => {
     const sender = { id: 'mock-extension-id' };
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
     getActiveNotionToken.mockResolvedValueOnce({ token: null, mode: null });
 
     await handlers.searchNotion(
@@ -159,7 +149,7 @@ describe('notionHandlers message_bus.json response contracts', () => {
     const sender = {
       id: 'other-extension-id',
     };
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
 
     await handlers.searchNotion({ query: 'test', apiKey: 'hacker-key' }, sender, sendResponse);
 
@@ -177,7 +167,7 @@ describe('notionHandlers message_bus.json response contracts', () => {
   test.each(refreshOAuthTokenCases)('$name', async ({ refreshResult, expectedResponse }) => {
     expect.hasAssertions();
     const sender = { id: 'mock-extension-id' };
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
     refreshOAuthToken.mockResolvedValueOnce(refreshResult);
 
     await handlers.refreshOAuthToken({ action: 'refreshOAuthToken' }, sender, sendResponse);

@@ -1,8 +1,8 @@
 /**
- * @jest-environment node
+ * @vitest-environment node
  */
 
-import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, vi, test } from 'vitest';
 
 const originalChromeDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'chrome');
 const originalWindowDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'window');
@@ -28,7 +28,7 @@ function setGlobalProperty(name, value) {
 }
 
 async function importRuntime() {
-  jest.resetModules();
+  vi.resetModules();
   return import('../../../scripts/config/env/runtime.js');
 }
 
@@ -57,7 +57,7 @@ function installChromeRuntime(runtime = {}) {
 function installChromeManifest(manifest, runtime = {}) {
   return installChromeRuntime({
     ...runtime,
-    getManifest: jest.fn(() => manifest),
+    getManifest: vi.fn(() => manifest),
   });
 }
 
@@ -69,13 +69,13 @@ function installContentLikeContext({ runtime = {}, location } = {}) {
 
 describe('runtime environment native ESM coverage', () => {
   beforeEach(() => {
-    jest.restoreAllMocks();
-    jest.clearAllMocks();
+    vi.restoreAllMocks();
+    vi.clearAllMocks();
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
-    jest.clearAllMocks();
+    vi.restoreAllMocks();
+    vi.clearAllMocks();
     restoreGlobalProperty('chrome', originalChromeDescriptor);
     restoreGlobalProperty('window', originalWindowDescriptor);
     restoreGlobalProperty('location', originalLocationDescriptor);
@@ -152,7 +152,7 @@ describe('runtime environment native ESM coverage', () => {
     expect(envRuntime.selectByEnvironment('development', 'production')).toBe('development');
     expect(runtime.getManifest).toHaveBeenCalledTimes(1);
 
-    runtime.getManifest = jest.fn(() => ({ version: '2.0.0' }));
+    runtime.getManifest = vi.fn(() => ({ version: '2.0.0' }));
 
     expect(envRuntime.isDevelopment()).toBe(false);
     expect(envRuntime.isProduction()).toBe(true);
@@ -166,10 +166,10 @@ describe('runtime environment native ESM coverage', () => {
     expect(envRuntime.isDevelopment()).toBe(false);
     expect(envRuntime.isProduction()).toBe(true);
 
-    const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     installChromeRuntime({
       id: 'extension-id-error-test',
-      getManifest: jest.fn(() => {
+      getManifest: vi.fn(() => {
         throw new Error('manifest unavailable');
       }),
     });

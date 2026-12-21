@@ -8,8 +8,11 @@
  * @see docs/plans/2026-04-17-cloudflare-frontend-account-integration-plan.md §Task 2
  */
 
-const fs = require('node:fs');
-const path = require('node:path');
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const AUTH_RESOURCE = 'pages/auth/auth.html';
 
@@ -50,16 +53,12 @@ describe('manifest.json — auth callback web_accessible_resources', () => {
     expect(authEntry?.matches).not.toContain('https://*.workers.dev/*');
   });
 
-  test('auth callback resources 條目應與 content.bundle.js 條目完全分開', () => {
-    const war = manifest.web_accessible_resources;
-    const contentEntry = war.find(entry =>
-      entry.resources?.some(r => r.includes('content.bundle.js'))
-    );
-    const authEntry = findAuthEntry(manifest);
-
-    // 必須是獨立的兩個不同物件
-    expect(contentEntry).toBeDefined();
-    expect(authEntry).toBeDefined();
-    expect(contentEntry).not.toBe(authEntry);
+  test('只有 auth callback 可公開，content bundle 由 Background 按需注入', () => {
+    expect(manifest.web_accessible_resources).toHaveLength(1);
+    expect(manifest.content_scripts.flatMap(entry => entry.js)).toEqual(['dist/preloader.js']);
+    expect(manifest.background).toEqual({
+      service_worker: 'dist/scripts/background.js',
+      type: 'module',
+    });
   });
 });

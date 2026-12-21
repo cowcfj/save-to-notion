@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+
 let ACCOUNT_GATED_FOUNDATION_ENTITLEMENT_SOURCE;
 let AccountGatedDestinationEntitlementProvider;
 let DESTINATION_PROFILE_ERROR_CODES;
@@ -12,18 +14,18 @@ let isAccountSessionExpired;
 let Logger;
 
 const accountSessionMockModule = {
-  getAccountSession: jest.fn(),
-  isAccountSessionExpired: jest.fn(),
+  getAccountSession: vi.fn(),
+  isAccountSessionExpired: vi.fn(),
 };
 
 const loggerMock = {
-  success: jest.fn(),
-  start: jest.fn(),
-  ready: jest.fn(),
-  info: jest.fn(),
-  debug: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
+  success: vi.fn(),
+  start: vi.fn(),
+  ready: vi.fn(),
+  info: vi.fn(),
+  debug: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
 };
 const loggerMockModule = {
   __esModule: true,
@@ -31,10 +33,8 @@ const loggerMockModule = {
   ...loggerMock,
 };
 
-jest.unstable_mockModule('../../../scripts/auth/accountSession.js', () => accountSessionMockModule);
-jest.unstable_mockModule('../../../scripts/utils/Logger.js', () => loggerMockModule);
-jest.doMock('../../../scripts/auth/accountSession.js', () => accountSessionMockModule);
-jest.doMock('../../../scripts/utils/Logger.js', () => loggerMockModule);
+vi.doMock('../../../scripts/auth/accountSession.js', () => accountSessionMockModule);
+vi.doMock('../../../scripts/utils/Logger.js', () => loggerMockModule);
 
 beforeAll(async () => {
   ({
@@ -89,7 +89,7 @@ describe('Destination profile domain services', () => {
     storageData = {};
     chromeStorage = {
       local: {
-        get: jest.fn(async keys => {
+        get: vi.fn(async keys => {
           const requestedKeys = Array.isArray(keys) ? keys : [keys];
           return Object.fromEntries(
             requestedKeys
@@ -97,10 +97,10 @@ describe('Destination profile domain services', () => {
               .map(key => [key, storageData[key]])
           );
         }),
-        set: jest.fn(async values => {
+        set: vi.fn(async values => {
           Object.assign(storageData, values);
         }),
-        remove: jest.fn(async keys => {
+        remove: vi.fn(async keys => {
           const requestedKeys = Array.isArray(keys) ? keys : [keys];
           for (const key of requestedKeys) {
             delete storageData[key];
@@ -110,7 +110,7 @@ describe('Destination profile domain services', () => {
     };
     repository = new LocalDestinationProfileRepository({ chromeStorage });
     entitlementProvider = {
-      getDestinationEntitlement: jest.fn(async () => ({ maxProfiles: 2, source: 'test' })),
+      getDestinationEntitlement: vi.fn(async () => ({ maxProfiles: 2, source: 'test' })),
     };
     manager = new ProfileManager({ repository, entitlementProvider });
     resolver = new ProfileResolver({ repository, entitlementProvider });
@@ -119,7 +119,7 @@ describe('Destination profile domain services', () => {
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('舊單一保存目標存在時會建立 Default profile 並記錄 last-used', async () => {

@@ -1,30 +1,17 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 import Logger from '../../../scripts/utils/Logger.js';
 
-// Setup common mocks that work across ESM and CJS
-const mockPopulateDataSources = jest.fn();
-const mockConstructor = jest.fn().mockImplementation(function () {
+const mockPopulateDataSources = vi.fn();
+const mockConstructor = vi.fn(function () {
   this.populateDataSources = mockPopulateDataSources;
 });
 
-// For native ESM
-jest.unstable_mockModule('../../../pages/options/SearchableDatabaseSelector.js', () => ({
+vi.doMock('../../../pages/options/SearchableDatabaseSelector.js', () => ({
   SearchableDatabaseSelector: mockConstructor,
 }));
-
-// For CommonJS
-jest.mock('../../../pages/options/SearchableDatabaseSelector.js', () => {
-  const mockPopulateDataSourcesInner = jest.fn();
-  const mockConstructorInner = jest.fn().mockImplementation(function () {
-    this.populateDataSources = mockPopulateDataSourcesInner;
-  });
-  return {
-    SearchableDatabaseSelector: mockConstructorInner,
-  };
-});
 
 let DataSourceManager;
 let UIManager;
@@ -32,7 +19,7 @@ let UIManager;
 // Mock chrome API
 globalThis.chrome = {
   runtime: {
-    sendMessage: jest.fn(),
+    sendMessage: vi.fn(),
     lastError: null,
   },
 };
@@ -49,24 +36,24 @@ describe('DataSourceManager Messaging Error Handling', () => {
   });
 
   beforeEach(() => {
-    jest.spyOn(Logger, 'info').mockImplementation(() => {});
-    jest.spyOn(Logger, 'error').mockImplementation(() => {});
-    jest.spyOn(Logger, 'warn').mockImplementation(() => {});
-    jest.spyOn(Logger, 'debug').mockImplementation(() => {});
-    jest.spyOn(Logger, 'start').mockImplementation(() => {});
-    jest.spyOn(Logger, 'success').mockImplementation(() => {});
-    jest.spyOn(Logger, 'ready').mockImplementation(() => {});
+    vi.spyOn(Logger, 'info').mockImplementation(() => {});
+    vi.spyOn(Logger, 'error').mockImplementation(() => {});
+    vi.spyOn(Logger, 'warn').mockImplementation(() => {});
+    vi.spyOn(Logger, 'debug').mockImplementation(() => {});
+    vi.spyOn(Logger, 'start').mockImplementation(() => {});
+    vi.spyOn(Logger, 'success').mockImplementation(() => {});
+    vi.spyOn(Logger, 'ready').mockImplementation(() => {});
 
     globalThis.chrome.runtime.lastError = null;
     globalThis.chrome.runtime.sendMessage.mockReset();
 
     mockUiManager = new UIManager();
-    mockUiManager.showStatus = jest.fn();
+    mockUiManager.showStatus = vi.fn();
     dataSourceManager = new DataSourceManager(mockUiManager, () => 'test-api-key');
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   test('_fetchFromNotion 應該正確處理 chrome.runtime.lastError', async () => {

@@ -6,7 +6,7 @@
 let splitTextForHighlight;
 
 beforeAll(async () => {
-  await import('../../../mocks/chrome.cjs');
+  await import('../../../mocks/chrome.mjs');
   ({ splitTextForHighlight } =
     await import('../../../../scripts/background/utils/BlockBuilder.js'));
 });

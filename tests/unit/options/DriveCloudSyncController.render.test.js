@@ -1,8 +1,7 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { jest } from '@jest/globals';
 import { UI_MESSAGES } from '../../../scripts/config/shared/messages.js';
 import Logger from '../../../scripts/utils/Logger.js';
 import { DRIVE_SYNC_ERROR_CODES } from '../../../scripts/config/extension/driveSyncErrorCodes.js';
@@ -10,10 +9,8 @@ import { DRIVE_SYNC_ERROR_CODES } from '../../../scripts/config/extension/driveS
 import {
   LOCAL_INSTALLATION_ID,
   REMOTE_INSTALLATION_ID,
-  setupCloudSyncDom,
-  installChromeMock,
-  setupConfirmDialogMock,
-  spyOnDriveClientDefaults,
+  setupCloudSyncTestEnvironment,
+  teardownCloudSyncTestEnvironment,
 } from './DriveCloudSyncController.shared.js';
 
 let setCloudSyncCardVisibility;
@@ -21,8 +18,6 @@ let renderCloudSyncCard;
 let initCloudSyncController;
 
 describe('DriveCloudSyncController', () => {
-  let mockSendMessage;
-
   beforeAll(async () => {
     const controllerModule = await import('../../../pages/options/DriveCloudSyncController.js');
     setCloudSyncCardVisibility = controllerModule.setCloudSyncCardVisibility;
@@ -31,22 +26,10 @@ describe('DriveCloudSyncController', () => {
   });
 
   beforeEach(() => {
-    jest.useFakeTimers();
-    setupCloudSyncDom();
-    mockSendMessage = jest.fn().mockResolvedValue({ success: true });
-    installChromeMock(mockSendMessage, {});
-    jest.spyOn(Logger, 'error').mockImplementation(() => {});
-    jest.spyOn(Logger, 'warn').mockImplementation(() => {});
-    setupConfirmDialogMock();
-    spyOnDriveClientDefaults();
+    setupCloudSyncTestEnvironment(Logger);
   });
 
-  afterEach(() => {
-    jest.runOnlyPendingTimers();
-    jest.useRealTimers();
-    jest.restoreAllMocks();
-    delete globalThis.chrome;
-  });
+  afterEach(teardownCloudSyncTestEnvironment);
 
   describe('setCloudSyncCardVisibility', () => {
     it('shows card if logged in', () => {
@@ -211,6 +194,18 @@ describe('DriveCloudSyncController', () => {
       expect(document.querySelector('#drive-conflict-remote-time').textContent).toBe('');
     });
 
+    it('shows local export guidance for a persisted snapshot size error', () => {
+      renderCloudSyncCard({
+        connectionEmail: 'test@notion.so',
+        lastErrorCode: 'SNAPSHOT_TOO_LARGE',
+      });
+
+      expect(document.querySelector('#drive-error-banner').classList.contains('hidden')).toBe(
+        false
+      );
+      expect(document.querySelector('#drive-error-code').textContent).toContain('匯出備份');
+    });
+
     it('renders other generic errors correctly', () => {
       renderCloudSyncCard({
         connectionEmail: 'test@notion.so',
@@ -229,7 +224,7 @@ describe('DriveCloudSyncController', () => {
     });
 
     it('falls back to raw timestamp when date formatting throws', () => {
-      const toLocaleStringSpy = jest
+      const toLocaleStringSpy = vi
         .spyOn(Date.prototype, 'toLocaleString')
         .mockImplementation(() => {
           throw new Error('format failed');

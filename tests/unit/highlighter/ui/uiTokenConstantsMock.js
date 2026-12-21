@@ -1,3 +1,6 @@
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
 export function hexToRgba(hex, alpha) {
   if (typeof hex !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(hex)) {
     return 'rgba(0, 0, 0, 0)';
@@ -38,11 +41,19 @@ export const UI_TOKENS = {
       surface: 'rgba(244, 244, 247, 0.82)',
       border: 'rgba(0, 0, 0, 0.06)',
       iconMuted: 'rgba(31, 33, 38, 0.78)',
+      controlSurface: '#ffffff',
+      controlHover: '#f1f5f9',
+      controlOutline: '#596579',
+      popoverSurface: '#ffffff',
     },
     dark: {
       surface: 'rgba(22, 24, 30, 0.78)',
       border: 'rgba(255, 255, 255, 0.10)',
       iconMuted: 'rgba(240, 243, 247, 0.88)',
+      controlSurface: '#282c34',
+      controlHover: '#363d49',
+      controlOutline: '#94a3b8',
+      popoverSurface: '#22262e',
     },
   },
   status: {
@@ -76,11 +87,13 @@ export const UI_TOKENS = {
   },
 };
 
-export function registerUiTokenConstantsMock(jestInstance, modulePath) {
-  if (typeof jestInstance.unstable_mockModule === 'function') {
-    jestInstance.unstable_mockModule(modulePath, () => ({
-      UI_TOKENS,
-      hexToRgba,
-    }));
-  }
+export function registerUiTokenConstantsMock(vi) {
+  const tokenModulePath = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    '../../../../styles/ui-token-constants.js'
+  );
+  vi.doMock(tokenModulePath, () => ({
+    UI_TOKENS,
+    hexToRgba,
+  }));
 }

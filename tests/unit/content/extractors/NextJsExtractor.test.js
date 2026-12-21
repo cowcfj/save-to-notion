@@ -1,13 +1,14 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 import Logger from '../../../../scripts/utils/Logger.js';
 import { sanitizeUrlForLogging } from '../../../../scripts/utils/LogSanitizer.js';
 import { NextJsExtractor } from '../../../../scripts/content/extractors/NextJsExtractor.js';
 import { NEXTJS_CONFIG } from '../../../../scripts/config/shared/content.js';
 import yahooNewsRscFixture from '../../../fixtures/json/nextjs-rsc-yahoo-news.json';
+import yahooBodyBlocksFixture from '../../../fixtures/json/nextjs-rsc-yahoo-body-blocks.json';
 
 const DEFAULT_ORIGIN = 'https://example.com';
 const DEFAULT_NEXT_DATA_BUILD_ID = 'build123';
@@ -83,7 +84,7 @@ describe('NextJsExtractor', () => {
   };
 
   const mockFetchArticleResponse = article => {
-    globalThis.fetch = jest.fn().mockResolvedValue(buildFetchResponse(article));
+    globalThis.fetch = vi.fn().mockResolvedValue(buildFetchResponse(article));
   };
   const mockFetchThreeParagraphArticle = (title, texts) => {
     mockFetchArticleResponse(buildThreeParagraphArticle(title, texts));
@@ -104,7 +105,7 @@ describe('NextJsExtractor', () => {
     expect(result.metadata.title).toBe(title);
   };
   const forceExtractorError = (methodName, message) => {
-    jest.spyOn(NextJsExtractor, methodName).mockImplementation(() => {
+    vi.spyOn(NextJsExtractor, methodName).mockImplementation(() => {
       throw new Error(message);
     });
   };
@@ -128,22 +129,136 @@ describe('NextJsExtractor', () => {
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
-    jest.spyOn(Logger, 'warn').mockImplementation(() => {});
-    jest.spyOn(Logger, 'info').mockImplementation(() => {});
-    jest.spyOn(Logger, 'debug').mockImplementation(() => {});
-    jest.spyOn(Logger, 'error').mockImplementation(() => {});
+    vi.clearAllMocks();
+    vi.spyOn(Logger, 'warn').mockImplementation(() => {});
+    vi.spyOn(Logger, 'info').mockImplementation(() => {});
+    vi.spyOn(Logger, 'debug').mockImplementation(() => {});
+    vi.spyOn(Logger, 'error').mockImplementation(() => {});
 
     mockDoc = {
-      getElementById: jest.fn(),
-      querySelector: jest.fn(),
-      querySelectorAll: jest.fn().mockReturnValue([]),
+      getElementById: vi.fn(),
+      querySelector: vi.fn(),
+      querySelectorAll: vi.fn().mockReturnValue([]),
       defaultView: { location: { origin: DEFAULT_ORIGIN, pathname: '/' } },
     };
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
+  });
+
+  describe('source-aware candidate search', () => {
+    it.each(['pages-router', 'app-router', 'next-data', 'router-component', 'unknown'])(
+      '%s 只啟用所屬資料來源的搜尋模式',
+      source => {
+        const reads = [];
+        const data = {
+          props: {
+            pageProps: new Proxy(
+              {
+                pageData: buildThreeParagraphArticle('目前文章', ['第一段', '第二段', '第三段']),
+                article: buildThreeParagraphArticle('後方文章'),
+              },
+              {
+                get(target, key) {
+                  reads.push(key);
+                  return target[key];
+                },
+              }
+            ),
+          },
+        };
+
+        const result = NextJsExtractor._extractFromRawData(data, source, mockDoc);
+
+        expect(result.metadata.title).toBe('目前文章');
+        expect(result.blocks).toHaveLength(3);
+        expect(reads).toEqual(
+          ['pages-router', 'app-router', 'next-data'].includes(source)
+            ? ['pageData']
+            : ['pageData', 'article', 'post', 'content', 'data']
+        );
+      }
+    );
+
+    it('router-component 仍在判定前讀取會修改前方候選的後方 getter', () => {
+      const first = { title: '目前文章' };
+      const data = {
+        props: {
+          pageProps: {
+            pageData: first,
+            get article() {
+              first.blocks = buildThreeParagraphs('第一段', '第二段', '第三段');
+              return buildThreeParagraphArticle('後方文章');
+            },
+          },
+        },
+      };
+
+      const result = NextJsExtractor._extractFromRawData(data, 'router-component', mockDoc);
+
+      expect(result.rawArticle).toBe(first);
+      expect(result.blocks).toHaveLength(3);
+    });
+
+    it('router-component 仍向上傳遞後方 getter exception', () => {
+      const error = new Error('router 候選讀取失敗');
+      const data = {
+        props: {
+          pageProps: {
+            pageData: buildThreeParagraphArticle('目前文章'),
+            get article() {
+              throw error;
+            },
+          },
+        },
+      };
+
+      expect(() => NextJsExtractor._extractFromRawData(data, 'router-component', mockDoc)).toThrow(
+        error
+      );
+    });
+
+    it.each(['pages-router', 'next-data', 'router-component'])(
+      '%s 的首個候選 title mismatch 時回退，不改選後方文章',
+      source => {
+        mockDoc.title = '目前新聞標題';
+        const data = {
+          props: {
+            pageProps: {
+              pageData: buildThreeParagraphArticle('完全不同的過期標題'),
+              article: buildThreeParagraphArticle('目前新聞標題'),
+            },
+          },
+        };
+
+        expect(NextJsExtractor._extractFromRawData(data, source, mockDoc)).toBeNull();
+        expect(Logger.warn).toHaveBeenCalledWith(
+          expect.any(String),
+          expect.objectContaining({ source, reason: 'title_mismatch', result: 'skip_structured' })
+        );
+      }
+    );
+
+    it.each(['pages-router', 'app-router', 'next-data', 'router-component'])(
+      '%s 的首個候選不足三個 blocks 時回退，不改選後方文章',
+      source => {
+        const data = {
+          props: {
+            pageProps: {
+              pageData: { blocks: buildParagraphBlocks('第一段', '第二段') },
+              article: buildThreeParagraphArticle('完整文章'),
+            },
+          },
+        };
+
+        expect(NextJsExtractor._extractFromRawData(data, source, mockDoc)).toBeNull();
+        expect(Logger.info).toHaveBeenCalledWith(
+          expect.stringContaining('(2/3 blocks)'),
+          expect.objectContaining({ source })
+        );
+      }
+    );
   });
 
   describe('detect', () => {
@@ -567,6 +682,112 @@ describe('NextJsExtractor', () => {
       expect(result.blocks[1].image.external.url).toBe('https://example.com/test.jpg');
     });
 
+    it('extracts Yahoo bodyBlocks from nested App Router data without recommendation blocks', () => {
+      const rscItems = Array.from({ length: 21 }, (_, index) => ({ noise: index }));
+      rscItems[0] = {
+        module: {
+          bodyBlocks: [
+            { type: 'paragraph', content: [{ type: 'text', text: 'MODULE_DECOY_SENTINEL one.' }] },
+            { type: 'paragraph', content: [{ type: 'text', text: 'MODULE_DECOY_SENTINEL two.' }] },
+            {
+              type: 'paragraph',
+              content: [{ type: 'text', text: 'MODULE_DECOY_SENTINEL three.' }],
+            },
+          ],
+        },
+      };
+      rscItems[20] = {
+        children: [null, null, null, yahooBodyBlocksFixture.articleData],
+      };
+      const fragment = {
+        _rscItems: rscItems,
+        ...yahooBodyBlocksFixture.recommendationData,
+      };
+      mockDoc.querySelector.mockReturnValue(null);
+      mockDoc.querySelectorAll.mockReturnValue([
+        {
+          textContent: `self.__next_f.push(${JSON.stringify([
+            1,
+            `1:${JSON.stringify(fragment)}\n`,
+          ])})`,
+        },
+      ]);
+
+      const result = NextJsExtractor.extract(mockDoc);
+
+      expect(result).not.toBeNull();
+      expect(result.type).toBe('nextjs');
+      expect(result.metadata.title).toBe('Yahoo bodyBlocks fixture');
+      expect(result.blocks.map(block => block.type)).toEqual([
+        'paragraph',
+        'image',
+        'paragraph',
+        'paragraph',
+      ]);
+      expect(result.blocks[0].paragraph.rich_text[0].text.content).toBe(
+        'Yahoo body paragraph one.'
+      );
+      expect(result.blocks[1].image.external.url).toBe('https://example.com/yahoo-resized.jpg');
+      expect(result.blocks[1].image.caption[0].text.content).toBe('Yahoo fixture image caption');
+      expect(JSON.stringify(result.blocks)).not.toContain('RECOMMENDATION_ONLY_SENTINEL');
+      expect(JSON.stringify(result.blocks)).not.toContain('MODULE_DECOY_SENTINEL');
+    });
+
+    it('allows a valid short Yahoo bodyBlocks article when no complete candidate exists', () => {
+      const shortArticle = {
+        pageData: {
+          pageState: {
+            article: {
+              data: {
+                contentMeta: { title: 'Short Yahoo article' },
+                bodyBlocks: [
+                  {
+                    type: 'paragraph',
+                    content: [{ type: 'text', text: 'Short article body.' }],
+                  },
+                ],
+              },
+            },
+          },
+        },
+      };
+      mockDoc.querySelector.mockReturnValue({ textContent: JSON.stringify(shortArticle) });
+      mockDoc.querySelectorAll.mockReturnValue([]);
+
+      const result = NextJsExtractor.extract(mockDoc);
+
+      expect(result).not.toBeNull();
+      expect(result.metadata.title).toBe('Short Yahoo article');
+      expect(result.blocks).toHaveLength(1);
+    });
+
+    it('extracts metadata title from Yahoo contentMeta.seoMeta.title', () => {
+      const seoTitleArticle = {
+        pageData: {
+          pageState: {
+            article: {
+              data: {
+                contentMeta: { seoMeta: { title: 'Yahoo SEO title' } },
+                bodyBlocks: [
+                  {
+                    type: 'paragraph',
+                    content: [{ type: 'text', text: 'Paragraph with SEO title.' }],
+                  },
+                ],
+              },
+            },
+          },
+        },
+      };
+      mockDoc.querySelector.mockReturnValue({ textContent: JSON.stringify(seoTitleArticle) });
+      mockDoc.querySelectorAll.mockReturnValue([]);
+
+      const result = NextJsExtractor.extract(mockDoc);
+
+      expect(result).not.toBeNull();
+      expect(result.metadata.title).toBe('Yahoo SEO title');
+    });
+
     it('should ignore malformed RSC chunks but extract from valid ones in same script', () => {
       const scriptWithMixed = String.raw`self.__next_f.push([1, "1:I[\"noise\"]\n2:{\"malformed\"\n3:{\"someNoise\":true}\n4:[\"$\", \"$L2a\", null, {\"storyAtoms\":[{\"type\":\"text\",\"content\":\"<p>Recovered paragraph 1.</p>\",\"tagName\":\"p\"},{\"type\":\"text\",\"content\":\"<p>Recovered paragraph 2.</p>\",\"tagName\":\"p\"},{\"type\":\"text\",\"content\":\"<p>Recovered paragraph 3.</p>\",\"tagName\":\"p\"}]}]\n"])`;
       mockDoc.querySelector.mockReturnValue(null);
@@ -596,7 +817,7 @@ describe('NextJsExtractor', () => {
           ])})`,
         },
       ]);
-      const validateSpy = jest.spyOn(NextJsExtractor, '_validatePagesRouterDataDetailed');
+      const validateSpy = vi.spyOn(NextJsExtractor, '_validatePagesRouterDataDetailed');
 
       const result = await NextJsExtractor.extractAsync(mockDoc);
 
@@ -607,10 +828,11 @@ describe('NextJsExtractor', () => {
 
     it('non-stale invalid Pages Router data should return null without stale fallback', async () => {
       setNextDataScript(buildPagesRouterData(buildThreeParagraphArticle('Invalid Pages')));
-      const handleStaleSpy = jest.spyOn(NextJsExtractor, '_handleStalePagesRouterData');
-      jest
-        .spyOn(NextJsExtractor, '_validatePagesRouterDataDetailed')
-        .mockReturnValue({ isValid: false, reason: 'unknown' });
+      const handleStaleSpy = vi.spyOn(NextJsExtractor, '_handleStalePagesRouterData');
+      vi.spyOn(NextJsExtractor, '_validatePagesRouterDataDetailed').mockReturnValue({
+        isValid: false,
+        reason: 'unknown',
+      });
 
       const result = await NextJsExtractor.extractAsync(mockDoc);
 
@@ -622,7 +844,7 @@ describe('NextJsExtractor', () => {
       setHk01ArticleLocation();
       const staleJson = setStaleNextDataScript();
       const fallbackResult = { type: 'nextjs', metadata: { title: 'Fallback' }, blocks: [] };
-      const handleStaleSpy = jest
+      const handleStaleSpy = vi
         .spyOn(NextJsExtractor, '_handleStalePagesRouterData')
         .mockResolvedValue(fallbackResult);
 
@@ -649,7 +871,7 @@ describe('NextJsExtractor', () => {
       });
       setNextDataScript(staleJson);
       const fallbackResult = { type: 'nextjs', metadata: { title: 'Fresh' }, blocks: [] };
-      const handleStaleSpy = jest
+      const handleStaleSpy = vi
         .spyOn(NextJsExtractor, '_handleStalePagesRouterData')
         .mockResolvedValue(fallbackResult);
 
@@ -682,7 +904,7 @@ describe('NextJsExtractor', () => {
         }),
       });
 
-      globalThis.fetch = jest.fn(); // 不應被呼叫
+      globalThis.fetch = vi.fn(); // 不應被呼叫
 
       const result = await NextJsExtractor.extractAsync(mockDoc);
 
@@ -758,7 +980,7 @@ describe('NextJsExtractor', () => {
       setHk01ArticleLocation();
       setStaleNextDataScript();
 
-      globalThis.fetch = jest.fn().mockResolvedValue({
+      globalThis.fetch = vi.fn().mockResolvedValue({
         ok: false,
         status: 404,
       });
@@ -785,15 +1007,15 @@ describe('NextJsExtractor', () => {
     const originalFetch = globalThis.fetch;
 
     afterEach(() => {
-      jest.useRealTimers();
+      vi.useRealTimers();
       globalThis.fetch = originalFetch;
     });
 
     it('response body 卡住時應在 5000ms 後 abort 並回傳 null', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       setHk01ArticleLocation();
       let requestSignal;
-      globalThis.fetch = jest.fn().mockImplementation((_url, options) => {
+      globalThis.fetch = vi.fn().mockImplementation((_url, options) => {
         requestSignal = options.signal;
         return Promise.resolve({
           ok: true,
@@ -816,18 +1038,18 @@ describe('NextJsExtractor', () => {
         credentials: 'same-origin',
         signal: requestSignal,
       });
-      await jest.advanceTimersByTimeAsync(4999);
+      await vi.advanceTimersByTimeAsync(4999);
       expect(requestSignal.aborted).toBe(false);
-      await jest.advanceTimersByTimeAsync(1);
+      await vi.advanceTimersByTimeAsync(1);
       expect(requestSignal.aborted).toBe(true);
       await expect(resultPromise).resolves.toBeNull();
     });
 
     it('response headers 前卡住時應在 5000ms 後 abort 並回傳 null', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       setHk01ArticleLocation();
       let requestSignal;
-      globalThis.fetch = jest.fn().mockImplementation((_url, options) => {
+      globalThis.fetch = vi.fn().mockImplementation((_url, options) => {
         requestSignal = options.signal;
         return new Promise((_resolve, reject) => {
           requestSignal.addEventListener(
@@ -840,20 +1062,20 @@ describe('NextJsExtractor', () => {
 
       const resultPromise = NextJsExtractor._fetchNextData(mockDoc, DEFAULT_NEXT_DATA_BUILD_ID);
 
-      await jest.advanceTimersByTimeAsync(4999);
+      await vi.advanceTimersByTimeAsync(4999);
       expect(requestSignal.aborted).toBe(false);
-      await jest.advanceTimersByTimeAsync(1);
+      await vi.advanceTimersByTimeAsync(1);
       expect(requestSignal.aborted).toBe(true);
       await expect(resultPromise).resolves.toBeNull();
     });
 
     it('response body 完成後應清除 timer', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       setHk01ArticleLocation();
       const payload = buildArticlePayload(buildThreeParagraphArticle('Complete', ['A', 'B', 'C']));
-      globalThis.fetch = jest.fn().mockResolvedValue({
+      globalThis.fetch = vi.fn().mockResolvedValue({
         ok: true,
-        json: jest.fn().mockResolvedValue(payload),
+        json: vi.fn().mockResolvedValue(payload),
       });
 
       const result = await NextJsExtractor._fetchNextData(mockDoc, DEFAULT_NEXT_DATA_BUILD_ID);
@@ -861,12 +1083,12 @@ describe('NextJsExtractor', () => {
 
       expect(result).toEqual(payload);
       expect(requestSignal.aborted).toBe(false);
-      await jest.advanceTimersByTimeAsync(5000);
+      await vi.advanceTimersByTimeAsync(5000);
       expect(requestSignal.aborted).toBe(false);
     });
 
     it('should return null when data URL cannot be built', async () => {
-      globalThis.fetch = jest.fn();
+      globalThis.fetch = vi.fn();
 
       const result = await NextJsExtractor._fetchNextData(mockDoc, '');
 
@@ -883,7 +1105,7 @@ describe('NextJsExtractor', () => {
       ['fetch throws', () => Promise.reject(new Error('network down')), { error: 'network down' }],
     ])('should return null when %s', async (_name, fetchResult, expectedLogContext) => {
       setHk01ArticleLocation();
-      globalThis.fetch = jest.fn().mockImplementation(fetchResult);
+      globalThis.fetch = vi.fn().mockImplementation(fetchResult);
 
       const result = await NextJsExtractor._fetchNextData(mockDoc, DEFAULT_NEXT_DATA_BUILD_ID);
 

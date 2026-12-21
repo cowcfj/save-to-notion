@@ -1,8 +1,8 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 /* global document */
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 import { UIManager } from '../../../pages/options/UIManager.js';
 import { UI_MESSAGES, ERROR_MESSAGES } from '../../../scripts/config/shared/messages.js';
 import Logger from '../../../scripts/utils/Logger.js';
@@ -16,27 +16,14 @@ import {
   urlProperty,
 } from './optionsDataSourceTestHarness.js';
 
-// Setup common mocks that work across ESM and CJS
-const mockPopulateDataSources = jest.fn();
-const mockConstructor = jest.fn().mockImplementation(function () {
+const mockPopulateDataSources = vi.fn();
+const mockConstructor = vi.fn(function () {
   this.populateDataSources = mockPopulateDataSources;
 });
 
-// For native ESM
-jest.unstable_mockModule('../../../pages/options/SearchableDatabaseSelector.js', () => ({
+vi.doMock('../../../pages/options/SearchableDatabaseSelector.js', () => ({
   SearchableDatabaseSelector: mockConstructor,
 }));
-
-// For CommonJS
-jest.mock('../../../pages/options/SearchableDatabaseSelector.js', () => {
-  const mockPopulateDataSourcesInner = jest.fn();
-  const mockConstructorInner = jest.fn().mockImplementation(function () {
-    this.populateDataSources = mockPopulateDataSourcesInner;
-  });
-  return {
-    SearchableDatabaseSelector: mockConstructorInner,
-  };
-});
 
 let SearchableDatabaseSelector;
 let DataSourceManager;
@@ -44,7 +31,7 @@ let DataSourceManager;
 // Mock chrome API
 globalThis.chrome = {
   runtime: {
-    sendMessage: jest.fn(),
+    sendMessage: vi.fn(),
     lastError: null,
   },
 };
@@ -71,16 +58,16 @@ describe('DataSourceManager', () => {
       <input id="database-id" type="hidden" />
     `;
 
-    jest.spyOn(Logger, 'info').mockImplementation(() => {});
-    jest.spyOn(Logger, 'error').mockImplementation(() => {});
-    jest.spyOn(Logger, 'warn').mockImplementation(() => {});
-    jest.spyOn(Logger, 'debug').mockImplementation(() => {});
-    jest.spyOn(Logger, 'start').mockImplementation(() => {});
-    jest.spyOn(Logger, 'success').mockImplementation(() => {});
-    jest.spyOn(Logger, 'ready').mockImplementation(() => {});
+    vi.spyOn(Logger, 'info').mockImplementation(() => {});
+    vi.spyOn(Logger, 'error').mockImplementation(() => {});
+    vi.spyOn(Logger, 'warn').mockImplementation(() => {});
+    vi.spyOn(Logger, 'debug').mockImplementation(() => {});
+    vi.spyOn(Logger, 'start').mockImplementation(() => {});
+    vi.spyOn(Logger, 'success').mockImplementation(() => {});
+    vi.spyOn(Logger, 'ready').mockImplementation(() => {});
 
     mockUiManager = new UIManager();
-    mockUiManager.showStatus = jest.fn();
+    mockUiManager.showStatus = vi.fn();
 
     dataSourceManager = new DataSourceManager(mockUiManager, () => 'test-api-key');
     dataSourceManager.init();
@@ -92,9 +79,9 @@ describe('DataSourceManager', () => {
 
   afterEach(() => {
     document.body.innerHTML = '';
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     // 確保每次測試後都恢復真實計時器，防止 fake timers 洩漏
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   describe('loadDataSources', () => {
@@ -139,7 +126,7 @@ describe('DataSourceManager', () => {
     });
 
     test('處理 chrome.runtime.sendMessage 超時', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
 
       globalThis.chrome.runtime.sendMessage.mockImplementation(() => {
         // 不調用 callback 以模擬超時
@@ -148,7 +135,7 @@ describe('DataSourceManager', () => {
       const promise = dataSourceManager.loadDataSources('test_key');
 
       // 快轉時間觸發超時
-      jest.advanceTimersByTime(30_000 + 100);
+      vi.advanceTimersByTime(30_000 + 100);
 
       const result = await promise;
 

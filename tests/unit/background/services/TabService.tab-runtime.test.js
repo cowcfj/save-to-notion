@@ -1,11 +1,11 @@
 /*
- * @jest-environment jsdom
- * @jest-environment-options {"url": "https://example.com/"}
+ * @vitest-environment jsdom
+ * @vitest-environment-options {"url": "https://example.com/"}
  *
  * TabService tab runtime and listener tests
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 import { createTabService, mockLogger, resetTabServiceTestState } from './tabServiceTestHarness.js';
 
 describe('TabService tab runtime', () => {
@@ -109,7 +109,7 @@ describe('TabService tab runtime', () => {
     });
 
     it('應該在超時後返回 null', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       try {
         chrome.tabs.get.mockResolvedValue({ id: 1, status: 'loading' });
 
@@ -118,18 +118,18 @@ describe('TabService tab runtime', () => {
         // 等待非同步操作推進到內部 Promise 建立
         await flushMicrotasks();
 
-        jest.advanceTimersByTime(11_000); // 大於 10s
+        vi.advanceTimersByTime(11_000); // 大於 10s
 
         const res = await promise;
         expect(res).toBeNull();
         expect(mockLogger.warn).toHaveBeenCalledWith(expect.stringContaining('timeout'));
       } finally {
-        jest.useRealTimers();
+        vi.useRealTimers();
       }
     });
 
     it('_createTabCompletionWaiter cleans listeners and pending state after update completion', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       try {
         const { promise, updateListener, removedListener } = startTabCompletionWaiter(7);
 
@@ -142,21 +142,21 @@ describe('TabService tab runtime', () => {
         expect(chrome.tabs.onRemoved.removeListener).toHaveBeenCalledWith(removedListener);
         expect(service.pendingListeners.has(7)).toBe(false);
 
-        jest.advanceTimersByTime(1100);
+        vi.advanceTimersByTime(1100);
         expect(mockLogger.warn).not.toHaveBeenCalledWith(expect.stringContaining('timeout'));
       } finally {
-        jest.useRealTimers();
+        vi.useRealTimers();
       }
     });
 
     it('_createTabCompletionWaiter resolves null via timeout and cleans listeners', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       try {
         const { promise, updateListener, removedListener } = startTabCompletionWaiter(9);
 
         expect(service.pendingListeners.has(9)).toBe(true);
 
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
 
         await expect(promise).resolves.toBeNull();
         expect(chrome.tabs.onUpdated.removeListener).toHaveBeenCalledWith(updateListener);
@@ -167,7 +167,7 @@ describe('TabService tab runtime', () => {
           expect.stringContaining('Tab 9 loading timeout')
         );
       } finally {
-        jest.useRealTimers();
+        vi.useRealTimers();
       }
     });
 
@@ -190,25 +190,25 @@ describe('TabService tab runtime', () => {
 
   describe('Wrappers (waitForTabComplete, queryTabs, createTab, removeTab)', () => {
     it('queryTabs should wrap chrome.tabs.query', async () => {
-      chrome.tabs.query = jest.fn().mockResolvedValue([]);
+      chrome.tabs.query = vi.fn().mockResolvedValue([]);
       await service.queryTabs({ active: true });
       expect(chrome.tabs.query).toHaveBeenCalledWith({ active: true });
     });
 
     it('createTab should wrap chrome.tabs.create', async () => {
-      chrome.tabs.create = jest.fn().mockResolvedValue({});
+      chrome.tabs.create = vi.fn().mockResolvedValue({});
       await service.createTab({ url: 'https://test.com' });
       expect(chrome.tabs.create).toHaveBeenCalledWith({ url: 'https://test.com' });
     });
 
     it('removeTab should wrap chrome.tabs.remove', async () => {
-      chrome.tabs.remove = jest.fn().mockResolvedValue();
+      chrome.tabs.remove = vi.fn().mockResolvedValue();
       await service.removeTab(1);
       expect(chrome.tabs.remove).toHaveBeenCalledWith(1);
     });
 
     it('waitForTabComplete should call _waitForTabCompilation', async () => {
-      const waitForSpy = jest.spyOn(service, '_waitForTabCompilation').mockResolvedValue(true);
+      const waitForSpy = vi.spyOn(service, '_waitForTabCompilation').mockResolvedValue(true);
       await service.waitForTabComplete(1);
       expect(waitForSpy).toHaveBeenCalledWith(1);
     });
@@ -238,10 +238,10 @@ describe('TabService tab runtime', () => {
     });
 
     it('應該處理 chrome.tabs.onUpdated 事件', () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
 
       // Spy on the public method we expect to be called
-      const updateStatusSpy = jest.spyOn(service, 'updateTabStatus').mockImplementation(() => {});
+      const updateStatusSpy = vi.spyOn(service, 'updateTabStatus').mockImplementation(() => {});
 
       try {
         service.setupListeners();
@@ -250,12 +250,12 @@ describe('TabService tab runtime', () => {
         updatedCallback(1, { status: 'complete' }, { id: 1, url: 'https://example.com/updated' });
 
         // 推進時間：等待 STATUS_UPDATE_DELAY_MS (100ms) 觸發延遲更新
-        jest.advanceTimersByTime(200);
+        vi.advanceTimersByTime(200);
 
         // 驗證延遲後的行為：應該呼叫 updateTabStatus
         expect(updateStatusSpy).toHaveBeenCalledWith(1, 'https://example.com/updated');
       } finally {
-        jest.useRealTimers();
+        vi.useRealTimers();
         updateStatusSpy.mockRestore();
       }
     });

@@ -1,71 +1,50 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
-import { cleanupGlobals, makeDefaultChrome, makeLoggerMock } from './contentLifecycleHarness.mjs';
+import { afterEach, beforeEach, describe, expect, vi, test } from 'vitest';
+import {
+  cleanupGlobals,
+  makeDefaultChrome,
+  makeLoggerMock,
+  registerContentExtractionMocks,
+} from './contentLifecycleHarness.mjs';
 
 const loggerMock = makeLoggerMock();
 
-await jest.unstable_mockModule('../../../scripts/utils/Logger.js', () => ({
+await vi.doMock('../../../scripts/utils/Logger.js', () => ({
   default: loggerMock,
 }));
 
-await jest.unstable_mockModule('../../../scripts/highlighter/entryAutoInit.js', () => ({
+await vi.doMock('../../../scripts/highlighter/entryAutoInit.js', () => ({
   __esModule: true,
-  default: jest.fn(),
+  default: vi.fn(),
 }));
 
-await jest.unstable_mockModule(
-  '../../../scripts/highlighter/utils/floatingRailAvailability.js',
-  () => ({
-    formatRuntimeErrorMessage: jest.fn((_error, fallback) => fallback),
-    revealFloatingRail: jest.fn(),
-    withAvailableFloatingRail: jest.fn((sendResponse = jest.fn()) => {
-      sendResponse({ success: false, error: 'unavailable' });
-      return true;
-    }),
-  })
-);
-
-await jest.unstable_mockModule('../../../scripts/content/extractors/ContentExtractor.js', () => ({
-  ContentExtractor: {
-    extractAsync: jest.fn(),
-  },
+await vi.doMock('../../../scripts/highlighter/utils/floatingRailAvailability.js', () => ({
+  formatRuntimeErrorMessage: vi.fn((_error, fallback) => fallback),
+  revealFloatingRail: vi.fn(),
+  withAvailableFloatingRail: vi.fn((sendResponse = vi.fn()) => {
+    sendResponse({ success: false, error: 'unavailable' });
+    return true;
+  }),
 }));
 
-await jest.unstable_mockModule('../../../scripts/content/converters/ConverterFactory.js', () => ({
-  ConverterFactory: {
-    getConverter: jest.fn(() => ({
-      convert: jest.fn(() => []),
-      imageCount: 0,
-    })),
-  },
-}));
-
-await jest.unstable_mockModule('../../../scripts/content/extractors/ImageCollector.js', () => ({
-  ImageCollector: {
-    collectAdditionalImages: jest.fn(async () => ({ images: [], coverImage: null, metrics: null })),
-  },
-}));
-
-await jest.unstable_mockModule('../../../scripts/utils/imageUtils.js', () => ({
-  mergeUniqueImages: jest.fn(() => []),
-}));
+registerContentExtractionMocks();
 
 let preloaderHandler;
 
 function findPingHandler() {
   const handlers = globalThis.chrome.runtime.onMessage.addListener.mock.calls.map(call => call[0]);
   return handlers.find(handler => {
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
     const result = handler({ action: 'PING' }, {}, sendResponse);
     return result === true && sendResponse.mock.calls.length > 0;
   });
 }
 
 beforeEach(async () => {
-  jest.resetModules();
+  vi.resetModules();
   cleanupGlobals();
 
   globalThis.chrome = makeDefaultChrome();
@@ -93,7 +72,7 @@ afterEach(() => {
   cleanupGlobals();
   delete globalThis.chrome;
   delete globalThis.__NOTION_PRELOADER_CACHE__;
-  jest.restoreAllMocks();
+  vi.restoreAllMocks();
 });
 
 describe('content ping native ESM', () => {
@@ -101,7 +80,7 @@ describe('content ping native ESM', () => {
     const handler = findPingHandler();
     expect(typeof handler).toBe('function');
 
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
     const result = handler({ action: 'PING' }, {}, sendResponse);
 
     expect(result).toBe(true);
@@ -118,7 +97,7 @@ describe('content ping native ESM', () => {
     const handler = findPingHandler();
     expect(typeof handler).toBe('function');
 
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
     const result = handler({ action: 'UNKNOWN' }, {}, sendResponse);
 
     expect(result).toBe(false);

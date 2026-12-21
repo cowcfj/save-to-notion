@@ -59,7 +59,10 @@ const logNextJsError = (action, error) => {
 };
 
 const runStandardExtraction = (doc, action) => {
-  const complexity = detectPageComplexity(doc);
+  let markdownCandidates;
+  const complexity = detectPageComplexity(doc, candidates => {
+    markdownCandidates = candidates;
+  });
   const selection = selectExtractor(complexity);
 
   Logger.log('頁面分析結果', {
@@ -71,7 +74,11 @@ const runStandardExtraction = (doc, action) => {
   let result = null;
 
   if (selection.extractor === 'markdown') {
-    result = ContentExtractor.extractTechnicalContent(doc);
+    const container =
+      markdownCandidates === undefined
+        ? undefined
+        : MarkdownExtractor.findContainer(doc, markdownCandidates);
+    result = ContentExtractor.extractTechnicalContent(doc, container);
   }
 
   if (!result) {
@@ -220,10 +227,11 @@ const ContentExtractor = {
    * 委託給 MarkdownExtractor 處理 (支持 DOM 清洗和更精確的容器定位)
    *
    * @param {Document} doc - DOM Document
+   * @param {Element|null} [container] - 已選定的容器，null 表示查無容器
    * @returns {object|null} 提取結果
    */
-  extractTechnicalContent(doc) {
-    return MarkdownExtractor.extract(doc);
+  extractTechnicalContent(doc, container) {
+    return MarkdownExtractor.extract(doc, container);
   },
 };
 

@@ -6,7 +6,7 @@ let cleanImageUrl;
 let isValidImageUrl;
 
 beforeAll(async () => {
-  await import('../mocks/chrome.cjs');
+  await import('../mocks/chrome.mjs');
 
   // 刪除 presetup.js 設定的 mock，讓 IIFE 能正常初始化
   delete globalThis.ImageUtils;

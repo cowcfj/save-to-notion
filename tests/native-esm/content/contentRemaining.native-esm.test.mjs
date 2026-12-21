@@ -1,64 +1,64 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, vi, test } from 'vitest';
 
 const loggerMock = {
-  debug: jest.fn(),
-  error: jest.fn(),
-  info: jest.fn(),
-  log: jest.fn(),
-  ready: jest.fn(),
-  start: jest.fn(),
-  success: jest.fn(),
-  warn: jest.fn(),
+  debug: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  log: vi.fn(),
+  ready: vi.fn(),
+  start: vi.fn(),
+  success: vi.fn(),
+  warn: vi.fn(),
 };
 
-const sanitizeUrlForLoggingMock = jest.fn(url => `[safe]${url}`);
-const extractImageSrcMock = jest.fn(node => node?.getAttribute?.('src') || node?.src || '');
-const cleanImageUrlMock = jest.fn(url => String(url || '').replace(/\?.*$/, ''));
-const isTemporaryImageUrlMock = jest.fn(() => false);
-const batchProcessMock = jest.fn(async (items, worker) => Promise.all(items.map(worker)));
-const batchProcessWithRetryMock = jest.fn(async (items, worker) => ({
+const sanitizeUrlForLoggingMock = vi.fn(url => `[safe]${url}`);
+const extractImageSrcMock = vi.fn(node => node?.getAttribute?.('src') || node?.src || '');
+const cleanImageUrlMock = vi.fn(url => String(url || '').replace(/\?.*$/, ''));
+const isTemporaryImageUrlMock = vi.fn(() => false);
+const batchProcessMock = vi.fn(async (items, worker) => Promise.all(items.map(worker)));
+const batchProcessWithRetryMock = vi.fn(async (items, worker) => ({
   results: await Promise.all(items.map(worker)),
 }));
 
-await jest.unstable_mockModule('../../../scripts/utils/Logger.js', () => ({
+await vi.doMock('../../../scripts/utils/Logger.js', () => ({
   default: loggerMock,
 }));
 
-await jest.unstable_mockModule('../../../scripts/utils/LogSanitizer.js', () => ({
+await vi.doMock('../../../scripts/utils/LogSanitizer.js', () => ({
   sanitizeUrlForLogging: sanitizeUrlForLoggingMock,
 }));
 
-await jest.unstable_mockModule('../../../scripts/utils/contentUtils.js', () => ({
-  isTitleConsistent: jest.fn(() => false),
+await vi.doMock('../../../scripts/utils/contentUtils.js', () => ({
+  isTitleConsistent: vi.fn(() => false),
 }));
 
-await jest.unstable_mockModule('../../../scripts/utils/urlUtils.js', () => ({
-  isRootUrl: jest.fn(url => url === 'https://example.com/'),
+await vi.doMock('../../../scripts/utils/urlUtils.js', () => ({
+  isRootUrl: vi.fn(url => url === 'https://example.com/'),
 }));
 
-await jest.unstable_mockModule('../../../scripts/utils/imageUtils.js', () => ({
+await vi.doMock('../../../scripts/utils/imageUtils.js', () => ({
   IMAGE_ATTRIBUTES: ['data-src', 'src'],
   cleanImageUrl: cleanImageUrlMock,
   extractImageSrc: extractImageSrcMock,
-  isValidCleanedImageUrl: jest.fn(url => String(url || '').startsWith('https://')),
-  isValidImageUrl: jest.fn(url => String(url || '').startsWith('http')),
+  isValidCleanedImageUrl: vi.fn(url => String(url || '').startsWith('https://')),
+  isValidImageUrl: vi.fn(url => String(url || '').startsWith('http')),
 }));
 
-await jest.unstable_mockModule('../../../scripts/utils/temporaryImageUrl.js', () => ({
+await vi.doMock('../../../scripts/utils/temporaryImageUrl.js', () => ({
   isTemporaryImageUrl: isTemporaryImageUrlMock,
 }));
 
-await jest.unstable_mockModule('../../../scripts/utils/ErrorHandler.js', () => ({
+await vi.doMock('../../../scripts/utils/ErrorHandler.js', () => ({
   ErrorHandler: {
-    logError: jest.fn(),
+    logError: vi.fn(),
   },
 }));
 
-await jest.unstable_mockModule('../../../scripts/performance/PerformanceOptimizer.js', () => ({
+await vi.doMock('../../../scripts/performance/PerformanceOptimizer.js', () => ({
   batchProcess: batchProcessMock,
   batchProcessWithRetry: batchProcessWithRetryMock,
 }));
@@ -99,7 +99,7 @@ beforeEach(() => {
   document.head.innerHTML = '';
   document.body.innerHTML = '';
   document.title = 'Native ESM Content';
-  jest.clearAllMocks();
+  vi.clearAllMocks();
   cleanImageUrlMock.mockImplementation(url => String(url || '').replace(/\?.*$/, ''));
   extractImageSrcMock.mockImplementation(node => node?.getAttribute?.('src') || node?.src || '');
   isTemporaryImageUrlMock.mockReturnValue(false);
@@ -110,6 +110,25 @@ afterEach(() => {
 });
 
 describe('remaining content native ESM diagnostics', () => {
+  test('Markdown 候選保留 selector 優先序、DOM 順序與清洗行為', () => {
+    document.body.innerHTML = `
+      <section class="docs-content">較低優先序</section>
+      <form class="markdown-body"><input name="matches"><p onclick="bad()">第一正文</p></form>
+      <article class="markdown-body">第二正文</article>
+    `;
+    const candidates = document.querySelectorAll('.docs-content, .markdown-body');
+    const selected = MarkdownExtractor.findContainer(document, candidates);
+
+    expect(selected).toBe(candidates[1]);
+    const result = MarkdownExtractor.extract(document, selected);
+    expect(result.content).toContain('第一正文');
+    expect(result.content).not.toMatch(/較低優先序|第二正文|onclick|<input/);
+    expect(
+      MarkdownExtractor.findContainer(document, document.querySelectorAll('.missing'))
+    ).toBeNull();
+    expect(MarkdownExtractor.extract(document, null)).toBeNull();
+  });
+
   test('content converters, sanitizers, and markdown extraction execute real source modules', () => {
     document.body.innerHTML = `
       <article class="markdown-body">
@@ -221,14 +240,14 @@ describe('remaining content native ESM diagnostics', () => {
   });
 
   test('content runtime router dispatches ping, stable URL, highlight DOM, and activation actions', async () => {
-    const rail = { activateHighlighting: jest.fn() };
-    const revealFloatingRail = jest.fn(() => Promise.resolve());
+    const rail = { activateHighlighting: vi.fn() };
+    const revealFloatingRail = vi.fn(() => Promise.resolve());
     await activateFloatingRailHighlighting(rail, { revealFloatingRail });
     expect(rail.activateHighlighting).toHaveBeenCalled();
 
     let stableUrl = null;
-    const manager = { removeHighlight: jest.fn(() => true) };
-    const toast = { show: jest.fn() };
+    const manager = { removeHighlight: vi.fn(() => true) };
+    const toast = { show: vi.fn() };
     const handler = createContentRuntimeMessageHandler({
       getHighlighterRuntime: () => ({ manager, toast }),
       getPreloaderCache: () => ({
@@ -248,13 +267,13 @@ describe('remaining content native ESM diagnostics', () => {
       },
     });
 
-    const pingResponse = jest.fn();
+    const pingResponse = vi.fn();
     expect(handler({ action: CONTENT_BRIDGE_ACTIONS.PING }, {}, pingResponse)).toBe(true);
     expect(pingResponse).toHaveBeenCalledWith(
       expect.objectContaining({ hasCache: true, status: 'bundle_ready' })
     );
 
-    const setResponse = jest.fn();
+    const setResponse = vi.fn();
     expect(
       handler(
         { action: CONTENT_BRIDGE_ACTIONS.SET_STABLE_URL, stableUrl: 'https://example.com/post' },
@@ -264,7 +283,7 @@ describe('remaining content native ESM diagnostics', () => {
     ).toBe(true);
     expect(setResponse).toHaveBeenCalledWith({ success: true });
 
-    const removeResponse = jest.fn();
+    const removeResponse = vi.fn();
     expect(
       handler(
         { action: HIGHLIGHTER_ACTIONS.REMOVE_HIGHLIGHT_DOM, highlightId: 'h1' },
@@ -279,7 +298,7 @@ describe('remaining content native ESM diagnostics', () => {
       handler(
         { action: CONTENT_BRIDGE_ACTIONS.SHOW_TOAST, level: 'error', messageKey: 'X' },
         {},
-        jest.fn()
+        vi.fn()
       )
     ).toBe(false);
     expect(toast.show).toHaveBeenCalledWith('X', { level: 'error' });

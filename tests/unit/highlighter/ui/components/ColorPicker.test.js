@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  *
  * ColorPicker.js 單元測試
  */
@@ -30,17 +30,17 @@ describe('ColorPicker', () => {
   describe('參數驗證', () => {
     test('應該要求容器參數', () => {
       expect(() => {
-        renderColorPicker(null, mockColors, 'yellow', jest.fn());
+        renderColorPicker(null, mockColors, 'yellow', vi.fn());
       }).toThrow('Container is required');
     });
 
     test('應該要求 colors 是對象', () => {
       expect(() => {
-        renderColorPicker(container, null, 'yellow', jest.fn());
+        renderColorPicker(container, null, 'yellow', vi.fn());
       }).toThrow('Colors must be an object');
 
       expect(() => {
-        renderColorPicker(container, 'not an object', 'yellow', jest.fn());
+        renderColorPicker(container, 'not an object', 'yellow', vi.fn());
       }).toThrow('Colors must be an object');
     });
 
@@ -57,7 +57,7 @@ describe('ColorPicker', () => {
 
   describe('渲染', () => {
     test('應該渲染所有顏色按鈕', () => {
-      const onColorChange = jest.fn();
+      const onColorChange = vi.fn();
       renderColorPicker(container, mockColors, 'yellow', onColorChange);
 
       const buttons = container.querySelectorAll('.nh-color-btn');
@@ -65,7 +65,7 @@ describe('ColorPicker', () => {
     });
 
     test('應該為當前顏色添加選中樣式', () => {
-      const onColorChange = jest.fn();
+      const onColorChange = vi.fn();
       renderColorPicker(container, mockColors, 'yellow', onColorChange);
 
       const yellowBtn = container.querySelector('[data-color="yellow"]');
@@ -73,7 +73,7 @@ describe('ColorPicker', () => {
     });
 
     test('應該為非當前顏色添加未選中樣式', () => {
-      const onColorChange = jest.fn();
+      const onColorChange = vi.fn();
       renderColorPicker(container, mockColors, 'yellow', onColorChange);
 
       const greenBtn = container.querySelector('[data-color="green"]');
@@ -81,7 +81,7 @@ describe('ColorPicker', () => {
     });
 
     test('應該設置正確的背景顏色', () => {
-      const onColorChange = jest.fn();
+      const onColorChange = vi.fn();
       renderColorPicker(container, mockColors, 'yellow', onColorChange);
 
       const yellowBtn = container.querySelector('[data-color="yellow"]');
@@ -89,7 +89,7 @@ describe('ColorPicker', () => {
     });
 
     test('應該設置正確的標題', () => {
-      const onColorChange = jest.fn();
+      const onColorChange = vi.fn();
       renderColorPicker(container, mockColors, 'yellow', onColorChange);
 
       const yellowBtn = container.querySelector('[data-color="yellow"]');
@@ -97,7 +97,7 @@ describe('ColorPicker', () => {
     });
 
     test('應該使用集中管理的 UI 訊息設置 aria-label', () => {
-      const onColorChange = jest.fn();
+      const onColorChange = vi.fn();
       renderColorPicker(container, mockColors, 'yellow', onColorChange);
 
       const yellowBtn = container.querySelector('[data-color="yellow"]');
@@ -107,7 +107,7 @@ describe('ColorPicker', () => {
     });
 
     test('應該以 DOM API 保留 color key 原值並避免 attribute 注入', () => {
-      const onColorChange = jest.fn();
+      const onColorChange = vi.fn();
       const unsafeColor = 'custom" data-injected="true';
 
       renderColorPicker(container, { [unsafeColor]: '#ffffff' }, unsafeColor, onColorChange);
@@ -120,7 +120,7 @@ describe('ColorPicker', () => {
 
   describe('交互', () => {
     test('應該在點擊按鈕時調用 onColorChange', () => {
-      const onColorChange = jest.fn();
+      const onColorChange = vi.fn();
       renderColorPicker(container, mockColors, 'yellow', onColorChange);
 
       const greenBtn = container.querySelector('[data-color="green"]');
@@ -130,7 +130,7 @@ describe('ColorPicker', () => {
     });
 
     test('應該在點擊後重新渲染以更新選中狀態', () => {
-      const onColorChange = jest.fn();
+      const onColorChange = vi.fn();
       renderColorPicker(container, mockColors, 'yellow', onColorChange);
 
       const greenBtn = container.querySelector('[data-color="green"]');

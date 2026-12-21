@@ -1,4 +1,4 @@
-import { describe, expect, jest, test } from '@jest/globals';
+import { describe, expect, vi, test } from 'vitest';
 
 describe('root utility behavior native ESM siblings', () => {
   test('ApiErrorSanitizer normalizes SDK and classified API errors', async () => {
@@ -122,6 +122,6 @@ describe('root utility behavior native ESM siblings', () => {
 
     expect(results).toEqual([2, 4, 6, 8]);
     expect(maxActive).toBeLessThanOrEqual(2);
-    await expect(pMap([], jest.fn(), { concurrency: 0 })).rejects.toThrow(/positive integer/);
+    await expect(pMap([], vi.fn(), { concurrency: 0 })).rejects.toThrow(/positive integer/);
   });
 });

@@ -7,6 +7,7 @@ import { createTerserPlugin } from './shared/terser.mjs';
 import { createOnWarn } from './shared/onwarn.mjs';
 import { stripTestConfig } from './plugins/stripTestConfig.mjs';
 import { assertTestFixtureDce } from './plugins/assertTestFixtureDce.mjs';
+import { assertSingleIifeBundle } from './plugins/assertSingleIifeBundle.mjs';
 
 export default {
   input: 'scripts/content/index.js',
@@ -33,17 +34,12 @@ export default {
     !isDev &&
       createTerserPlugin({
         passes: 2,
-        pureFuncs: [
-          'console.debug',
-          'console.info',
-          'Logger.debug',
-          'Logger.log',
-          'Logger.info',
-        ],
+        pureFuncs: ['console.debug', 'console.info', 'Logger.debug', 'Logger.log', 'Logger.info'],
         mangleReserved: ['ContentScript', 'extractPageContent', 'Logger'],
       }),
     createVisualizerPlugin('content-bundle', 'Content Bundle Analysis'),
     !isDev && assertTestFixtureDce(),
+    assertSingleIifeBundle('content.bundle.js'),
   ].filter(Boolean),
   onwarn: createOnWarn({ circular: 'log' }),
 };

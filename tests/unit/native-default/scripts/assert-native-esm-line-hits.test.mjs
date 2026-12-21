@@ -1,5 +1,5 @@
 /**
- * @jest-environment node
+ * @vitest-environment node
  */
 
 import fs from 'node:fs';
@@ -334,33 +334,15 @@ describe('tools/assert-native-esm-line-hits.mjs', () => {
     );
   });
 
-  test('[SECURITY] summary output path 必須位於 native ESM coverage 目錄', () => {
+  test.each([
+    ['JSON', '--summary-json', 'line-hit-summary.json'],
+    ['Markdown', '--summary-md', 'line-hit-summary.md'],
+  ])('[SECURITY] %s summary output path 必須位於 native ESM coverage 目錄', (_, flag, fileName) => {
     const coveragePath = writeCoverageFile(createPassingCoverage());
     const manifestPath = writeManifestFile(createPassingManifest());
-    const outsideSummaryPath = path.join(os.tmpdir(), 'line-hit-summary.json');
+    const outsideSummaryPath = path.join(os.tmpdir(), fileName);
 
-    const result = runCliWithSummaryFlag(
-      coveragePath,
-      manifestPath,
-      '--summary-json',
-      outsideSummaryPath
-    );
-
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain('summary output path 必須位於 coverage/native-esm 底下');
-  });
-
-  test('[SECURITY] summary Markdown output path 必須位於 native ESM coverage 目錄', () => {
-    const coveragePath = writeCoverageFile(createPassingCoverage());
-    const manifestPath = writeManifestFile(createPassingManifest());
-    const outsideSummaryPath = path.join(os.tmpdir(), 'line-hit-summary.md');
-
-    const result = runCliWithSummaryFlag(
-      coveragePath,
-      manifestPath,
-      '--summary-md',
-      outsideSummaryPath
-    );
+    const result = runCliWithSummaryFlag(coveragePath, manifestPath, flag, outsideSummaryPath);
 
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('summary output path 必須位於 coverage/native-esm 底下');
@@ -549,6 +531,246 @@ describe('tools/assert-native-esm-line-hits.mjs', () => {
 
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('coverage entry 不可來自 .tmp/coverage-spike');
+  });
+
+  test('僅由 fnMap 命中且 f > 0 的函式宣告行（含多行解構參數）應通過，且不得外溢至函式本體行', () => {
+    const coveragePath = writeCoverageFile({
+      [path.join(projectRoot, 'scripts/background/utils/BlockBuilder.js')]: {
+        statementMap: {},
+        s: {},
+        fnMap: {
+          0: {
+            decl: { start: { line: 54, column: 9 }, end: { line: 54, column: 20 } },
+            loc: { start: { line: 57, column: 2 }, end: { line: 60, column: 1 } },
+          },
+          1: {
+            decl: { start: { line: 70, column: 9 }, end: { line: 70, column: 20 } },
+            loc: { start: { line: 70, column: 30 }, end: { line: 72, column: 1 } },
+          },
+        },
+        f: { 0: 2, 1: 1 },
+      },
+    });
+    const passingManifestPath = writeManifestFile([
+      {
+        fileSuffix: 'scripts/background/utils/BlockBuilder.js',
+        lines: [54, 55, 56, 70],
+      },
+    ]);
+
+    const passResult = runCli(coveragePath, passingManifestPath);
+
+    expect(passResult.status).toBe(0);
+    expect(passResult.stdout).toContain('Native ESM 行命中檢查通過：1 個檔案, 4 行');
+
+    const bodyLineManifestPath = writeManifestFile([
+      {
+        fileSuffix: 'scripts/background/utils/BlockBuilder.js',
+        lines: [57],
+      },
+    ]);
+
+    const bodyLineResult = runCli(coveragePath, bodyLineManifestPath);
+
+    expect(bodyLineResult.status).toBe(1);
+    expect(bodyLineResult.stderr).toContain(
+      'scripts/background/utils/BlockBuilder.js:57 預期命中次數 > 0，實際為 0'
+    );
+  });
+
+  test('fnMap 記錄為未呼叫函式（f === 0）時必須失敗並回報未命中行號', () => {
+    const coveragePath = writeCoverageFile({
+      [path.join(projectRoot, 'scripts/content/converters/ContentBridge.js')]: {
+        statementMap: {},
+        s: {},
+        fnMap: {
+          0: {
+            decl: { start: { line: 39, column: 9 }, end: { line: 39, column: 25 } },
+            loc: { start: { line: 40, column: 2 }, end: { line: 45, column: 1 } },
+          },
+        },
+        f: { 0: 0 },
+      },
+    });
+    const manifestPath = writeManifestFile([
+      {
+        fileSuffix: 'scripts/content/converters/ContentBridge.js',
+        lines: [39],
+      },
+    ]);
+
+    const result = runCli(coveragePath, manifestPath);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(
+      'scripts/content/converters/ContentBridge.js:39 預期命中次數 > 0，實際為 0'
+    );
+    expect(result.stdout).not.toContain('Native ESM 行命中檢查通過');
+  });
+
+  test('同時存在 statementMap 與 fnMap 時應保留 s > 0，且不得以 fnMap 覆寫 statementMap 為 0 的未執行預設參數行', () => {
+    const coveragePath = writeCoverageFile({
+      [path.join(projectRoot, 'scripts/background/utils/BlockBuilder.js')]: {
+        statementMap: {
+          0: { start: { line: 54 }, end: { line: 54 } },
+          1: { start: { line: 55 }, end: { line: 55 } },
+        },
+        s: { 0: 2, 1: 0 },
+        fnMap: {
+          0: {
+            decl: { start: { line: 54, column: 9 }, end: { line: 54, column: 20 } },
+            loc: { start: { line: 54, column: 30 }, end: { line: 54, column: 50 } },
+          },
+          1: {
+            decl: { start: { line: 54, column: 9 }, end: { line: 54, column: 20 } },
+            loc: { start: { line: 57, column: 2 }, end: { line: 60, column: 1 } },
+          },
+        },
+        f: { 0: 0, 1: 3 },
+      },
+    });
+    const passingManifestPath = writeManifestFile([
+      {
+        fileSuffix: 'scripts/background/utils/BlockBuilder.js',
+        lines: [54, 56],
+      },
+    ]);
+
+    const passResult = runCli(coveragePath, passingManifestPath);
+
+    expect(passResult.status).toBe(0);
+    expect(passResult.stdout).toContain('Native ESM 行命中檢查通過：1 個檔案, 2 行');
+
+    const unexecutedDefaultParamManifestPath = writeManifestFile([
+      {
+        fileSuffix: 'scripts/background/utils/BlockBuilder.js',
+        lines: [55],
+      },
+    ]);
+
+    const failResult = runCli(coveragePath, unexecutedDefaultParamManifestPath);
+
+    expect(failResult.status).toBe(1);
+    expect(failResult.stderr).toContain(
+      'scripts/background/utils/BlockBuilder.js:55 預期命中次數 > 0，實際為 0'
+    );
+  });
+
+  test('v8-to-istanbul 中 loc 與 decl 同範圍涵蓋整個函式時，未執行的本體行必須維持失敗', () => {
+    const coveragePath = writeCoverageFile({
+      [path.join(projectRoot, 'scripts/background/utils/BlockBuilder.js')]: {
+        statementMap: {
+          0: { start: { line: 54 }, end: { line: 54 } },
+          1: { start: { line: 58 }, end: { line: 58 } },
+        },
+        s: { 0: 3, 1: 0 },
+        fnMap: {
+          0: {
+            decl: { start: { line: 54, column: 0 }, end: { line: 60, column: 1 } },
+            loc: { start: { line: 54, column: 0 }, end: { line: 60, column: 1 } },
+          },
+        },
+        f: { 0: 3 },
+      },
+    });
+
+    const uncoveredBodyStmtManifest = writeManifestFile([
+      {
+        fileSuffix: 'scripts/background/utils/BlockBuilder.js',
+        lines: [58],
+      },
+    ]);
+    const uncoveredBodyStmtResult = runCli(coveragePath, uncoveredBodyStmtManifest);
+
+    expect(uncoveredBodyStmtResult.status).toBe(1);
+    expect(uncoveredBodyStmtResult.stderr).toContain(
+      'scripts/background/utils/BlockBuilder.js:58 預期命中次數 > 0，實際為 0'
+    );
+
+    const unrecordedBodyLineManifest = writeManifestFile([
+      {
+        fileSuffix: 'scripts/background/utils/BlockBuilder.js',
+        lines: [59],
+      },
+    ]);
+    const unrecordedBodyLineResult = runCli(coveragePath, unrecordedBodyLineManifest);
+
+    expect(unrecordedBodyLineResult.status).toBe(1);
+    expect(unrecordedBodyLineResult.stderr).toContain(
+      'scripts/background/utils/BlockBuilder.js:59 預期命中次數 > 0，實際為 0'
+    );
+  });
+
+  test('fnMap 缺少或無效 loc 時僅採計宣告起始行，且未執行的 default-arg 分支行不得標為命中', () => {
+    const coveragePath = writeCoverageFile({
+      [path.join(projectRoot, 'scripts/background/utils/BlockBuilder.js')]: {
+        statementMap: {},
+        s: {},
+        fnMap: {
+          0: {
+            decl: { start: { line: 54, column: 0 }, end: { line: 58, column: 1 } },
+          },
+          1: {
+            decl: { start: { line: 70, column: 9 }, end: { line: 70, column: 20 } },
+            loc: { start: { line: 73, column: 2 }, end: { line: 78, column: 1 } },
+          },
+          2: {
+            decl: { start: { line: 80, column: 0 }, end: { line: 84, column: 1 } },
+            loc: { start: { line: 79, column: 0 }, end: { line: 84, column: 1 } },
+          },
+        },
+        f: { 0: 2, 1: 4, 2: 1 },
+        branchMap: {
+          0: {
+            type: 'default-arg',
+            line: 71,
+            loc: { start: { line: 71, column: 2 }, end: { line: 71, column: 18 } },
+            locations: [{ start: { line: 71, column: 10 }, end: { line: 71, column: 18 } }],
+          },
+        },
+        b: { 0: [0] },
+      },
+    });
+
+    const passingManifest = writeManifestFile([
+      {
+        fileSuffix: 'scripts/background/utils/BlockBuilder.js',
+        lines: [54, 70, 72, 80],
+      },
+    ]);
+    const passResult = runCli(coveragePath, passingManifest);
+
+    expect(passResult.status).toBe(0);
+    expect(passResult.stdout).toContain('Native ESM 行命中檢查通過：1 個檔案, 4 行');
+
+    const missingLocBodyManifest = writeManifestFile([
+      {
+        fileSuffix: 'scripts/background/utils/BlockBuilder.js',
+        lines: [55, 81],
+      },
+    ]);
+    const missingLocBodyResult = runCli(coveragePath, missingLocBodyManifest);
+
+    expect(missingLocBodyResult.status).toBe(1);
+    expect(missingLocBodyResult.stderr).toContain(
+      'scripts/background/utils/BlockBuilder.js:55 預期命中次數 > 0，實際為 0'
+    );
+    expect(missingLocBodyResult.stderr).toContain(
+      'scripts/background/utils/BlockBuilder.js:81 預期命中次數 > 0，實際為 0'
+    );
+
+    const uncoveredDefaultBranchManifest = writeManifestFile([
+      {
+        fileSuffix: 'scripts/background/utils/BlockBuilder.js',
+        lines: [71],
+      },
+    ]);
+    const uncoveredDefaultBranchResult = runCli(coveragePath, uncoveredDefaultBranchManifest);
+
+    expect(uncoveredDefaultBranchResult.status).toBe(1);
+    expect(uncoveredDefaultBranchResult.stderr).toContain(
+      'scripts/background/utils/BlockBuilder.js:71 預期命中次數 > 0，實際為 0'
+    );
   });
 
   test('[SECURITY] manifest fileSuffix 必須位於 native ESM allowlist', () => {

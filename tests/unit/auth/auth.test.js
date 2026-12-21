@@ -1,12 +1,12 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mockSetAccountSession = jest.fn();
-const mockSetAccountProfile = jest.fn();
-const mockClearAccountSession = jest.fn();
+const mockSetAccountSession = vi.fn();
+const mockSetAccountProfile = vi.fn();
+const mockClearAccountSession = vi.fn();
 
 const mockEnvModule = {
   BUILD_ENV: {
@@ -20,17 +20,8 @@ const mockAccountSessionModule = {
   clearAccountSession: mockClearAccountSession,
 };
 
-if (typeof jest.unstable_mockModule === 'function') {
-  jest.unstable_mockModule('../../../scripts/config/env/index.js', () => mockEnvModule);
-  jest.unstable_mockModule(
-    '../../../scripts/auth/accountSession.js',
-    () => mockAccountSessionModule
-  );
-}
-
-jest.mock('../../../scripts/config/env/index.js', () => mockEnvModule);
-
-jest.mock('../../../scripts/auth/accountSession.js', () => mockAccountSessionModule);
+vi.doMock('../../../scripts/config/env/index.js', () => mockEnvModule);
+vi.doMock('../../../scripts/auth/accountSession.js', () => mockAccountSessionModule);
 
 function buildAuthDom() {
   document.body.innerHTML = `
@@ -125,13 +116,13 @@ describe('auth.js', () => {
   }
 
   beforeEach(() => {
-    jest.resetModules();
-    jest.useFakeTimers();
+    vi.resetModules();
+    vi.useFakeTimers();
     mockEnvModule.BUILD_ENV.OAUTH_SERVER_URL = 'https://worker.test';
     buildAuthDom();
-    globalThis.fetch = jest.fn();
+    globalThis.fetch = vi.fn();
     originalClose = globalThis.close;
-    globalThis.close = jest.fn();
+    globalThis.close = vi.fn();
     domReadyHandler = null;
     originalAddEventListener = document.addEventListener.bind(document);
     mockSetAccountSession.mockReset();
@@ -140,7 +131,7 @@ describe('auth.js', () => {
     mockSetAccountProfile.mockResolvedValue(undefined);
     mockClearAccountSession.mockReset();
     mockClearAccountSession.mockResolvedValue(undefined);
-    jest.spyOn(document, 'addEventListener').mockImplementation((eventName, listener, options) => {
+    vi.spyOn(document, 'addEventListener').mockImplementation((eventName, listener, options) => {
       if (eventName === 'DOMContentLoaded') {
         domReadyHandler = listener;
         return;
@@ -150,17 +141,17 @@ describe('auth.js', () => {
     });
     globalThis.chrome = {
       runtime: {
-        sendMessage: jest.fn().mockResolvedValue({ success: true }),
+        sendMessage: vi.fn().mockResolvedValue({ success: true }),
       },
     };
   });
 
   afterEach(() => {
-    jest.runOnlyPendingTimers();
-    jest.useRealTimers();
+    vi.runOnlyPendingTimers();
+    vi.useRealTimers();
     delete globalThis.chrome;
     globalThis.close = originalClose;
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('缺少 account_ticket 時應顯示錯誤且不發送請求', async () => {
@@ -234,7 +225,7 @@ describe('auth.js', () => {
     );
     expect(document.querySelector('#status-area').className).toContain('status-success');
 
-    jest.advanceTimersByTime(1500);
+    vi.advanceTimersByTime(1500);
     expect(globalThis.close).toHaveBeenCalled();
   });
 

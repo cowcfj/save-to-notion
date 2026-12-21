@@ -1,8 +1,9 @@
 /**
  * ContentBridge 單元測試
  *
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
+import { vi } from 'vitest';
 import {
   bridgeContentToBlocks,
   createTextBlocks,
@@ -12,38 +13,27 @@ import {
 import { TEXT_PROCESSING } from '../../../../scripts/config/index.js';
 
 describe('ContentBridge', () => {
-  let originalDocument;
+  let originalTitle;
 
   // Mock Logger
   beforeAll(() => {
-    originalDocument = globalThis.document;
+    originalTitle = document.title;
+    document.title = 'Test Document';
     globalThis.Logger = {
-      log: jest.fn(),
-      warn: jest.fn(),
-      error: jest.fn(),
-      info: jest.fn(),
-      debug: jest.fn(),
-      success: jest.fn(),
-      start: jest.fn(),
-      ready: jest.fn(),
-    };
-    globalThis.document = {
-      title: 'Test Document',
-      createElement: jest.fn(() => ({
-        innerHTML: '',
-        textContent: '',
-        innerText: '',
-      })),
+      log: vi.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
+      info: vi.fn(),
+      debug: vi.fn(),
+      success: vi.fn(),
+      start: vi.fn(),
+      ready: vi.fn(),
     };
   });
 
   afterAll(() => {
     delete globalThis.Logger;
-    try {
-      globalThis.document = originalDocument;
-    } catch (error) {
-      console.debug('Failed to restore document', error);
-    }
+    document.title = originalTitle;
   });
 
   describe('bridgeContentToBlocks', () => {
@@ -65,7 +55,7 @@ describe('ContentBridge', () => {
       };
 
       const mockConverter = {
-        convert: jest.fn(() => [
+        convert: vi.fn(() => [
           {
             object: 'block',
             type: 'paragraph',
@@ -88,7 +78,7 @@ describe('ContentBridge', () => {
       };
 
       const mockConverter = {
-        convert: jest.fn(() => []),
+        convert: vi.fn(() => []),
       };
 
       const result = bridgeContentToBlocks(extractedContent, { htmlConverter: mockConverter });
@@ -105,7 +95,7 @@ describe('ContentBridge', () => {
       };
 
       const mockConverter = {
-        convert: jest.fn(() => [
+        convert: vi.fn(() => [
           {
             object: 'block',
             type: 'paragraph',
@@ -129,7 +119,7 @@ describe('ContentBridge', () => {
     test('應調用 HTML 轉換器處理 HTML 內容', () => {
       const mockBlocks = [{ object: 'block', type: 'paragraph', paragraph: { rich_text: [] } }];
       const mockConverter = {
-        convert: jest.fn(() => mockBlocks),
+        convert: vi.fn(() => mockBlocks),
       };
 
       const extractedContent = {
@@ -147,7 +137,7 @@ describe('ContentBridge', () => {
     test('應在 blocks 開頭插入封面圖', () => {
       const mockBlocks = [{ object: 'block', type: 'paragraph', paragraph: { rich_text: [] } }];
       const mockConverter = {
-        convert: jest.fn(() => [...mockBlocks]),
+        convert: vi.fn(() => [...mockBlocks]),
       };
 
       const extractedContent = {
@@ -179,7 +169,7 @@ describe('ContentBridge', () => {
         },
       ];
       const mockConverter = {
-        convert: jest.fn(() => [...mockBlocks]),
+        convert: vi.fn(() => [...mockBlocks]),
       };
 
       const extractedContent = {
@@ -202,7 +192,7 @@ describe('ContentBridge', () => {
 
     test('應正確提取 siteIcon', () => {
       const mockConverter = {
-        convert: jest.fn(() => []),
+        convert: vi.fn(() => []),
       };
 
       const extractedContent = {
@@ -221,7 +211,7 @@ describe('ContentBridge', () => {
 
     test('應回退到 favicon 當 siteIcon 不存在', () => {
       const mockConverter = {
-        convert: jest.fn(() => []),
+        convert: vi.fn(() => []),
       };
 
       const extractedContent = {
@@ -240,14 +230,13 @@ describe('ContentBridge', () => {
 
     test('應在轉換器拋出錯誤時使用回退處理', () => {
       const mockConverter = {
-        convert: jest.fn(() => {
+        convert: vi.fn(() => {
           throw new Error('Conversion failed');
         }),
       };
 
       // Mock document.createElement 更完整
-      const originalCreateElement = globalThis.document.createElement;
-      globalThis.document.createElement = jest.fn(() => ({
+      const createElementSpy = vi.spyOn(document, 'createElement').mockImplementation(() => ({
         innerHTML: '',
         get textContent() {
           return 'Fallback text content';
@@ -255,23 +244,25 @@ describe('ContentBridge', () => {
         innerText: 'Fallback text content',
       }));
 
-      const extractedContent = {
-        content: '<p>Test</p>',
-        type: 'html',
-        metadata: { title: 'Test' },
-      };
+      try {
+        const extractedContent = {
+          content: '<p>Test</p>',
+          type: 'html',
+          metadata: { title: 'Test' },
+        };
 
-      const result = bridgeContentToBlocks(extractedContent, { htmlConverter: mockConverter });
+        const result = bridgeContentToBlocks(extractedContent, { htmlConverter: mockConverter });
 
-      expect(result.blocks.length).toBeGreaterThanOrEqual(1);
-      expect(Logger.error).toHaveBeenCalled();
-
-      globalThis.document.createElement = originalCreateElement;
+        expect(result.blocks.length).toBeGreaterThanOrEqual(1);
+        expect(Logger.error).toHaveBeenCalled();
+      } finally {
+        createElementSpy.mockRestore();
+      }
     });
 
     test('應在空 blocks 結果時創建回退區塊', () => {
       const mockConverter = {
-        convert: jest.fn(() => []),
+        convert: vi.fn(() => []),
       };
 
       const extractedContent = {
@@ -289,7 +280,7 @@ describe('ContentBridge', () => {
     test('應禁用封面圖插入當 includeFeaturedImage 為 false', () => {
       const mockBlocks = [{ object: 'block', type: 'paragraph', paragraph: { rich_text: [] } }];
       const mockConverter = {
-        convert: jest.fn(() => [...mockBlocks]),
+        convert: vi.fn(() => [...mockBlocks]),
       };
 
       const extractedContent = {
@@ -318,7 +309,7 @@ describe('ContentBridge', () => {
       };
 
       const mockConverter = {
-        convert: jest.fn(() => [
+        convert: vi.fn(() => [
           {
             object: 'block',
             type: 'paragraph',
@@ -352,7 +343,7 @@ describe('ContentBridge', () => {
       const longTitle = 'A'.repeat(TEXT_PROCESSING.MAX_RICH_TEXT_LENGTH + 500);
       const mockBlocks = [{ object: 'block', type: 'paragraph', paragraph: { rich_text: [] } }];
       const mockConverter = {
-        convert: jest.fn(() => mockBlocks),
+        convert: vi.fn(() => mockBlocks),
       };
 
       const extractedContent = {
@@ -379,7 +370,7 @@ describe('ContentBridge', () => {
     test('應處理 null 標題', () => {
       const mockBlocks = [{ object: 'block', type: 'paragraph', paragraph: { rich_text: [] } }];
       const mockConverter = {
-        convert: jest.fn(() => mockBlocks),
+        convert: vi.fn(() => mockBlocks),
       };
 
       const extractedContent = {
@@ -400,7 +391,7 @@ describe('ContentBridge', () => {
     test('應處理 undefined 標題', () => {
       const mockBlocks = [{ object: 'block', type: 'paragraph', paragraph: { rich_text: [] } }];
       const mockConverter = {
-        convert: jest.fn(() => mockBlocks),
+        convert: vi.fn(() => mockBlocks),
       };
 
       const extractedContent = {
@@ -430,7 +421,7 @@ describe('ContentBridge', () => {
         },
       ];
       const mockConverter = {
-        convert: jest.fn(() => [...mockBlocks]),
+        convert: vi.fn(() => [...mockBlocks]),
       };
 
       const extractedContent = {
@@ -472,13 +463,13 @@ describe('ContentBridge', () => {
       };
 
       const mockConverter = {
-        convert: jest.fn(() => [
+        convert: vi.fn(() => [
           { object: 'block', type: 'paragraph', paragraph: { rich_text: [] } },
         ]),
       };
 
       globalThis.ConverterFactory = {
-        getConverter: jest.fn(() => mockConverter),
+        getConverter: vi.fn(() => mockConverter),
       };
 
       const result = bridgeContentToBlocks(extractedContent);
@@ -497,7 +488,7 @@ describe('ContentBridge', () => {
       };
 
       globalThis.ConverterFactory = {
-        getConverter: jest.fn(() => null),
+        getConverter: vi.fn(() => null),
       };
 
       const result = bridgeContentToBlocks(extractedContent);
@@ -625,7 +616,7 @@ describe('ContentBridge', () => {
       };
 
       globalThis.ContentExtractor = {
-        extract: jest.fn(() => extractedContent),
+        extract: vi.fn(() => extractedContent),
       };
 
       const options = { includeTitle: false };

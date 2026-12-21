@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 
 describe('popup.html accessibility fallbacks', () => {
   it('應提供可被 screen reader 讀取的靜態 popup heading 與 document title', () => {
@@ -12,16 +12,16 @@ describe('popup.html accessibility fallbacks', () => {
     expect(heading.textContent.trim()).toBe('Save to Notion');
   });
 
-  it('保存目標列應作為 32px 輔助狀態列並避免撐高 popup', () => {
+  it('保存目標列以 32px 為最小高度並自然揭露全文', () => {
     const css = readFileSync('pages/popup/popup.css', 'utf8');
 
     expect(css).toMatch(/\.destination-section\s*\{[^}]*font-size:\s*13px;/);
     expect(css).toMatch(/\.destination-section\s*\{[^}]*margin-top:\s*0;/);
-    expect(css).toMatch(/\.destination-current\s*\{[^}]*height:\s*32px;/);
+    expect(css).toMatch(/\.destination-current\s*\{[^}]*min-height:\s*32px;/);
     expect(css).toMatch(/\.destination-current\s*\{[^}]*display:\s*flex;/);
     expect(css).toMatch(/\.destination-current\s*\{[^}]*align-items:\s*center;/);
-    expect(css).toMatch(/\.destination-current\s*\{[^}]*white-space:\s*nowrap;/);
-    expect(css).toMatch(/\.destination-current\s*\{[^}]*text-overflow:\s*ellipsis;/);
+    expect(css).toMatch(/\.destination-current\s*\{[^}]*white-space:\s*normal;/);
+    expect(css).toMatch(/\.destination-current\s*\{[^}]*overflow-wrap:\s*anywhere;/);
     expect(css).toMatch(/\.destination-toggle\s*\{[^}]*height:\s*32px;/);
     expect(css).toMatch(/\.destination-menu-item\s*\{[^}]*font-size:\s*13px;/);
   });
@@ -44,11 +44,9 @@ describe('popup.html accessibility fallbacks', () => {
       /\.annotation-actions\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);/
     );
     expect(css).toMatch(/\.annotation-actions\s*\{[^}]*gap:\s*var\(--spacing-sm\);/);
+    expect(css).toMatch(/\.annotation-actions\s*>\s*button\s*\{[^}]*margin-bottom:\s*0;/);
     expect(css).toMatch(
-      /\.annotation-actions\s*>\s*button\s*\{[^}]*margin-bottom:\s*var\(--spacing-sm\);/
-    );
-    expect(css).toMatch(
-      /#manage-button\.secondary-action\s*\{[^}]*background-color:\s*var\(--color-action-manage\);/
+      /#manage-button\.secondary-action\s*\{[^}]*background-color:\s*var\(--color-action-manage-readable\);/
     );
   });
 
@@ -109,6 +107,14 @@ describe('popup.html accessibility fallbacks', () => {
     expect(doc.querySelector('#highlight-button .btn-text').textContent.trim()).toBe('開始標註');
     expect(doc.querySelector('#manage-button .btn-text').textContent.trim()).toBe('管理標註');
     expect(doc.querySelector('#save-button .btn-text').textContent.trim()).toBe('儲存頁面');
+  });
+
+  it('開啟 Notion 按鈕應對輔助技術隱藏裝飾 SVG', () => {
+    const html = readFileSync('pages/popup/popup.html', 'utf8');
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const icon = doc.querySelector('#open-notion-button svg');
+
+    expect(icon?.getAttribute('aria-hidden')).toBe('true');
   });
 
   it('主要狀態訊息應使用 output 元素提供跨裝置 accessibility fallback', () => {

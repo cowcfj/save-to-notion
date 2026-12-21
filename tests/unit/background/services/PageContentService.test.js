@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  *
  * PageContentService 單元測試
  */
@@ -19,17 +19,17 @@ describe('PageContentService', () => {
 
   beforeEach(() => {
     mockInjectionService = {
-      injectWithResponse: jest.fn(),
+      injectWithResponse: vi.fn(),
     };
 
     mockLogger = {
-      log: jest.fn(),
-      info: jest.fn(),
-      warn: jest.fn(),
-      error: jest.fn(),
-      debug: jest.fn(),
-      start: jest.fn(),
-      success: jest.fn(),
+      log: vi.fn(),
+      info: vi.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
+      debug: vi.fn(),
+      start: vi.fn(),
+      success: vi.fn(),
     };
 
     service = new PageContentService({
@@ -220,19 +220,19 @@ describe('PageContentService', () => {
 
   describe('注入邏輯覆蓋測試', () => {
     const createMockInjector = setupGlobalFn => ({
-      injectWithResponse: jest.fn(async (_tabId, func, _scripts, args) => {
+      injectWithResponse: vi.fn(async (_tabId, func, _scripts, args) => {
         const originalExtract = globalThis.extractPageContent;
         const originalLogger = globalThis.Logger;
 
         const spyLogger = {
-          log: jest.fn(),
-          warn: jest.fn(),
-          error: jest.fn(),
-          success: jest.fn(),
-          debug: jest.fn(),
-          start: jest.fn(),
-          ready: jest.fn(),
-          info: jest.fn(),
+          log: vi.fn(),
+          warn: vi.fn(),
+          error: vi.fn(),
+          success: vi.fn(),
+          debug: vi.fn(),
+          start: vi.fn(),
+          ready: vi.fn(),
+          info: vi.fn(),
         };
         globalThis.Logger = spyLogger;
 
@@ -257,7 +257,7 @@ describe('PageContentService', () => {
     });
 
     afterEach(() => {
-      jest.clearAllMocks();
+      vi.clearAllMocks();
       delete globalThis.extractPageContent;
       delete globalThis.Logger;
       delete globalThis.chrome;
@@ -265,7 +265,7 @@ describe('PageContentService', () => {
 
     test('extractContent 應該執行注入腳本並回傳結果', async () => {
       const mockInjector = createMockInjector(global => {
-        global.extractPageContent = jest.fn().mockResolvedValue({
+        global.extractPageContent = vi.fn().mockResolvedValue({
           extractionStatus: 'success',
           title: 'Injected Title',
           blocks: [{ type: 'paragraph' }],
@@ -311,7 +311,7 @@ describe('PageContentService', () => {
 
     test('extractContent 應該處理提取失敗', async () => {
       const mockInjector = createMockInjector(global => {
-        global.extractPageContent = jest.fn().mockRejectedValue(new Error('Injected Error'));
+        global.extractPageContent = vi.fn().mockRejectedValue(new Error('Injected Error'));
       });
 
       const injectedService = new PageContentService({
@@ -330,7 +330,7 @@ describe('PageContentService', () => {
 
     test('extractPageContent 應該在 blocks 後方附加 additionalImages', async () => {
       const mockInjector = createMockInjector(global => {
-        global.extractPageContent = jest.fn().mockResolvedValue({
+        global.extractPageContent = vi.fn().mockResolvedValue({
           extractionStatus: 'success',
           title: 'Main Title',
           blocks: [
@@ -357,7 +357,7 @@ describe('PageContentService', () => {
 
     test('siteIcon 應該在 metadata.siteIcon 缺失時，回退至 metadata.favicon', async () => {
       const mockInjector = createMockInjector(global => {
-        global.extractPageContent = jest.fn().mockResolvedValue({
+        global.extractPageContent = vi.fn().mockResolvedValue({
           extractionStatus: 'success',
           title: 'Favicon Title',
           blocks: [],

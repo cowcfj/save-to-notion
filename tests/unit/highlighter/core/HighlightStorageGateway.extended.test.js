@@ -28,7 +28,7 @@ import { sanitizeUrlForLogging } from '../../../../scripts/utils/LogSanitizer.js
 import { normalizeUrl } from '../../../../scripts/utils/urlUtils.js';
 
 describe('Highlighter HighlightStorageGateway', () => {
-  // Jest beforeEach 模式：變數在 beforeEach 中初始化
+  // 測試 beforeEach 模式：變數在 beforeEach 中初始化
   /** @type {object} */
   let mockChrome; // skipcq: JS-0119
 
@@ -37,9 +37,9 @@ describe('Highlighter HighlightStorageGateway', () => {
     mockChrome = {
       storage: {
         local: {
-          set: jest.fn().mockResolvedValue(undefined),
-          get: jest.fn().mockResolvedValue({}),
-          remove: jest.fn().mockResolvedValue(undefined),
+          set: vi.fn().mockResolvedValue(undefined),
+          get: vi.fn().mockResolvedValue({}),
+          remove: vi.fn().mockResolvedValue(undefined),
         },
       },
       runtime: {
@@ -52,14 +52,14 @@ describe('Highlighter HighlightStorageGateway', () => {
     const localStorageData = {};
     Object.defineProperty(globalThis, 'localStorage', {
       value: {
-        getItem: jest.fn(key => localStorageData[key] || null),
-        setItem: jest.fn((key, value) => {
+        getItem: vi.fn(key => localStorageData[key] || null),
+        setItem: vi.fn((key, value) => {
           localStorageData[key] = value;
         }),
-        removeItem: jest.fn(key => {
+        removeItem: vi.fn(key => {
           delete localStorageData[key];
         }),
-        clear: jest.fn(() => {
+        clear: vi.fn(() => {
           Object.keys(localStorageData).forEach(key => delete localStorageData[key]);
         }),
       },
@@ -68,7 +68,7 @@ describe('Highlighter HighlightStorageGateway', () => {
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     delete globalThis.chrome;
   });
 
@@ -80,10 +80,74 @@ describe('Highlighter HighlightStorageGateway', () => {
     };
 
     test.each([
+      {
+        scenario: '回傳失敗',
+        warning:
+          '[HighlightStorageGateway] sendMessage 回傳失敗（success !== true），交由上層重試/回退策略處理',
+        sendMessage: vi.fn().mockResolvedValue({ success: false }),
+      },
+      {
+        scenario: '拋出異常',
+        warning: '[HighlightStorageGateway] sendMessage 發送異常，交由上層重試/回退策略處理',
+        sendMessage: vi.fn().mockImplementation(async msg => {
+          if (msg?.action === 'UPDATE_HIGHLIGHTS') {
+            throw new Error('Background script not running');
+          }
+          return { success: true };
+        }),
+      },
+    ])(
+      '透過 sendMessage $scenario時應記錄警告並回退到直接保存',
+      async ({ scenario, sendMessage, warning }) => {
+        expect.hasAssertions();
+        vi.useFakeTimers();
+        let warnSpy;
+        try {
+          mockChrome.runtime.sendMessage = sendMessage;
+          warnSpy = vi.spyOn(console, 'warn').mockImplementation();
+
+          const testData = [{ text: 'test', color: 'yellow' }];
+          const savePromise = HighlightStorageGateway.saveHighlights(
+            'https://example.com',
+            testData
+          );
+          await vi.runAllTimersAsync();
+          await savePromise;
+
+          if (scenario === '回傳失敗') {
+            expect(mockChrome.runtime.sendMessage).toHaveBeenCalledWith({
+              action: 'UPDATE_HIGHLIGHTS',
+              url: 'https://example.com',
+              highlights: testData,
+            });
+          } else {
+            expect(mockChrome.runtime.sendMessage).toHaveBeenCalled();
+          }
+          expect(warnSpy).toHaveBeenCalled();
+          expect(warnSpy.mock.calls).toEqual(
+            expect.arrayContaining([
+              [expect.any(String), warning, expect.objectContaining({ action: 'saveHighlights' })],
+              [
+                expect.any(String),
+                '[HighlightStorageGateway] 所有重試均失敗，走 fallback 直接寫入。注意：此路徑繞過 _withLock，可能發生並發衝突。',
+                expect.objectContaining({ action: 'saveHighlights' }),
+              ],
+            ])
+          );
+          expect(mockChrome.storage.local.set).toHaveBeenCalled(); // 成功回退
+        } finally {
+          warnSpy?.mockRestore();
+          vi.runOnlyPendingTimers();
+          vi.useRealTimers();
+        }
+      }
+    );
+
+    test.each([
       ['空字串', ''],
       ['null', null],
     ])('無效的 pageUrl (%s) 應觸發錯誤', async (description, invalidUrl) => {
-      const errorSpy = jest.spyOn(console, 'error').mockImplementation();
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation();
 
       await expect(
         HighlightStorageGateway.saveHighlights(invalidUrl, { text: 'test' })
@@ -95,7 +159,7 @@ describe('Highlighter HighlightStorageGateway', () => {
 
     test('Chrome Storage 失敗時應回退到 localStorage', async () => {
       // 模擬 Chrome Storage set 以 rejected Promise 方式失敗
-      mockChrome.storage.local.set = jest.fn().mockRejectedValue(new Error('Storage error'));
+      mockChrome.storage.local.set = vi.fn().mockRejectedValue(new Error('Storage error'));
 
       const testData = [{ text: 'test', color: 'yellow' }];
 
@@ -106,108 +170,19 @@ describe('Highlighter HighlightStorageGateway', () => {
 
     test('Chrome Storage local.get 發生錯誤時應回退到 localStorage', async () => {
       // 模擬 Chrome Storage get 以 rejected Promise 方式失敗
-      mockChrome.storage.local.get = jest.fn().mockRejectedValue(new Error('Get error'));
+      mockChrome.storage.local.get = vi.fn().mockRejectedValue(new Error('Get error'));
 
       const testData = [{ text: 'test', color: 'yellow' }];
       await HighlightStorageGateway.saveHighlights('https://example.com', testData);
       expect(localStorage.setItem).toHaveBeenCalled();
     });
 
-    test('透過 sendMessage 背景更新失敗時，應記錄警告並回退到直接保存', async () => {
-      jest.useFakeTimers();
-      let warnSpy;
-      try {
-        mockChrome.runtime.sendMessage = jest.fn().mockResolvedValue({ success: false });
-        warnSpy = jest.spyOn(console, 'warn').mockImplementation();
-
-        const testData = [{ text: 'test', color: 'yellow' }];
-        const savePromise = HighlightStorageGateway.saveHighlights('https://example.com', testData);
-        await jest.runAllTimersAsync();
-        await savePromise;
-
-        expect(mockChrome.runtime.sendMessage).toHaveBeenCalledWith({
-          action: 'UPDATE_HIGHLIGHTS',
-          url: 'https://example.com',
-          highlights: testData,
-        });
-        expect(warnSpy).toHaveBeenCalled();
-        expect(warnSpy.mock.calls).toEqual(
-          expect.arrayContaining([
-            [
-              expect.any(String),
-              '[HighlightStorageGateway] sendMessage 回傳失敗（success !== true），交由上層重試/回退策略處理',
-              expect.objectContaining({
-                action: 'saveHighlights',
-              }),
-            ],
-            [
-              expect.any(String),
-              '[HighlightStorageGateway] 所有重試均失敗，走 fallback 直接寫入。注意：此路徑繞過 _withLock，可能發生並發衝突。',
-              expect.objectContaining({
-                action: 'saveHighlights',
-              }),
-            ],
-          ])
-        );
-        expect(mockChrome.storage.local.set).toHaveBeenCalled(); // 成功回退
-      } finally {
-        warnSpy?.mockRestore();
-        jest.runOnlyPendingTimers();
-        jest.useRealTimers();
-      }
-    });
-
-    test('透過 sendMessage 拋出異常時，應記錄警告並回退到直接保存', async () => {
-      jest.useFakeTimers();
-      let warnSpy;
-      try {
-        mockChrome.runtime.sendMessage = jest.fn().mockImplementation(async msg => {
-          if (msg?.action === 'UPDATE_HIGHLIGHTS') {
-            throw new Error('Background script not running');
-          }
-          return { success: true };
-        });
-        warnSpy = jest.spyOn(console, 'warn').mockImplementation();
-
-        const testData = [{ text: 'test', color: 'yellow' }];
-        const savePromise = HighlightStorageGateway.saveHighlights('https://example.com', testData);
-        await jest.runAllTimersAsync();
-        await savePromise;
-
-        expect(mockChrome.runtime.sendMessage).toHaveBeenCalled();
-        expect(warnSpy).toHaveBeenCalled();
-        expect(warnSpy.mock.calls).toEqual(
-          expect.arrayContaining([
-            [
-              expect.any(String),
-              '[HighlightStorageGateway] sendMessage 發送異常，交由上層重試/回退策略處理',
-              expect.objectContaining({
-                action: 'saveHighlights',
-              }),
-            ],
-            [
-              expect.any(String),
-              '[HighlightStorageGateway] 所有重試均失敗，走 fallback 直接寫入。注意：此路徑繞過 _withLock，可能發生並發衝突。',
-              expect.objectContaining({
-                action: 'saveHighlights',
-              }),
-            ],
-          ])
-        );
-        expect(mockChrome.storage.local.set).toHaveBeenCalled(); // 成功回退
-      } finally {
-        warnSpy?.mockRestore();
-        jest.runOnlyPendingTimers();
-        jest.useRealTimers();
-      }
-    });
-
     test('sendMessage 連續失敗時，應最多嘗試 3 次後回退儲存', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       try {
-        mockChrome.runtime.sendMessage = jest.fn().mockResolvedValue({ success: false });
-        mockChrome.storage.local.get = jest.fn().mockResolvedValue({});
-        mockChrome.storage.local.set = jest.fn().mockResolvedValue(undefined);
+        mockChrome.runtime.sendMessage = vi.fn().mockResolvedValue({ success: false });
+        mockChrome.storage.local.get = vi.fn().mockResolvedValue({});
+        mockChrome.storage.local.set = vi.fn().mockResolvedValue(undefined);
 
         const testData = [{ text: 'retry-fail', color: 'yellow' }];
         const savePromise = HighlightStorageGateway.saveHighlights('https://example.com', testData);
@@ -215,34 +190,34 @@ describe('Highlighter HighlightStorageGateway', () => {
         await Promise.resolve();
         expect(collectUpdateHighlightCalls(mockChrome.runtime.sendMessage)).toHaveLength(1);
 
-        await jest.advanceTimersByTimeAsync(500);
+        await vi.advanceTimersByTimeAsync(500);
         await Promise.resolve();
         expect(collectUpdateHighlightCalls(mockChrome.runtime.sendMessage)).toHaveLength(2);
 
-        await jest.advanceTimersByTimeAsync(500);
+        await vi.advanceTimersByTimeAsync(500);
         await savePromise;
 
         expect(collectUpdateHighlightCalls(mockChrome.runtime.sendMessage)).toHaveLength(3);
         expect(mockChrome.storage.local.set).toHaveBeenCalled();
       } finally {
-        jest.runOnlyPendingTimers();
-        jest.useRealTimers();
+        vi.runOnlyPendingTimers();
+        vi.useRealTimers();
       }
     });
 
     test('第 2 次 sendMessage 成功時，應停止重試且不觸發 fallback', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       try {
         let updateAttempt = 0;
-        mockChrome.runtime.sendMessage = jest.fn().mockImplementation(async payload => {
+        mockChrome.runtime.sendMessage = vi.fn().mockImplementation(async payload => {
           if (payload?.action === 'UPDATE_HIGHLIGHTS') {
             updateAttempt += 1;
             return { success: updateAttempt >= 2 };
           }
           return { success: true };
         });
-        mockChrome.storage.local.get = jest.fn().mockResolvedValue({});
-        mockChrome.storage.local.set = jest.fn().mockResolvedValue(undefined);
+        mockChrome.storage.local.get = vi.fn().mockResolvedValue({});
+        mockChrome.storage.local.set = vi.fn().mockResolvedValue(undefined);
 
         const testData = [{ text: 'retry-success', color: 'green' }];
         const savePromise = HighlightStorageGateway.saveHighlights('https://example.com', testData);
@@ -250,22 +225,22 @@ describe('Highlighter HighlightStorageGateway', () => {
         await Promise.resolve();
         expect(collectUpdateHighlightCalls(mockChrome.runtime.sendMessage)).toHaveLength(1);
 
-        await jest.advanceTimersByTimeAsync(500);
+        await vi.advanceTimersByTimeAsync(500);
         await savePromise;
 
         expect(collectUpdateHighlightCalls(mockChrome.runtime.sendMessage)).toHaveLength(2);
         expect(mockChrome.storage.local.set).not.toHaveBeenCalled();
       } finally {
-        jest.runOnlyPendingTimers();
-        jest.useRealTimers();
+        vi.runOnlyPendingTimers();
+        vi.useRealTimers();
       }
     });
 
     test('第 1 次 sendMessage 成功時，應立即返回且不等待重試', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       try {
-        mockChrome.runtime.sendMessage = jest.fn().mockResolvedValue({ success: true });
-        mockChrome.storage.local.set = jest.fn().mockResolvedValue(undefined);
+        mockChrome.runtime.sendMessage = vi.fn().mockResolvedValue({ success: true });
+        mockChrome.storage.local.set = vi.fn().mockResolvedValue(undefined);
 
         const testData = [{ text: 'first-success', color: 'blue' }];
         await HighlightStorageGateway.saveHighlights('https://example.com', testData);
@@ -274,23 +249,23 @@ describe('Highlighter HighlightStorageGateway', () => {
         expect(updateCalls).toHaveLength(1);
         expect(mockChrome.storage.local.set).not.toHaveBeenCalled();
       } finally {
-        jest.runOnlyPendingTimers();
-        jest.useRealTimers();
+        vi.runOnlyPendingTimers();
+        vi.useRealTimers();
       }
     });
 
     test('sendMessage 不可用時，若 storage 與 localStorage 均失敗應拋出異常', async () => {
-      jest.useFakeTimers();
-      const warnSpy = jest.spyOn(console, 'warn').mockImplementation();
+      vi.useFakeTimers();
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation();
       let errorSpy;
       try {
         delete mockChrome.runtime.sendMessage;
-        mockChrome.storage.local.get = jest.fn().mockResolvedValue({});
-        mockChrome.storage.local.set = jest.fn().mockRejectedValue(new Error('Storage set failed'));
-        globalThis.localStorage.setItem = jest.fn(() => {
+        mockChrome.storage.local.get = vi.fn().mockResolvedValue({});
+        mockChrome.storage.local.set = vi.fn().mockRejectedValue(new Error('Storage set failed'));
+        globalThis.localStorage.setItem = vi.fn(() => {
           throw new Error('Local error');
         });
-        errorSpy = jest.spyOn(console, 'error').mockImplementation();
+        errorSpy = vi.spyOn(console, 'error').mockImplementation();
 
         const testData = [{ text: 'fail-all', color: 'yellow' }];
         await expect(
@@ -305,25 +280,25 @@ describe('Highlighter HighlightStorageGateway', () => {
       } finally {
         errorSpy?.mockRestore();
         warnSpy.mockRestore();
-        jest.runOnlyPendingTimers();
-        jest.useRealTimers();
+        vi.runOnlyPendingTimers();
+        vi.useRealTimers();
       }
     });
 
     test('sendMessage 不可用時，不應等待重試延遲且應直接走 fallback 儲存', async () => {
-      jest.useFakeTimers();
-      const warnSpy = jest.spyOn(console, 'warn').mockImplementation();
+      vi.useFakeTimers();
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation();
       try {
         delete mockChrome.runtime.sendMessage;
-        mockChrome.storage.local.get = jest.fn().mockResolvedValue({});
-        mockChrome.storage.local.set = jest.fn().mockResolvedValue(undefined);
+        mockChrome.storage.local.get = vi.fn().mockResolvedValue({});
+        mockChrome.storage.local.set = vi.fn().mockResolvedValue(undefined);
 
-        const baselineTimerCount = jest.getTimerCount();
+        const baselineTimerCount = vi.getTimerCount();
         const testData = [{ text: 'no-sendMessage', color: 'yellow' }];
         await HighlightStorageGateway.saveHighlights('https://example.com', testData);
 
         expect(mockChrome.storage.local.set).toHaveBeenCalled();
-        expect(jest.getTimerCount()).toBe(baselineTimerCount);
+        expect(vi.getTimerCount()).toBe(baselineTimerCount);
 
         const retryWarnCalls = warnSpy.mock.calls.filter(([message]) => {
           return typeof message === 'string' && message.includes('嘗試重試');
@@ -331,8 +306,8 @@ describe('Highlighter HighlightStorageGateway', () => {
         expect(retryWarnCalls).toHaveLength(0);
       } finally {
         warnSpy.mockRestore();
-        jest.runOnlyPendingTimers();
-        jest.useRealTimers();
+        vi.runOnlyPendingTimers();
+        vi.useRealTimers();
       }
     });
 
@@ -346,7 +321,7 @@ describe('Highlighter HighlightStorageGateway', () => {
       const stablePageKey = `${PAGE_PREFIX}${stableUrl}`;
       const testData = [{ text: 'alias-target', color: 'yellow' }];
 
-      mockChrome.storage.local.get = jest.fn().mockImplementation(keys => {
+      mockChrome.storage.local.get = vi.fn().mockImplementation(keys => {
         const keyList = Array.isArray(keys) ? keys : [keys];
 
         if (keyList.length === 1 && keyList[0] === aliasKey) {
@@ -388,7 +363,7 @@ describe('Highlighter HighlightStorageGateway', () => {
       const testData = [{ text: 'new highlight', color: 'blue' }];
       const customState = { syncState: { dirty: true, revision: 7 }, tags: ['research', 'later'] };
 
-      mockChrome.storage.local.get = jest
+      mockChrome.storage.local.get = vi
         .fn()
         .mockResolvedValueOnce({})
         .mockResolvedValueOnce({
@@ -426,7 +401,7 @@ describe('Highlighter HighlightStorageGateway', () => {
       const poisonedPageKey = `${PAGE_PREFIX}${poisonedStableUrl}`;
       const testData = [{ text: 'safe-target', color: 'green' }];
 
-      mockChrome.storage.local.get = jest.fn().mockImplementation(keys => {
+      mockChrome.storage.local.get = vi.fn().mockImplementation(keys => {
         const keyList = Array.isArray(keys) ? keys : [keys];
 
         if (keyList.length === 1 && keyList[0] === aliasKey) {
@@ -474,7 +449,7 @@ describe('Highlighter HighlightStorageGateway', () => {
 
   describe('loadHighlights', () => {
     test('_loadBothFormats 返回 legacy key data', async () => {
-      mockChrome.storage.local.get = jest.fn().mockResolvedValue({
+      mockChrome.storage.local.get = vi.fn().mockResolvedValue({
         'highlights_https://example.com': [{ text: 'legacy match' }],
       });
       const data = await HighlightStorageGateway._loadBothFormats(
@@ -500,7 +475,7 @@ describe('Highlighter HighlightStorageGateway', () => {
       const aliasKey = `${URL_ALIAS_PREFIX}${pageUrl}`;
       const hlStableKey = `${HIGHLIGHTS_PREFIX}${stableUrl}`;
 
-      mockChrome.storage.local.get = jest.fn().mockImplementation(keys => {
+      mockChrome.storage.local.get = vi.fn().mockImplementation(keys => {
         const keyList = Array.isArray(keys) ? keys : [keys];
         const result = {};
         if (keyList.some(k => k.includes('url_alias'))) {
@@ -530,7 +505,7 @@ describe('Highlighter HighlightStorageGateway', () => {
       const normalizedAlias = 'https://example.com/stable-from-normalized';
       const rawAlias = 'https://example.com/stable-from-raw';
 
-      mockChrome.storage.local.get = jest.fn().mockResolvedValue({
+      mockChrome.storage.local.get = vi.fn().mockResolvedValue({
         [`${URL_ALIAS_PREFIX}${normalizedUrl}`]: normalizedAlias,
         [`${URL_ALIAS_PREFIX}${pageUrl}`]: rawAlias,
       });
@@ -544,7 +519,7 @@ describe('Highlighter HighlightStorageGateway', () => {
       const pageUrl = 'https://example.com/original/?utm_medium=social#frag';
       const rawAlias = 'https://example.com/stable-from-raw';
 
-      mockChrome.storage.local.get = jest.fn().mockResolvedValue({
+      mockChrome.storage.local.get = vi.fn().mockResolvedValue({
         [`${URL_ALIAS_PREFIX}${pageUrl}`]: rawAlias,
       });
 
@@ -566,7 +541,7 @@ describe('Highlighter HighlightStorageGateway', () => {
         const normalizedAliasKey = `${URL_ALIAS_PREFIX}${normalizedUrl}`;
         const rawAliasKey = `${URL_ALIAS_PREFIX}${pageUrl}`;
 
-        mockChrome.storage.local.get = jest.fn().mockResolvedValue({
+        mockChrome.storage.local.get = vi.fn().mockResolvedValue({
           [normalizedAliasKey]: aliasValue,
           [rawAliasKey]: aliasValue,
         });
@@ -581,7 +556,7 @@ describe('Highlighter HighlightStorageGateway', () => {
       ['空字串', ''],
       ['null', null],
     ])('無效的 pageUrl (%s) 應觸發錯誤', async (description, invalidUrl) => {
-      const errorSpy = jest.spyOn(console, 'error').mockImplementation();
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation();
 
       await expect(HighlightStorageGateway.loadHighlights(invalidUrl)).rejects.toThrow(
         'Invalid pageUrl'
@@ -592,8 +567,8 @@ describe('Highlighter HighlightStorageGateway', () => {
     });
 
     test('_loadBothFormats 發生 lastError 應該觸發 catch 並嘗試 localStorage 回退', async () => {
-      mockChrome.storage.local.get = jest.fn().mockRejectedValue(new Error('Get error'));
-      const warnSpy = jest.spyOn(console, 'warn').mockImplementation();
+      mockChrome.storage.local.get = vi.fn().mockRejectedValue(new Error('Get error'));
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation();
       localStorage.getItem.mockReturnValue(JSON.stringify([{ text: 'legacy highlight' }]));
 
       const result = await HighlightStorageGateway.loadHighlights('https://example.com');
@@ -602,7 +577,7 @@ describe('Highlighter HighlightStorageGateway', () => {
     });
 
     test('_loadBothFormats 返回兩個 key 都沒有找到 (null)，應該繼續向下而不是直接返回空數組', async () => {
-      mockChrome.storage.local.get = jest.fn().mockResolvedValue({});
+      mockChrome.storage.local.get = vi.fn().mockResolvedValue({});
       localStorage.getItem.mockReturnValue(JSON.stringify([{ text: 'legacy highlight' }]));
 
       const result = await HighlightStorageGateway.loadHighlights('https://example.com');
@@ -610,11 +585,11 @@ describe('Highlighter HighlightStorageGateway', () => {
     });
 
     test('localStorage 加載拋出異常應被 catch 並返回空陣列', async () => {
-      mockChrome.storage.local.get = jest.fn().mockResolvedValue({});
+      mockChrome.storage.local.get = vi.fn().mockResolvedValue({});
       localStorage.getItem.mockImplementation(() => {
         throw new Error('localStorage is disabled');
       });
-      const errorSpy = jest.spyOn(console, 'error').mockImplementation();
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation();
 
       const result = await HighlightStorageGateway.loadHighlights('https://example.com');
       expect(result).toEqual([]);
@@ -627,7 +602,7 @@ describe('Highlighter HighlightStorageGateway', () => {
       const aliasKey = `${URL_ALIAS_PREFIX}${pageUrl}`;
       const stablePageKey = `${PAGE_PREFIX}${stableUrl}`;
 
-      mockChrome.storage.local.get = jest.fn().mockImplementation(keys => {
+      mockChrome.storage.local.get = vi.fn().mockImplementation(keys => {
         const keyList = Array.isArray(keys) ? keys : [keys];
 
         if (keyList.length === 1 && keyList[0] === aliasKey) {
@@ -659,7 +634,7 @@ describe('Highlighter HighlightStorageGateway', () => {
       const legacyAliasKey = `${URL_ALIAS_PREFIX}${pageUrl}`;
       const stablePageKey = `${PAGE_PREFIX}${stableUrl}`;
 
-      mockChrome.storage.local.get = jest.fn().mockImplementation(keys => {
+      mockChrome.storage.local.get = vi.fn().mockImplementation(keys => {
         const keyList = Array.isArray(keys) ? keys : [keys];
 
         if (
@@ -707,7 +682,7 @@ describe('Highlighter HighlightStorageGateway', () => {
         // - url_alias 存在（stableUrl 已被補寫）
         // - page_<stableUrl> 不存在（資料還沒遷移過去）
         // - page_<normalizedUrl> 有資料
-        mockChrome.storage.local.get = jest.fn().mockImplementation(keys => {
+        mockChrome.storage.local.get = vi.fn().mockImplementation(keys => {
           const keyList = Array.isArray(keys) ? keys : [keys];
 
           // alias 查詢
@@ -747,7 +722,7 @@ describe('Highlighter HighlightStorageGateway', () => {
 
         const expectedHighlights = [{ id: 'hl-2', text: 'no alias highlight', color: 'green' }];
 
-        mockChrome.storage.local.get = jest.fn().mockImplementation(keys => {
+        mockChrome.storage.local.get = vi.fn().mockImplementation(keys => {
           const keyList = Array.isArray(keys) ? keys : [keys];
           const result = {};
 
@@ -791,7 +766,7 @@ describe('Highlighter HighlightStorageGateway', () => {
 
     test('Chrome storage set 失敗時應拒絕', async () => {
       // MV3 原生 Promise：直接以 rejected Promise 表示失敗
-      mockChrome.storage.local.set = jest.fn().mockRejectedValue(new Error('Quota exceeded'));
+      mockChrome.storage.local.set = vi.fn().mockRejectedValue(new Error('Quota exceeded'));
 
       await expect(
         HighlightStorageGateway._saveToChromeStorage('test_key', { data: 'test' })
@@ -799,7 +774,7 @@ describe('Highlighter HighlightStorageGateway', () => {
     });
 
     test('同步拋出異常應被 catch', async () => {
-      mockChrome.storage.local.set = jest.fn(() => {
+      mockChrome.storage.local.set = vi.fn(() => {
         throw new Error('Synchronous error');
       });
 
@@ -858,7 +833,7 @@ describe('Highlighter HighlightStorageGateway', () => {
 
     test('無效 JSON 應返回空陣列', async () => {
       localStorage.getItem.mockReturnValue('invalid json {{{');
-      const errorSpy = jest.spyOn(console, 'error').mockImplementation();
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation();
 
       const result = await HighlightStorageGateway._loadFromLocalStorage('test_key');
 
@@ -916,24 +891,24 @@ describe('Highlighter HighlightStorageGateway', () => {
     });
 
     test('clearPageHighlights 內部 get 發生 lastError 時應被 Promise.allSettled 處理不中斷流程', async () => {
-      mockChrome.storage.local.get = jest.fn().mockRejectedValue(new Error('Clear get error'));
+      mockChrome.storage.local.get = vi.fn().mockRejectedValue(new Error('Clear get error'));
       await expect(
         HighlightStorageGateway.clearHighlights('https://example.com')
       ).resolves.toBeUndefined();
     });
 
     test('clearPageHighlights 內部 set 發生 lastError 時應被 Promise.allSettled 處理不中斷流程', async () => {
-      mockChrome.storage.local.get = jest
+      mockChrome.storage.local.get = vi
         .fn()
         .mockResolvedValue({ [`${PAGE_PREFIX}https://example.com`]: { highlights: ['hl'] } });
-      mockChrome.storage.local.set = jest.fn().mockRejectedValue(new Error('Clear set error'));
+      mockChrome.storage.local.set = vi.fn().mockRejectedValue(new Error('Clear set error'));
       await expect(
         HighlightStorageGateway.clearHighlights('https://example.com')
       ).resolves.toBeUndefined();
     });
 
     test('透過 sendMessage 背景清除成功時應直接返回', async () => {
-      mockChrome.runtime.sendMessage = jest.fn().mockResolvedValue({ success: true });
+      mockChrome.runtime.sendMessage = vi.fn().mockResolvedValue({ success: true });
       await HighlightStorageGateway.clearHighlights('https://example.com');
 
       expect(mockChrome.runtime.sendMessage).toHaveBeenCalledWith({
@@ -944,87 +919,71 @@ describe('Highlighter HighlightStorageGateway', () => {
       expect(mockChrome.storage.local.remove).not.toHaveBeenCalled();
     });
 
-    test('透過 sendMessage 回傳失敗 ({success: false}) 時，應記錄警告並執行回退清除', async () => {
-      jest.useFakeTimers();
+    test.each([
+      {
+        scenario: '回傳失敗 ({success: false})',
+        sendMessage: vi.fn().mockResolvedValue({ success: false }),
+      },
+      {
+        scenario: '拋出異常',
+        sendMessage: vi.fn().mockImplementation(async msg => {
+          if (msg?.action === 'CLEAR_HIGHLIGHTS') {
+            throw new Error('Extension context invalidated');
+          }
+          return { success: true };
+        }),
+      },
+    ])('透過 sendMessage $scenario 時應記錄警告並執行回退清除', async ({ sendMessage }) => {
+      expect.hasAssertions();
+      vi.useFakeTimers();
       let warnSpy;
       try {
-        mockChrome.runtime.sendMessage = jest.fn().mockResolvedValue({ success: false });
-        warnSpy = jest.spyOn(console, 'warn').mockImplementation();
+        mockChrome.runtime.sendMessage = sendMessage;
+        warnSpy = vi.spyOn(console, 'warn').mockImplementation();
 
         // Phase 4：fallback 採 contract-driven cleanup，只清實際存在 key。
         // 透過 mock get 提供 legacy key 資料（注意 normalizeUrl 會補 trailing slash）
         // 讓 plan.remove 非空，便於驗證 fallback 觸發。
         const norm = normalizeUrl('https://example.com');
-        mockChrome.storage.local.get = jest.fn().mockResolvedValue({
+        mockChrome.storage.local.get = vi.fn().mockResolvedValue({
           [`${HIGHLIGHTS_PREFIX}${norm}`]: ['seeded'],
         });
 
         const clearPromise = HighlightStorageGateway.clearHighlights('https://example.com');
-        await jest.runAllTimersAsync();
+        await vi.runAllTimersAsync();
         await clearPromise;
 
         expect(mockChrome.runtime.sendMessage).toHaveBeenCalled();
         expect(mockChrome.storage.local.remove).toHaveBeenCalled(); // 成功回退
       } finally {
         warnSpy?.mockRestore();
-        jest.runOnlyPendingTimers();
-        jest.useRealTimers();
-      }
-    });
-
-    test('透過 sendMessage 拋出異常時，應記錄警告並執行回退清除', async () => {
-      jest.useFakeTimers();
-      let warnSpy;
-      try {
-        mockChrome.runtime.sendMessage = jest.fn().mockImplementation(async msg => {
-          if (msg?.action === 'CLEAR_HIGHLIGHTS') {
-            throw new Error('Extension context invalidated');
-          }
-          return { success: true };
-        });
-        warnSpy = jest.spyOn(console, 'warn').mockImplementation();
-
-        // Phase 4：fallback 採 contract-driven cleanup，提供 seed 資料才能驗證 remove 觸發
-        const norm = normalizeUrl('https://example.com');
-        mockChrome.storage.local.get = jest.fn().mockResolvedValue({
-          [`${HIGHLIGHTS_PREFIX}${norm}`]: ['seeded'],
-        });
-
-        const clearPromise = HighlightStorageGateway.clearHighlights('https://example.com');
-        await jest.runAllTimersAsync();
-        await clearPromise;
-
-        expect(mockChrome.runtime.sendMessage).toHaveBeenCalled();
-        expect(mockChrome.storage.local.remove).toHaveBeenCalled(); // 成功回退
-      } finally {
-        warnSpy?.mockRestore();
-        jest.runOnlyPendingTimers();
-        jest.useRealTimers();
+        vi.runOnlyPendingTimers();
+        vi.useRealTimers();
       }
     });
 
     test('如果所選的清除方法全都失敗，應拋出所有存儲清除失敗的錯誤', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       let errorSpy;
       try {
         // 模擬全部失敗：
         // 1. sendMessage 不可用或失敗
-        mockChrome.runtime.sendMessage = jest.fn().mockResolvedValue({ success: false });
+        mockChrome.runtime.sendMessage = vi.fn().mockResolvedValue({ success: false });
         // 2. 模擬 page_* 格式清除流程失敗：讓 chrome.storage.local.get 在讀取階段拋錯。
         // clearPageHighlights 與其餘清除路徑都包在 Promise.allSettled 中，最終會統一彙整 rejected 結果。
-        mockChrome.storage.local.get = jest.fn().mockRejectedValue(new Error('Clear get error'));
+        mockChrome.storage.local.get = vi.fn().mockRejectedValue(new Error('Clear get error'));
         // 3. _clearFromChromeStorage
-        mockChrome.storage.local.remove = jest.fn().mockRejectedValue(new Error('Remove error'));
+        mockChrome.storage.local.remove = vi.fn().mockRejectedValue(new Error('Remove error'));
         // 4. _clearFromLocalStorage
         localStorage.removeItem.mockImplementation(() => {
           throw new Error('Local storage remove error');
         });
-        errorSpy = jest.spyOn(console, 'error').mockImplementation();
+        errorSpy = vi.spyOn(console, 'error').mockImplementation();
 
         const clearPromise = HighlightStorageGateway.clearHighlights('https://example.com');
         const capturedErrorPromise = clearPromise.catch(error => error);
         await Promise.resolve();
-        await jest.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(1000);
         await expect(capturedErrorPromise).resolves.toMatchObject({
           message: 'Failed to clear highlights from all storage locations',
         });
@@ -1032,8 +991,8 @@ describe('Highlighter HighlightStorageGateway', () => {
         expect(errorSpy).toHaveBeenCalled();
       } finally {
         errorSpy?.mockRestore();
-        jest.runOnlyPendingTimers();
-        jest.useRealTimers();
+        vi.runOnlyPendingTimers();
+        vi.useRealTimers();
       }
     });
 
@@ -1042,7 +1001,7 @@ describe('Highlighter HighlightStorageGateway', () => {
       localStorage.removeItem.mockImplementation(() => {
         throw new Error('Local storage remove error');
       });
-      const warnSpy = jest.spyOn(console, 'warn').mockImplementation();
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation();
 
       await HighlightStorageGateway.clearHighlights('https://example.com');
 
@@ -1051,9 +1010,9 @@ describe('Highlighter HighlightStorageGateway', () => {
     });
 
     test('fallback 清除時應優先更新 alias 對應的 stable page key', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       try {
-        mockChrome.runtime.sendMessage = jest.fn().mockResolvedValue({ success: false });
+        mockChrome.runtime.sendMessage = vi.fn().mockResolvedValue({ success: false });
 
         const pageUrl = 'https://example.com/original';
         const stableUrl = 'https://example.com/stable';
@@ -1062,7 +1021,7 @@ describe('Highlighter HighlightStorageGateway', () => {
 
         // Phase 4：fallback 改為 contract-driven，會以批次 get 一次取得多個 key。
         // 改用 keyList 比對，支援單 key 與多 key 兩種呼叫風格。
-        mockChrome.storage.local.get = jest.fn().mockImplementation(keys => {
+        mockChrome.storage.local.get = vi.fn().mockImplementation(keys => {
           const keyList = Array.isArray(keys) ? keys : [keys];
           const result = {};
           for (const k of keyList) {
@@ -1082,7 +1041,7 @@ describe('Highlighter HighlightStorageGateway', () => {
 
         const clearPromise = HighlightStorageGateway.clearHighlights(pageUrl);
         await Promise.resolve();
-        await jest.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(1000);
         await clearPromise;
 
         // canonical key 應被 setHighlights:[]，保留 notion / metadata
@@ -1098,15 +1057,15 @@ describe('Highlighter HighlightStorageGateway', () => {
         // 改驗證：sendMessage 確實被呼叫（fallback 觸發），且 set 命中 stable canonical。
         expect(mockChrome.runtime.sendMessage).toHaveBeenCalled();
       } finally {
-        jest.runOnlyPendingTimers();
-        jest.useRealTimers();
+        vi.runOnlyPendingTimers();
+        vi.useRealTimers();
       }
     });
 
     test('fallback 清除時應忽略被污染的 alias value，回退到 normalized page key', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       try {
-        mockChrome.runtime.sendMessage = jest.fn().mockResolvedValue({ success: false });
+        mockChrome.runtime.sendMessage = vi.fn().mockResolvedValue({ success: false });
 
         const pageUrl = 'https://example.com/original';
         const normalizedUrl = normalizeUrl(pageUrl);
@@ -1115,7 +1074,7 @@ describe('Highlighter HighlightStorageGateway', () => {
         const normalizedPageKey = `${PAGE_PREFIX}${normalizedUrl}`;
         const poisonedPageKey = `${PAGE_PREFIX}${poisonedStableUrl}`;
 
-        mockChrome.storage.local.get = jest.fn().mockImplementation(keys => {
+        mockChrome.storage.local.get = vi.fn().mockImplementation(keys => {
           const keyList = Array.isArray(keys) ? keys : [keys];
           const result = {};
           for (const k of keyList) {
@@ -1151,7 +1110,7 @@ describe('Highlighter HighlightStorageGateway', () => {
 
         const clearPromise = HighlightStorageGateway.clearHighlights(pageUrl);
         await Promise.resolve();
-        await jest.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(1000);
         await clearPromise;
 
         // poisoned alias 被 isSafeStableAliasUrl 拒絕 → resolver fallback 到 normalizedUrl
@@ -1168,23 +1127,23 @@ describe('Highlighter HighlightStorageGateway', () => {
           [poisonedPageKey]: expect.anything(),
         });
       } finally {
-        jest.runOnlyPendingTimers();
-        jest.useRealTimers();
+        vi.runOnlyPendingTimers();
+        vi.useRealTimers();
       }
     });
 
     test('fallback 清除時應使用 sanitize 後的 pageKey 記錄 info 日誌', async () => {
-      jest.useFakeTimers();
-      const infoSpy = jest.spyOn(Logger, 'info').mockImplementation();
-      const logSpy = jest.spyOn(Logger, 'log').mockImplementation();
+      vi.useFakeTimers();
+      const infoSpy = vi.spyOn(Logger, 'info').mockImplementation();
+      const logSpy = vi.spyOn(Logger, 'log').mockImplementation();
       try {
-        mockChrome.runtime.sendMessage = jest.fn().mockResolvedValue({ success: false });
+        mockChrome.runtime.sendMessage = vi.fn().mockResolvedValue({ success: false });
         const pageUrl = 'https://example.com/path/?utm_source=fb#section';
         const normalizedUrl = normalizeUrl(pageUrl);
 
         const clearPromise = HighlightStorageGateway.clearHighlights(pageUrl);
         await Promise.resolve();
-        await jest.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(1000);
         await clearPromise;
 
         expect(infoSpy).toHaveBeenCalledWith('開始清除標註', {
@@ -1198,8 +1157,8 @@ describe('Highlighter HighlightStorageGateway', () => {
       } finally {
         infoSpy.mockRestore();
         logSpy.mockRestore();
-        jest.runOnlyPendingTimers();
-        jest.useRealTimers();
+        vi.runOnlyPendingTimers();
+        vi.useRealTimers();
       }
     });
   });
@@ -1216,7 +1175,7 @@ describe('Highlighter HighlightStorageGateway', () => {
     });
 
     test('同步拋出異常應被 catch', async () => {
-      mockChrome.storage.local.remove = jest.fn(() => {
+      mockChrome.storage.local.remove = vi.fn(() => {
         throw new Error('Synchronous load error');
       });
 
@@ -1227,7 +1186,7 @@ describe('Highlighter HighlightStorageGateway', () => {
 
     test('移除操作失敗時應被拒絕', async () => {
       // MV3 原生 Promise：直接以 rejected Promise 表示失敗
-      mockChrome.storage.local.remove = jest
+      mockChrome.storage.local.remove = vi
         .fn()
         .mockRejectedValue(new Error('Remove operation failed'));
 
@@ -1275,14 +1234,14 @@ describe('Highlighter HighlightStorageGateway', () => {
         `${HIGHLIGHTS_PREFIX}${rawLegacyUrl}`,
         `${URL_ALIAS_PREFIX}${rawAliasUrl}`,
       ];
-      mockChrome.storage.local.get = jest.fn().mockResolvedValue({
+      mockChrome.storage.local.get = vi.fn().mockResolvedValue({
         [rawKeys[0]]: { highlights: [] },
         [rawKeys[1]]: [],
         [rawKeys[2]]: 'https://example.com/stable',
         unrelated_key: true,
       });
-      const debugSpy = jest.spyOn(Logger, 'debug').mockImplementation();
-      const logSpy = jest.spyOn(Logger, 'log').mockImplementation();
+      const debugSpy = vi.spyOn(Logger, 'debug').mockImplementation();
+      const logSpy = vi.spyOn(Logger, 'log').mockImplementation();
 
       await HighlightStorageGateway.debugListAllKeys();
 

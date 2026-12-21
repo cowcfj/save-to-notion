@@ -1,19 +1,21 @@
 /**
- * @jest-environment node
+ * @vitest-environment node
  */
+
+import { vi } from 'vitest';
 
 describe('Logger (背景環境整合測試)', () => {
   let mockAddEventListener;
   let consoleSpy;
 
   beforeEach(async () => {
-    jest.resetModules();
+    vi.resetModules();
 
     // 在 Node 環境中，window 默認是 undefined，這符合 Logger.js 對 Background 環境的判斷條件
     // const isBackground = isExtensionContext && globalThis.window === undefined;
 
     // 模擬 self (Service Worker Global Scope)
-    mockAddEventListener = jest.fn();
+    mockAddEventListener = vi.fn();
     globalThis.self = {
       addEventListener: mockAddEventListener,
     };
@@ -22,18 +24,18 @@ describe('Logger (背景環境整合測試)', () => {
     globalThis.chrome = {
       runtime: {
         id: 'test-env',
-        getManifest: jest.fn().mockReturnValue({ version: '1.0.0' }),
-        sendMessage: jest.fn(),
+        getManifest: vi.fn().mockReturnValue({ version: '1.0.0' }),
+        sendMessage: vi.fn(),
       },
       storage: {
-        sync: { get: jest.fn((_k, cb) => cb({})) },
-        onChanged: { addListener: jest.fn() },
+        sync: { get: vi.fn((_k, cb) => cb({})) },
+        onChanged: { addListener: vi.fn() },
       },
     };
 
     // 模擬 console
     consoleSpy = {
-      error: jest.spyOn(console, 'error').mockImplementation(),
+      error: vi.spyOn(console, 'error').mockImplementation(),
     };
 
     // 載入 Logger 模組
@@ -46,7 +48,7 @@ describe('Logger (背景環境整合測試)', () => {
     delete globalThis.chrome;
     // 清除全域 Logger
     delete globalThis.Logger;
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   test('應正確處理 unhandledrejection 事件 (當 reason 為 null 時)', () => {
@@ -152,10 +154,9 @@ describe('Logger (背景環境整合測試)', () => {
     beforeEach(async () => {
       // 模擬在啟動時有開啟 debug mode 的標誌 (可透過 chrome storage get)
       globalThis.__NOTION_DEV_LOG_SINK = true;
-      await jest.isolateModulesAsync(async () => {
-        const loggerModule = await import('../../../scripts/utils/Logger.js');
-        TestLogger = loggerModule.default;
-      });
+      vi.resetModules();
+      const loggerModule = await import('../../../scripts/utils/Logger.js');
+      TestLogger = loggerModule.default;
     });
 
     afterEach(() => {
@@ -188,9 +189,9 @@ describe('Logger (背景環境整合測試)', () => {
 
     test('addLogToBuffer 發生錯誤時應捕獲並記錄', () => {
       const buffer = TestLogger.getBuffer();
-      const spyError = jest.spyOn(console, 'error').mockImplementation(() => {});
+      const spyError = vi.spyOn(console, 'error').mockImplementation(() => {});
 
-      jest.spyOn(buffer, 'push').mockImplementationOnce(() => {
+      vi.spyOn(buffer, 'push').mockImplementationOnce(() => {
         throw new Error('Push exception');
       });
 
@@ -207,7 +208,7 @@ describe('Logger (背景環境整合測試)', () => {
       const buffer = TestLogger.getBuffer();
       expect(buffer).not.toBeNull();
 
-      const spyWarn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+      const spyWarn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       TestLogger.warn('buffer write test', { data: 123 });
       spyWarn.mockRestore();
 
@@ -221,7 +222,7 @@ describe('Logger (背景環境整合測試)', () => {
       const buffer = TestLogger.getBuffer();
       expect(buffer).not.toBeNull();
 
-      const spyWarn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+      const spyWarn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       const extraObj = { meta: 'info' };
       TestLogger.warn('buffer details test', extraObj, 'detail-arg');
       spyWarn.mockRestore();
@@ -235,10 +236,10 @@ describe('Logger (背景環境整合測試)', () => {
 
     test('writeToBuffer 發生錯誤時應捕獲並記錄到 console.error', () => {
       const buffer = TestLogger.getBuffer();
-      const spyError = jest.spyOn(console, 'error').mockImplementation(() => {});
-      const spyWarn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+      const spyError = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const spyWarn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-      jest.spyOn(buffer, 'push').mockImplementationOnce(() => {
+      vi.spyOn(buffer, 'push').mockImplementationOnce(() => {
         throw new Error('buffer push failed');
       });
 

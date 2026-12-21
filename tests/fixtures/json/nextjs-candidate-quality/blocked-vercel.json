@@ -1,0 +1,22 @@
+{
+  "_meta": {
+    "sourceStatus": "BLOCKED",
+    "sourceKind": "public-observation",
+    "evidenceClass": "blocked",
+    "framework": "unknown",
+    "identityEvidence": {
+      "classification": "blocked",
+      "reason": "Browser origin approval timed out before network egress"
+    },
+    "confidence": 0
+  },
+  "capture": {
+    "url": "https://vercel.com/blog",
+    "finalUrl": null,
+    "title": null,
+    "canonical": null,
+    "wafStatus": "blocked",
+    "captureTimestamp": "2026-12-10T00:00:00Z"
+  },
+  "payload": null
+}

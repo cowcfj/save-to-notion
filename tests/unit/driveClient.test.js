@@ -1,6 +1,10 @@
 /**
- * Drive Client API & Storage Tests
+ * @vitest-environment node
  */
+
+import { vi } from 'vitest';
+
+import { gunzipSync } from 'node:zlib';
 
 const envMockModule = {
   __esModule: true,
@@ -11,13 +15,11 @@ const envMockModule = {
 
 const accountSessionMockModule = {
   __esModule: true,
-  buildAccountAuthHeaders: jest.fn(),
+  buildAccountAuthHeaders: vi.fn(),
 };
 
-jest.unstable_mockModule('../../scripts/config/env/index.js', () => envMockModule);
-jest.unstable_mockModule('../../scripts/auth/accountSession.js', () => accountSessionMockModule);
-jest.doMock('../../scripts/config/env/index.js', () => envMockModule);
-jest.doMock('../../scripts/auth/accountSession.js', () => accountSessionMockModule);
+vi.doMock('../../scripts/config/env/index.js', () => envMockModule);
+vi.doMock('../../scripts/auth/accountSession.js', () => accountSessionMockModule);
 
 let ALL_DRIVE_SYNC_KEYS;
 let startDriveOAuthFlow;
@@ -68,30 +70,30 @@ describe('Drive Client API', () => {
 
   beforeEach(() => {
     mockStorageLocal = {
-      get: jest.fn(),
-      set: jest.fn(),
-      remove: jest.fn(),
+      get: vi.fn(),
+      set: vi.fn(),
+      remove: vi.fn(),
     };
     globalThis.chrome = {
       runtime: { id: 'test-ext-id' },
-      tabs: { create: jest.fn() },
+      tabs: { create: vi.fn() },
       storage: { local: mockStorageLocal },
     };
 
-    mockFetch = jest.fn();
+    mockFetch = vi.fn();
     globalThis.fetch = mockFetch;
 
     accountSession.buildAccountAuthHeaders.mockResolvedValue({
       Authorization: 'Bearer test-token',
     });
 
-    jest.useFakeTimers();
-    jest.setSystemTime(new Date('2023-01-01T00:00:00Z'));
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2023-01-01T00:00:00Z'));
   });
 
   afterEach(() => {
-    jest.useRealTimers();
-    jest.restoreAllMocks();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   describe('Storage Helpers', () => {
@@ -109,7 +111,7 @@ describe('Drive Client API', () => {
 
     it('ensureDriveSyncIdentity should create and persist a missing installation id', async () => {
       mockStorageLocal.get.mockResolvedValue({});
-      jest.spyOn(globalThis.crypto, 'randomUUID').mockReturnValue('generated-install-id');
+      vi.spyOn(globalThis.crypto, 'randomUUID').mockReturnValue('generated-install-id');
 
       const installationId = await ensureDriveSyncIdentity();
 
@@ -137,7 +139,7 @@ describe('Drive Client API', () => {
       Object.defineProperty(globalThis, 'crypto', {
         configurable: true,
         value: {
-          getRandomValues: jest.fn(array => {
+          getRandomValues: vi.fn(array => {
             array.set([18, 52, 86, 120, 154, 188, 77, 239, 128, 18, 52, 86, 120, 154, 188, 222]);
             return array;
           }),
@@ -256,8 +258,8 @@ describe('Drive Client API', () => {
 
   describe('setLastKnownRemoteUpdatedAt', () => {
     it('只寫入 LAST_KNOWN_REMOTE_UPDATED_AT，不觸及其他欄位', async () => {
-      const setSpy = jest.fn().mockResolvedValue();
-      globalThis.chrome = { storage: { local: { set: setSpy, get: jest.fn() } } };
+      const setSpy = vi.fn().mockResolvedValue();
+      globalThis.chrome = { storage: { local: { set: setSpy, get: vi.fn() } } };
 
       await setLastKnownRemoteUpdatedAt('2026-04-20T10:00:00Z');
 
@@ -268,8 +270,8 @@ describe('Drive Client API', () => {
     });
 
     it('可接受 null 以表示遠端已無 snapshot', async () => {
-      const setSpy = jest.fn().mockResolvedValue();
-      globalThis.chrome = { storage: { local: { set: setSpy, get: jest.fn() } } };
+      const setSpy = vi.fn().mockResolvedValue();
+      globalThis.chrome = { storage: { local: { set: setSpy, get: vi.fn() } } };
 
       await setLastKnownRemoteUpdatedAt(null);
 
@@ -573,7 +575,7 @@ describe('Drive Client API', () => {
     });
 
     describe('uploadDriveSnapshot', () => {
-      it('returns success on ok with backend contract payload', async () => {
+      it('uploads the complete backend contract as gzip and reports its byte counts', async () => {
         mockFetch.mockResolvedValue({
           ok: true,
           status: 200,
@@ -583,51 +585,70 @@ describe('Drive Client API', () => {
             },
           }),
         });
-        const snapshot = { payload: 1 };
+        const snapshot = { payload: '標註'.repeat(100) };
+        const onUploadPrepared = vi.fn();
         const res = await uploadDriveSnapshot(snapshot, false, {
           lastKnownRemoteUpdatedAt: '2026-04-20T00:00:00.000Z',
           sourceInstallationId: 'install-1',
           sourceProfileId: 'profile-1',
+          onUploadPrepared,
         });
         expect(res.success).toBe(true);
         expect(res.updatedAt).toBe('x');
 
-        expect(mockFetch).toHaveBeenCalledWith(
-          'https://test-server.example.com/v1/account/drive/snapshot',
-          expect.objectContaining({
-            method: 'PUT',
-            headers: expect.objectContaining({
-              Authorization: 'Bearer test-token',
-              'Content-Type': 'application/json',
-            }),
-            body: JSON.stringify({
-              snapshot,
-              force: false,
-              last_known_remote_updated_at: '2026-04-20T00:00:00.000Z',
-              source_installation_id: 'install-1',
-              source_profile_id: 'profile-1',
-            }),
-          })
-        );
+        const [[url, request]] = mockFetch.mock.calls;
+        expect(url).toBe('https://test-server.example.com/v1/account/drive/snapshot');
+        expect(request.method).toBe('PUT');
+        expect(request.headers).toMatchObject({
+          Authorization: 'Bearer test-token',
+          'Content-Type': 'application/json',
+          'Content-Encoding': 'gzip',
+        });
+        const raw = gunzipSync(Buffer.from(request.body));
+        expect(JSON.parse(raw.toString())).toEqual({
+          snapshot,
+          force: false,
+          last_known_remote_updated_at: '2026-04-20T00:00:00.000Z',
+          source_installation_id: 'install-1',
+          source_profile_id: 'profile-1',
+        });
+        expect(onUploadPrepared).toHaveBeenCalledTimes(1);
+        expect(onUploadPrepared).toHaveBeenCalledWith({
+          rawBytes: raw.byteLength,
+          compressedBytes: request.body.byteLength,
+        });
+        expect(request.body.byteLength).toBeLessThan(raw.byteLength);
       });
 
-      it('sends force in request body when true', async () => {
+      it('sends plain JSON with force when CompressionStream is unavailable', async () => {
         mockFetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({}) });
-        const snapshot = { foo: 'bar' };
-        await uploadDriveSnapshot(snapshot, true);
+        const snapshot = { payload: '標註' };
+        const onUploadPrepared = vi.fn();
+        const compressionStream = globalThis.CompressionStream;
+        globalThis.CompressionStream = undefined;
+        try {
+          await uploadDriveSnapshot(snapshot, true, { onUploadPrepared });
+        } finally {
+          globalThis.CompressionStream = compressionStream;
+        }
 
-        expect(mockFetch).toHaveBeenCalledWith(
-          'https://test-server.example.com/v1/account/drive/snapshot',
-          expect.objectContaining({
-            body: JSON.stringify({
-              snapshot,
-              force: true,
-              last_known_remote_updated_at: null,
-              source_installation_id: null,
-              source_profile_id: null,
-            }),
+        const [[, request]] = mockFetch.mock.calls;
+        expect(request.headers['Content-Type']).toBe('application/json');
+        expect(request.headers).not.toHaveProperty('Content-Encoding');
+        expect(request.body).toBe(
+          JSON.stringify({
+            snapshot,
+            force: true,
+            last_known_remote_updated_at: null,
+            source_installation_id: null,
+            source_profile_id: null,
           })
         );
+        expect(onUploadPrepared).toHaveBeenCalledTimes(1);
+        expect(onUploadPrepared).toHaveBeenCalledWith({
+          rawBytes: Buffer.byteLength(request.body),
+          compressedBytes: null,
+        });
       });
 
       it('returns conflict error gracefully on 409', async () => {
@@ -650,7 +671,7 @@ describe('Drive Client API', () => {
       });
 
       it('warns when server returns an unexpected 409 error code', async () => {
-        const warnSpy = jest.spyOn(Logger, 'warn').mockImplementation(() => {});
+        const warnSpy = vi.spyOn(Logger, 'warn').mockImplementation(() => {});
         const responseBody = {
           code: 'SERVER_SIDE_CONFLICT',
           message: 'Server conflict',
@@ -672,6 +693,34 @@ describe('Drive Client API', () => {
             code: 'SERVER_SIDE_CONFLICT',
             responseBody,
           }
+        );
+      });
+
+      it.each([
+        [
+          'structured',
+          JSON.stringify({ error_code: 'SNAPSHOT_TOO_LARGE', max_bytes: 5_242_880 }),
+          5_242_880,
+        ],
+        ['non-JSON', '<h1>Request too large</h1>', null],
+        ['unrecognized code', JSON.stringify({ error_code: 'unexpected', max_bytes: 123 }), null],
+      ])('returns a safe size error for a %s HTTP 413 response', async (_label, body, maxBytes) => {
+        mockFetch.mockResolvedValue(new Response(body, { status: 413 }));
+
+        const result = await uploadDriveSnapshot({});
+
+        expect(result).toStrictEqual({
+          success: false,
+          errorCode: 'SNAPSHOT_TOO_LARGE',
+          message: 'SNAPSHOT_TOO_LARGE',
+          maxBytes,
+        });
+        await updateDriveSyncRunMetadata({ type: 'upload', ...result });
+        expect(mockStorageLocal.set).toHaveBeenCalledWith(
+          expect.objectContaining({ driveSyncLastErrorCode: 'SNAPSHOT_TOO_LARGE' })
+        );
+        expect(mockStorageLocal.set.mock.calls[0][0]).not.toHaveProperty(
+          'driveSyncLastKnownRemoteUpdatedAt'
         );
       });
 

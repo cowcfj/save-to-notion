@@ -1,25 +1,25 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { afterEach, beforeAll, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeAll, describe, expect, vi, test } from 'vitest';
 
 const loggerMock = {
-  debug: jest.fn(),
-  error: jest.fn(),
-  finish: jest.fn(),
-  info: jest.fn(),
-  ready: jest.fn(),
-  start: jest.fn(),
-  success: jest.fn(),
-  warn: jest.fn(),
+  debug: vi.fn(),
+  error: vi.fn(),
+  finish: vi.fn(),
+  info: vi.fn(),
+  ready: vi.fn(),
+  start: vi.fn(),
+  success: vi.fn(),
+  warn: vi.fn(),
 };
 
-await jest.unstable_mockModule('../../../../scripts/utils/Logger.js', () => ({
+await vi.doMock('../../../../scripts/utils/Logger.js', () => ({
   default: loggerMock,
 }));
 
-await jest.unstable_mockModule('../../../../scripts/utils/securityUtils.js', () => ({
+await vi.doMock('../../../../scripts/utils/securityUtils.js', () => ({
   createSafeIcon: iconHtml => {
     const icon = document.createElement('span');
     const markup = String(iconHtml || '').trim();
@@ -32,53 +32,53 @@ await jest.unstable_mockModule('../../../../scripts/utils/securityUtils.js', () 
     }
     return icon;
   },
-  isValidNotionUrl: jest.fn(() => true),
-  isValidUrl: jest.fn(() => true),
-  sanitizeUrlForLogging: jest.fn(url => url),
+  isValidNotionUrl: vi.fn(() => true),
+  isValidUrl: vi.fn(() => true),
+  sanitizeUrlForLogging: vi.fn(url => url),
   separateIconAndText: message => ({ icon: '', text: String(message || '') }),
   validateSafeSvg: value => typeof value === 'string' && value.includes('<svg'),
 }));
 
-await jest.unstable_mockModule('../../../../scripts/utils/ApiErrorSanitizer.js', () => ({
-  sanitizeApiError: jest.fn(error => error?.message || error || 'UNKNOWN_ERROR'),
+await vi.doMock('../../../../scripts/utils/ApiErrorSanitizer.js', () => ({
+  sanitizeApiError: vi.fn(error => error?.message || error || 'UNKNOWN_ERROR'),
 }));
 
-await jest.unstable_mockModule('../../../../scripts/utils/ErrorHandler.js', () => ({
+await vi.doMock('../../../../scripts/utils/ErrorHandler.js', () => ({
   ErrorHandler: {
-    formatUserMessage: jest.fn(error => String(error || 'UNKNOWN_ERROR')),
+    formatUserMessage: vi.fn(error => String(error || 'UNKNOWN_ERROR')),
   },
 }));
 
-await jest.unstable_mockModule('../../../../scripts/utils/notionAuth.js', () => ({
-  getActiveNotionToken: jest.fn(async () => ({ mode: null, token: null })),
-  getNextAuthEpoch: jest.fn(() => 1),
+await vi.doMock('../../../../scripts/utils/notionAuth.js', () => ({
+  getActiveNotionToken: vi.fn(async () => ({ mode: null, token: null })),
+  getNextAuthEpoch: vi.fn(() => 1),
   isNonEmptyString: value => typeof value === 'string' && value.trim() !== '',
-  migrateDataSourceKeys: jest.fn(async () => {}),
-  refreshOAuthToken: jest.fn(async () => null),
+  migrateDataSourceKeys: vi.fn(async () => {}),
+  refreshOAuthToken: vi.fn(async () => null),
 }));
 
-await jest.unstable_mockModule('../../../../scripts/utils/uiUtils.js', () => ({
-  injectIcons: jest.fn(),
+await vi.doMock('../../../../scripts/utils/uiUtils.js', () => ({
+  injectIcons: vi.fn(),
 }));
 
-await jest.unstable_mockModule('../../../../scripts/utils/accountDisplayUtils.js', () => ({
-  resolveAccountDisplayProfile: jest.fn(profile => ({
+await vi.doMock('../../../../scripts/utils/accountDisplayUtils.js', () => ({
+  resolveAccountDisplayProfile: vi.fn(profile => ({
     avatarFallbackInitial: 'N',
     displayLabel: profile?.name || profile?.email || 'Notion user',
     email: profile?.email || '',
   })),
 }));
 
-await jest.unstable_mockModule('../../../../scripts/utils/keyOrdering.js', () => ({
+await vi.doMock('../../../../scripts/utils/keyOrdering.js', () => ({
   compareKeysAlphabetically: (left, right) => String(left).localeCompare(String(right)),
 }));
 
-await jest.unstable_mockModule('../../../../scripts/utils/LogExportValidator.js', () => ({
-  validateLogExportData: jest.fn(() => ({ valid: true })),
+await vi.doMock('../../../../scripts/utils/LogExportValidator.js', () => ({
+  validateLogExportData: vi.fn(() => ({ valid: true })),
 }));
 
-await jest.unstable_mockModule('../../../../scripts/utils/LogSanitizer.js', () => ({
-  sanitizeUrlForLogging: jest.fn(url => url),
+await vi.doMock('../../../../scripts/utils/LogSanitizer.js', () => ({
+  sanitizeUrlForLogging: vi.fn(url => url),
 }));
 
 function renderMigrationToolDom() {
@@ -119,54 +119,54 @@ async function flushAsyncClickHandler() {
   }
 }
 
-await jest.unstable_mockModule('../../../../scripts/auth/accountLogin.js', () => ({
-  buildAccountLoginStartUrl: jest.fn(() => 'https://accounts.example.test/login'),
+await vi.doMock('../../../../scripts/auth/accountLogin.js', () => ({
+  buildAccountLoginStartUrl: vi.fn(() => 'https://accounts.example.test/login'),
 }));
 
-await jest.unstable_mockModule('../../../../scripts/auth/accountSession.js', () => ({
-  clearAccountSession: jest.fn(async () => {}),
-  getAccountAccessToken: jest.fn(async () => null),
-  getAccountProfile: jest.fn(async () => null),
+await vi.doMock('../../../../scripts/auth/accountSession.js', () => ({
+  clearAccountSession: vi.fn(async () => {}),
+  getAccountAccessToken: vi.fn(async () => null),
+  getAccountProfile: vi.fn(async () => null),
 }));
 
-await jest.unstable_mockModule('../../../../scripts/auth/driveClient.js', () => ({
-  clearDriveSyncMetadata: jest.fn(async () => {}),
-  disconnectDrive: jest.fn(async () => {}),
-  ensureDriveSyncIdentity: jest.fn(async () => ({ signedIn: false })),
-  fetchDriveConnectionStatus: jest.fn(async () => ({ connected: false })),
-  fetchDriveSnapshotStatus: jest.fn(async () => ({ exists: false })),
-  getDriveSyncMetadata: jest.fn(async () => ({})),
-  setDriveConnection: jest.fn(async () => {}),
-  setLastKnownRemoteUpdatedAt: jest.fn(async () => {}),
-  startDriveOAuthFlow: jest.fn(async () => ({ connected: true })),
+await vi.doMock('../../../../scripts/auth/driveClient.js', () => ({
+  clearDriveSyncMetadata: vi.fn(async () => {}),
+  disconnectDrive: vi.fn(async () => {}),
+  ensureDriveSyncIdentity: vi.fn(async () => ({ signedIn: false })),
+  fetchDriveConnectionStatus: vi.fn(async () => ({ connected: false })),
+  fetchDriveSnapshotStatus: vi.fn(async () => ({ exists: false })),
+  getDriveSyncMetadata: vi.fn(async () => ({})),
+  setDriveConnection: vi.fn(async () => {}),
+  setLastKnownRemoteUpdatedAt: vi.fn(async () => {}),
+  startDriveOAuthFlow: vi.fn(async () => ({ connected: true })),
 }));
 
-await jest.unstable_mockModule('../../../../scripts/auth/notionOAuthInitiator.js', () => ({
-  initiateNotionOAuth: jest.fn(async () => ({ code: 'code', redirectUri: 'https://example.test' })),
+await vi.doMock('../../../../scripts/auth/notionOAuthInitiator.js', () => ({
+  initiateNotionOAuth: vi.fn(async () => ({ code: 'code', redirectUri: 'https://example.test' })),
 }));
 
-await jest.unstable_mockModule('../../../../scripts/auth/notionOAuthCompleter.js', () => ({
-  exchangeNotionOAuthCode: jest.fn(async () => ({ accessToken: 'token' })),
-  saveNotionOAuthToken: jest.fn(async () => {}),
+await vi.doMock('../../../../scripts/auth/notionOAuthCompleter.js', () => ({
+  exchangeNotionOAuthCode: vi.fn(async () => ({ accessToken: 'token' })),
+  saveNotionOAuthToken: vi.fn(async () => {}),
 }));
 
-await jest.unstable_mockModule('../../../../scripts/destinations/ProfileStore.js', () => ({
-  AccountGatedDestinationEntitlementProvider: jest.fn(),
+await vi.doMock('../../../../scripts/destinations/ProfileStore.js', () => ({
+  AccountGatedDestinationEntitlementProvider: vi.fn(),
   DESTINATION_PROFILE_ERROR_CODES: {
     LIMIT_REACHED: 'LIMIT_REACHED',
   },
-  LocalDestinationProfileRepository: jest.fn(),
+  LocalDestinationProfileRepository: vi.fn(),
 }));
 
-await jest.unstable_mockModule('../../../../scripts/destinations/ProfileManager.js', () => ({
-  ProfileManager: jest.fn().mockImplementation(() => ({
-    activateProfile: jest.fn(async () => {}),
-    createProfile: jest.fn(async () => ({ id: 'profile-1' })),
-    deleteProfile: jest.fn(async () => {}),
-    getActiveProfile: jest.fn(() => null),
-    getEntitlement: jest.fn(async () => ({ maxProfiles: 1 })),
-    listProfiles: jest.fn(() => []),
-    renameProfile: jest.fn(async () => {}),
+await vi.doMock('../../../../scripts/destinations/ProfileManager.js', () => ({
+  ProfileManager: vi.fn().mockImplementation(() => ({
+    activateProfile: vi.fn(async () => {}),
+    createProfile: vi.fn(async () => ({ id: 'profile-1' })),
+    deleteProfile: vi.fn(async () => {}),
+    getActiveProfile: vi.fn(() => null),
+    getEntitlement: vi.fn(async () => ({ maxProfiles: 1 })),
+    listProfiles: vi.fn(() => []),
+    renameProfile: vi.fn(async () => {}),
   })),
 }));
 
@@ -177,20 +177,14 @@ const { StorageManager } = await import('../../../../pages/options/StorageManage
 const { AuthManager } = await import('../../../../pages/options/AuthManager.js');
 const { MigrationTool } = await import('../../../../pages/options/MigrationTool.js');
 const { setupDebugLogExport } = await import('../../../../pages/options/debugLogExportUI.js');
-const { cleanDatabaseId, formatTitle, setupTemplatePreview } = await import(
-  '../../../../pages/options/options.js'
-);
-const { SearchableDatabaseSelector } = await import(
-  '../../../../pages/options/SearchableDatabaseSelector.js'
-);
-const {
-  buildImportExecutionPlan,
-  getStorageHealthReport,
-  sanitizeBackupData,
-} = await import('../../../../pages/options/storageDataUtils.js');
-const { applyStaticOptionMessages, resolveUiMessage } = await import(
-  '../../../../pages/options/staticOptionMessages.js'
-);
+const { cleanDatabaseId, formatTitle, setupTemplatePreview } =
+  await import('../../../../pages/options/options.js');
+const { SearchableDatabaseSelector } =
+  await import('../../../../pages/options/SearchableDatabaseSelector.js');
+const { buildImportExecutionPlan, getStorageHealthReport, sanitizeBackupData } =
+  await import('../../../../pages/options/storageDataUtils.js');
+const { applyStaticOptionMessages, resolveUiMessage } =
+  await import('../../../../pages/options/staticOptionMessages.js');
 
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal = function showModal() {
@@ -203,8 +197,8 @@ beforeAll(() => {
 });
 
 afterEach(() => {
-  jest.useRealTimers();
-  jest.clearAllMocks();
+  vi.useRealTimers();
+  vi.clearAllMocks();
   document.body.innerHTML = '';
 });
 
@@ -239,18 +233,21 @@ describe('options page native ESM diagnostics', () => {
       <section class="manual-section"></section>
       <button id="test-api-button"></button>
     `;
-    jest.useFakeTimers();
+    vi.useFakeTimers();
 
     const ui = new UIManager();
     ui.init();
-    ui.showStatus({ icon: '<svg viewBox="0 0 24 24"><path d="M1 1" /></svg>', text: '已連接' }, 'success');
+    ui.showStatus(
+      { icon: '<svg viewBox="0 0 24 24"><path d="M1 1" /></svg>', text: '已連接' },
+      'success'
+    );
 
     const status = document.querySelector('#status');
     expect(status.className).toBe('status-message success');
     expect(status.querySelector('.status-icon svg')).not.toBeNull();
     expect(status.querySelector('.status-text').textContent).toBe('已連接');
 
-    jest.advanceTimersByTime(3000);
+    vi.advanceTimersByTime(3000);
     expect(status.textContent).toBe('');
 
     ui.showSetupGuide();
@@ -261,7 +258,7 @@ describe('options page native ESM diagnostics', () => {
   test('StorageManager renders tokenized safe status lines', () => {
     document.body.innerHTML = '<div id="data-status"></div>';
 
-    const storage = new StorageManager({ showStatus: jest.fn() });
+    const storage = new StorageManager({ showStatus: vi.fn() });
     storage.elements.dataStatus = document.querySelector('#data-status');
 
     storage.showDataStatus('已清理 12 個項目\n釋放 34 KB', 'success');
@@ -269,10 +266,9 @@ describe('options page native ESM diagnostics', () => {
     const status = document.querySelector('#data-status');
     expect(status.className).toBe('status-message success');
     expect(status.querySelector('.status-icon')).not.toBeNull();
-    expect([...status.querySelectorAll('.highlight-primary')].map(node => node.textContent)).toEqual([
-      '12',
-      '34',
-    ]);
+    expect(
+      [...status.querySelectorAll('.highlight-primary')].map(node => node.textContent)
+    ).toEqual(['12', '34']);
     expect(status.querySelector('br')).not.toBeNull();
   });
 
@@ -283,8 +279,8 @@ describe('options page native ESM diagnostics', () => {
       <div id="oauth-status"></div>
     `;
     const ui = {
-      hideDataSourceUpgradeNotice: jest.fn(),
-      showDataSourceUpgradeNotice: jest.fn(),
+      hideDataSourceUpgradeNotice: vi.fn(),
+      showDataSourceUpgradeNotice: vi.fn(),
     };
     const auth = new AuthManager(ui);
     auth.elements.databaseIdInput = document.querySelector('#database-id');
@@ -321,10 +317,12 @@ describe('options page native ESM diagnostics', () => {
     expect(normalized).toBe('1234567890abcdef1234567890abcdef');
     expect(cleanDatabaseId('not-a-notion-id')).toBe('');
 
-    expect(formatTitle('{title} - {domain} - {missing}', {
-      title: '文章標題',
-      domain: 'example.com',
-    })).toBe('文章標題 - example.com - {missing}');
+    expect(
+      formatTitle('{title} - {domain} - {missing}', {
+        title: '文章標題',
+        domain: 'example.com',
+      })
+    ).toBe('文章標題 - example.com - {missing}');
 
     document.body.innerHTML = `
       <button id="preview-template"></button>
@@ -350,7 +348,7 @@ describe('SearchableDatabaseSelector native ESM tests', () => {
   let mockGetApiKey = null;
 
   beforeEach(() => {
-    Element.prototype.scrollIntoView = jest.fn();
+    Element.prototype.scrollIntoView = vi.fn();
     document.body.innerHTML = `
       <div id="database-selector-container" class="hidden">
         <input type="text" id="database-search" />
@@ -364,9 +362,9 @@ describe('SearchableDatabaseSelector native ESM tests', () => {
       <input type="hidden" id="database-type" />
     `;
 
-    mockShowStatus = jest.fn();
-    mockLoadDataSources = jest.fn();
-    mockGetApiKey = jest.fn().mockResolvedValue('mock_api_key');
+    mockShowStatus = vi.fn();
+    mockLoadDataSources = vi.fn();
+    mockGetApiKey = vi.fn().mockResolvedValue('mock_api_key');
 
     selector = new SearchableDatabaseSelector({
       showStatus: mockShowStatus,
@@ -383,7 +381,11 @@ describe('SearchableDatabaseSelector native ESM tests', () => {
   test('populateDataSources handles basic database records and populates lists', () => {
     const mockDatabases = [
       { id: 'db1', object: 'database', title: [{ plain_text: 'DB One' }] },
-      { id: 'page1', object: 'page', properties: { title: { title: [{ plain_text: 'Page One' }] } } },
+      {
+        id: 'page1',
+        object: 'page',
+        properties: { title: { title: [{ plain_text: 'Page One' }] } },
+      },
     ];
     selector.populateDataSources(mockDatabases);
     expect(selector.dataSources).toHaveLength(2);
@@ -396,13 +398,13 @@ describe('SearchableDatabaseSelector native ESM tests', () => {
   test('extractDataSourceTitle extracts various title structures safely', () => {
     const pageDb = {
       object: 'page',
-      properties: { title: { title: [{ plain_text: 'Page Title' }] } }
+      properties: { title: { title: [{ plain_text: 'Page Title' }] } },
     };
     expect(SearchableDatabaseSelector.extractDataSourceTitle(pageDb)).toBe('Page Title');
 
     const topDb = {
       object: 'database',
-      title: [{ plain_text: 'Top DB' }]
+      title: [{ plain_text: 'Top DB' }],
     };
     expect(SearchableDatabaseSelector.extractDataSourceTitle(topDb)).toBe('Top DB');
   });
@@ -422,7 +424,7 @@ describe('storageDataUtils native ESM diagnostics', () => {
       },
       storage: {
         local: {
-          get: jest.fn((_keys, callback) => callback(snapshot)),
+          get: vi.fn((_keys, callback) => callback(snapshot)),
         },
       },
     };
@@ -543,11 +545,16 @@ describe('staticOptionMessages native ESM diagnostics', () => {
     applyStaticOptionMessages(document);
 
     expect(document.querySelector('[data-ui-message]').textContent).toBeTruthy();
-    expect(document.querySelector('[data-ui-placeholder]').getAttribute('placeholder')).toBeTruthy();
+    expect(
+      document.querySelector('[data-ui-placeholder]').getAttribute('placeholder')
+    ).toBeTruthy();
     expect(document.querySelector('[data-ui-title]').getAttribute('title')).toBeTruthy();
     expect(document.querySelector('[data-ui-aria-label]').getAttribute('aria-label')).toBeTruthy();
-    expect(document.querySelector('[data-ui-composite="destination-target-help"]').textContent)
-      .toContain(document.querySelector('[data-ui-composite="destination-target-help"] a').textContent);
+    expect(
+      document.querySelector('[data-ui-composite="destination-target-help"]').textContent
+    ).toContain(
+      document.querySelector('[data-ui-composite="destination-target-help"] a').textContent
+    );
     expect(
       [...document.querySelectorAll('[data-ui-composite="guide-shortcut-desc"] code')].map(
         code => code.textContent
@@ -570,7 +577,7 @@ describe('MigrationTool native ESM diagnostics', () => {
     globalThis.chrome = {
       runtime: {
         lastError: null,
-        sendMessage: jest.fn(message => Promise.resolve(resolver(message))),
+        sendMessage: vi.fn(message => Promise.resolve(resolver(message))),
       },
     };
     return globalThis.chrome.runtime.sendMessage;
@@ -585,7 +592,7 @@ describe('MigrationTool native ESM diagnostics', () => {
       return { success: true };
     });
 
-    const tool = new MigrationTool({ showStatus: jest.fn() });
+    const tool = new MigrationTool({ showStatus: vi.fn() });
     tool.init();
     globalThis.chrome.runtime.sendMessage.mockClear();
     return tool;
@@ -594,7 +601,7 @@ describe('MigrationTool native ESM diagnostics', () => {
   test('scan results render selectable migration items and update selection state', async () => {
     const tool = createMigrationTool();
     tool.scanner = {
-      scanStorage: jest.fn(async () => ({
+      scanStorage: vi.fn(async () => ({
         needsMigration: true,
         items: [
           { url: 'https://example.com/one', highlightCount: 2 },
@@ -633,7 +640,7 @@ describe('MigrationTool native ESM diagnostics', () => {
 
   test('performSelectedMigration sends batch request and renders success result with pending hint', async () => {
     const tool = createMigrationTool();
-    const dispatchSpy = jest.spyOn(document, 'dispatchEvent');
+    const dispatchSpy = vi.spyOn(document, 'dispatchEvent');
     const sendMessage = installChromeRuntime(message => {
       if (message.action === RUNTIME_ACTIONS.MIGRATION_BATCH) {
         return {
@@ -667,9 +674,13 @@ describe('MigrationTool native ESM diagnostics', () => {
     expect(document.querySelector('#migration-progress').style.display).toBe('none');
     expect(tool.selectedUrls.size).toBe(0);
     expect(document.querySelector('#migration-result').textContent).toContain('批量遷移完成');
-    expect(document.querySelector('#migration-result').textContent).toContain('2 個標註等待完成位置定位');
+    expect(document.querySelector('#migration-result').textContent).toContain(
+      '2 個標註等待完成位置定位'
+    );
     expect(document.querySelector('#migration-result a').href).toBe('https://example.com/migrated');
-    expect(dispatchSpy).toHaveBeenCalledWith(expect.objectContaining({ type: 'storageUsageUpdate' }));
+    expect(dispatchSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'storageUsageUpdate' })
+    );
     dispatchSpy.mockRestore();
   });
 
@@ -770,9 +781,9 @@ describe('MigrationTool native ESM diagnostics', () => {
     expect(box.querySelector('strong svg')).not.toBeNull();
     expect(box.querySelector('strong').textContent).toContain(scenario.title);
     expect(box.textContent).toContain(scenario.summary);
-    expect([...box.querySelectorAll('.error-list .error-item')].map(item => item.textContent)).toEqual(
-      scenario.errorItems
-    );
+    expect(
+      [...box.querySelectorAll('.error-list .error-item')].map(item => item.textContent)
+    ).toEqual(scenario.errorItems);
   });
 
   test('showMigrationResult returns without throwing when migrationResult is missing', () => {
@@ -802,7 +813,9 @@ describe('MigrationTool native ESM diagnostics', () => {
     );
 
     expect(document.querySelector('#migration-result').textContent).toContain('部分刪除完成');
-    expect(document.querySelector('#migration-result').textContent).toContain('成功: 1, 失敗: 2, 總計: 3');
+    expect(document.querySelector('#migration-result').textContent).toContain(
+      '成功: 1, 失敗: 2, 總計: 3'
+    );
   });
 });
 
@@ -820,13 +833,13 @@ describe('debugLogExportUI native ESM diagnostics', () => {
   function installLogExportResponse(response) {
     globalThis.chrome = {
       runtime: {
-        sendMessage: jest.fn(async () => response),
+        sendMessage: vi.fn(async () => response),
       },
     };
   }
 
   test('exports validated logs, downloads a blob, and clears success status', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     renderDebugLogExportDom();
     installLogExportResponse({
       success: true,
@@ -837,9 +850,9 @@ describe('debugLogExportUI native ESM diagnostics', () => {
         count: 2,
       },
     });
-    URL.createObjectURL = jest.fn(() => 'blob:debug-log');
-    URL.revokeObjectURL = jest.fn();
-    const clickSpy = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    URL.createObjectURL = vi.fn(() => 'blob:debug-log');
+    URL.revokeObjectURL = vi.fn();
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
 
     setupDebugLogExport();
     document.querySelector('#export-logs-button').click();
@@ -855,16 +868,16 @@ describe('debugLogExportUI native ESM diagnostics', () => {
     expect(document.querySelector('#export-status').className).toBe('status-message success');
     expect(document.querySelector('#export-logs-button').disabled).toBe(false);
 
-    jest.advanceTimersByTime(100);
+    vi.advanceTimersByTime(100);
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:debug-log');
-    jest.advanceTimersByTime(3000);
+    vi.advanceTimersByTime(3000);
     expect(document.querySelector('#export-status').textContent).toBe('');
     expect(document.querySelector('#export-status').className).toBe('status-message');
     clickSpy.mockRestore();
   });
 
   test('renders sanitized export errors and clears the failure status', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     renderDebugLogExportDom();
     installLogExportResponse({ success: false, error: 'server denied' });
 
@@ -880,7 +893,7 @@ describe('debugLogExportUI native ESM diagnostics', () => {
     expect(document.querySelector('#export-status').textContent).toContain('server denied');
     expect(document.querySelector('#export-status').className).toBe('status-message error');
 
-    jest.advanceTimersByTime(5000);
+    vi.advanceTimersByTime(5000);
     expect(document.querySelector('#export-status').textContent).toBe('');
     expect(document.querySelector('#export-status').className).toBe('status-message');
   });

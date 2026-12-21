@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, vi, test } from 'vitest';
 import { LogBuffer } from '../../../scripts/utils/LogBuffer.js';
 import { LogBufferPersistence } from '../../../scripts/utils/LogBufferPersistence.js';
 
@@ -9,24 +9,24 @@ function makeChromeMock() {
   return {
     storage: {
       session: {
-        get: jest.fn(key => {
+        get: vi.fn(key => {
           const storageKey = typeof key === 'string' ? key : Object.keys(key)[0];
           return Promise.resolve({ [storageKey]: mockStorage[storageKey] });
         }),
-        set: jest.fn(obj => {
+        set: vi.fn(obj => {
           Object.assign(mockStorage, obj);
           return Promise.resolve();
         }),
       },
     },
     alarms: {
-      create: jest.fn(),
-      clear: jest.fn(),
+      create: vi.fn(),
+      clear: vi.fn(),
       onAlarm: {
-        addListener: jest.fn(listener => {
+        addListener: vi.fn(listener => {
           mockAlarmListeners.push(listener);
         }),
-        removeListener: jest.fn(listener => {
+        removeListener: vi.fn(listener => {
           const index = mockAlarmListeners.indexOf(listener);
           if (index !== -1) {
             mockAlarmListeners.splice(index, 1);
@@ -54,7 +54,7 @@ async function dispatchAlarm(name = 'log-buffer-flush') {
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
+  vi.clearAllMocks();
   mockAlarmListeners.length = 0;
   for (const key of Object.keys(mockStorage)) {
     delete mockStorage[key];

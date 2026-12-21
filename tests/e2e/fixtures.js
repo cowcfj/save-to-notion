@@ -2,100 +2,156 @@ import { test as base, chromium } from '@playwright/test';
 import path from 'node:path';
 import fs from 'node:fs';
 
-export const test = base.extend({
-  context: async ({ browserName: _ }, use) => {
-    // 擴充功能路徑 - 指向項目根目錄（manifest.json 所在位置）
-    const pathToExtension = process.cwd();
+export const SERVICE_WORKER_BOOTSTRAP_URL = 'http://127.0.0.1/__e2e_service_worker_bootstrap__';
 
-    // 檢查 manifest.json 是否存在
-    if (!fs.existsSync(path.join(pathToExtension, 'manifest.json'))) {
-      throw new Error(
-        `Extension manifest not found at ${pathToExtension}. Please check the extension structure.`
-      );
+// 啟動前即套用於 Chromium 網路層，確保頁面與 MV3 Service Worker 的外部請求皆無法連線，僅放行 127.0.0.1 本機 bootstrap
+export const OFFLINE_EXTERNAL_NETWORK_PROXY = Object.freeze({
+  server: 'http://127.0.0.1:0',
+  bypass: '127.0.0.1',
+});
+
+const SERVICE_WORKER_BOOTSTRAP_HTML =
+  '<!doctype html><html><head><meta charset="utf-8"><title>E2E Service Worker Bootstrap</title></head><body></body></html>';
+
+export async function launchExtensionContext({ blockExternalNetwork = false } = {}) {
+  const pathToExtension = process.cwd();
+
+  if (!fs.existsSync(path.join(pathToExtension, 'manifest.json'))) {
+    throw new Error(
+      `Extension manifest not found at ${pathToExtension}. Please check the extension structure.`
+    );
+  }
+
+  const ciArgs = process.env.CI
+    ? [
+        '--headless=new',
+        '--no-sandbox',
+        '--disable-setuid-sandbox',
+        '--disable-dev-shm-usage',
+        '--disable-gpu',
+        '--disable-software-rasterizer',
+      ]
+    : [];
+
+  return chromium.launchPersistentContext('', {
+    channel: 'chromium',
+    headless: false,
+    timeout: 60_000,
+    ...(blockExternalNetwork ? { proxy: { ...OFFLINE_EXTERNAL_NETWORK_PROXY } } : {}),
+    args: [
+      ...ciArgs,
+      `--disable-extensions-except=${pathToExtension}`,
+      `--load-extension=${pathToExtension}`,
+    ],
+  });
+}
+
+function resolveTimedOutServiceWorker(context) {
+  const pages = context.pages();
+  const workers = context.serviceWorkers();
+  console.error(
+    `[E2E Debug] 等待 Service Worker 超時。當前頁面數: ${pages.length}, Service Workers: ${workers.length}`
+  );
+  pages.forEach((page, idx) => {
+    console.error(`[E2E Debug] 頁面 ${idx}: ${page.url()}`);
+  });
+
+  const [background] = workers;
+  if (!background) {
+    throw new Error('Extension Service Worker 未能啟動。請確認 Extension 構建正確。');
+  }
+  return background;
+}
+
+async function cleanupBootstrapPage({
+  tempPage,
+  routeRegistered,
+  bootstrapRouteHandler,
+  primaryFailure,
+}) {
+  let failure = primaryFailure;
+
+  if (routeRegistered) {
+    try {
+      await tempPage.unroute?.(SERVICE_WORKER_BOOTSTRAP_URL, bootstrapRouteHandler);
+    } catch (unrouteError) {
+      failure ??= unrouteError;
     }
+  }
 
-    // CI 環境專用參數
-    // Chrome v109+ 支持 --headless=new 模式，可以運行 Extension
-    // 參考: https://github.com/microsoft/playwright/issues/26862
-    const ciArgs = process.env.CI
-      ? [
-          '--headless=new', // 新版 headless 模式，支持 Extension
-          '--no-sandbox',
-          '--disable-setuid-sandbox',
-          '--disable-dev-shm-usage',
-          '--disable-gpu',
-          '--disable-software-rasterizer',
-        ]
-      : [];
+  try {
+    await tempPage.close();
+  } catch (closeError) {
+    failure ??= closeError;
+  }
 
-    const context = await chromium.launchPersistentContext('', {
-      channel: 'chromium', // 使用 Chromium channel 啟用完整 Extension 支持
-      headless: false, // 必須設為 false，由 --headless=new 參數控制
-      timeout: 60_000, // 增加啟動超時時間
-      args: [
-        ...ciArgs,
-        `--disable-extensions-except=${pathToExtension}`,
-        `--load-extension=${pathToExtension}`,
-      ],
+  return failure;
+}
+
+export async function waitForExtensionServiceWorker(context) {
+  const [existingWorker] = context.serviceWorkers();
+  if (existingWorker) {
+    return existingWorker;
+  }
+
+  const serviceWorkerPromise = context.waitForEvent('serviceworker', {
+    timeout: 30_000,
+  });
+  serviceWorkerPromise.catch(() => {});
+  const tempPage = await context.newPage();
+  // 使用本機離線回應觸發 http://*/* content script 與 extension 載入，避免依賴外部網路
+  const bootstrapRouteHandler = route =>
+    route.fulfill({
+      status: 200,
+      contentType: 'text/html; charset=utf-8',
+      body: SERVICE_WORKER_BOOTSTRAP_HTML,
     });
 
-    await use(context);
-    await context.close();
+  let background;
+  let routeRegistered = false;
+  let failure;
+
+  try {
+    await tempPage.route(SERVICE_WORKER_BOOTSTRAP_URL, bootstrapRouteHandler);
+    routeRegistered = true;
+
+    await tempPage.goto(SERVICE_WORKER_BOOTSTRAP_URL, {
+      waitUntil: 'domcontentloaded',
+      timeout: 30_000,
+    });
+
+    background = await serviceWorkerPromise.catch(() => resolveTimedOutServiceWorker(context));
+  } catch (error) {
+    failure = error;
+  }
+
+  failure = await cleanupBootstrapPage({
+    tempPage,
+    routeRegistered,
+    bootstrapRouteHandler,
+    primaryFailure: failure,
+  });
+
+  if (failure) {
+    throw failure;
+  }
+
+  return background;
+}
+
+export const test = base.extend({
+  context: async ({ browserName: _ }, use) => {
+    const context = await launchExtensionContext();
+
+    try {
+      await use(context);
+    } finally {
+      await context.close();
+    }
   },
 
   extensionId: async ({ context }, use) => {
-    /*
-     * 在 Background Page 開啟時獲取 extension ID。
-     * 由於 Manifest V3 的 Background Service Worker 沒有總是開啟的頁面，
-     * 我們可能需要由其他方式獲取，或者打開一個擴充功能頁面。
-     *
-     * Issue #37347: Manifest V3 的 Service Worker 是懶載入的，
-     * 需要先導航到一個頁面觸發 Extension 載入。
-     */
-
-    // 先嘗試獲取已存在的 Service Worker
-    let [background] = context.serviceWorkers();
-
-    if (!background) {
-      // Manifest V3 的 Service Worker 是懶載入的
-      // 需要先打開頁面觸發 Extension 載入
-      // 參考: https://github.com/microsoft/playwright/issues/37347
-      const serviceWorkerPromise = context.waitForEvent('serviceworker', {
-        timeout: 30_000,
-      });
-
-      // 打開一個頁面觸發 Extension 載入
-      const tempPage = await context.newPage();
-      await tempPage.goto('https://example.com', {
-        waitUntil: 'domcontentloaded',
-        timeout: 30_000,
-      });
-
-      try {
-        background = await serviceWorkerPromise;
-      } catch {
-        // 列出當前所有頁面和 Service Worker 幫助調試
-        const pages = context.pages();
-        const workers = context.serviceWorkers();
-        console.error(
-          `[E2E Debug] 等待 Service Worker 超時。當前頁面數: ${pages.length}, Service Workers: ${workers.length}`
-        );
-        pages.forEach((page, idx) => {
-          console.error(`[E2E Debug] 頁面 ${idx}: ${page.url()}`);
-        });
-
-        // 再次嘗試獲取 Service Worker
-        [background] = workers;
-        if (!background) {
-          await tempPage.close();
-          throw new Error('Extension Service Worker 未能啟動。請確認 Extension 構建正確。');
-        }
-      }
-
-      // 關閉臨時頁面
-      await tempPage.close();
-    }
-
+    const background = await waitForExtensionServiceWorker(context);
     const extensionId = background.url().split('/')[2];
     await use(extensionId);
   },

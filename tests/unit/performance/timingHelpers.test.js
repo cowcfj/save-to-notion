@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+
 import { measureN, summarize } from '../../e2e/perf/timingHelpers.js';
 
 describe('perf timing helpers', () => {
@@ -14,7 +16,7 @@ describe('perf timing helpers', () => {
   });
 
   test('measureN rejects non-positive sample counts before running work', async () => {
-    const work = jest.fn();
+    const work = vi.fn();
 
     await expect(measureN('invalid_sample_count', work, 0)).rejects.toThrow(
       'measureN requires n to be greater than 0'

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, vi, test } from 'vitest';
 import { baseDriveMetadata, installDriveChrome } from './driveSyncHarness.mjs';
 import { snapshotGlobals } from '../utils/rootUtilsHarness.mjs';
 
@@ -25,7 +25,7 @@ describe('drive and sync real helper native ESM siblings', () => {
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     restoreGlobals();
   });
 
@@ -205,13 +205,14 @@ describe('drive and sync real helper native ESM siblings', () => {
 
 describe('drive handler native ESM siblings with mocked collaborators', () => {
   beforeEach(() => {
+    vi.resetModules();
     restoreGlobals = snapshotGlobals(['chrome']);
     installDriveChrome();
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
-    jest.resetModules();
+    vi.restoreAllMocks();
+    vi.resetModules();
     restoreGlobals();
   });
 
@@ -219,33 +220,32 @@ describe('drive handler native ESM siblings with mocked collaborators', () => {
     const metadata = baseDriveMetadata();
     const snapshot = makeSnapshot();
     const driveClient = {
-      uploadDriveSnapshot: jest.fn(async () => ({
+      uploadDriveSnapshot: vi.fn(async () => ({
         success: true,
         updatedAt: '2026-06-28T02:00:00.000Z',
       })),
-      downloadDriveSnapshot: jest.fn(),
-      getDriveSyncMetadata: jest.fn(async () => metadata),
-      ensureDriveSyncIdentity: jest.fn(async () => metadata.installationId),
-      updateDriveSyncRunMetadata: jest.fn(async () => {}),
-      setDriveFrequency: jest.fn(async () => {}),
-      clearDriveDirty: jest.fn(async () => {}),
+      downloadDriveSnapshot: vi.fn(),
+      getDriveSyncMetadata: vi.fn(async () => metadata),
+      ensureDriveSyncIdentity: vi.fn(async () => metadata.installationId),
+      updateDriveSyncRunMetadata: vi.fn(async () => {}),
+      setDriveFrequency: vi.fn(async () => {}),
+      clearDriveDirty: vi.fn(async () => {}),
     };
     const driveSnapshot = {
-      buildUnifiedPageStateFromLocalStorage: jest.fn(async () => ({
+      buildUnifiedPageStateFromLocalStorage: vi.fn(async () => ({
         pages: new Map(),
         urlAliases: new Map(),
       })),
-      buildDriveSnapshot: jest.fn(async () => snapshot),
-      applyDriveSnapshotToLocalStorage: jest.fn(),
+      buildDriveSnapshot: vi.fn(async () => snapshot),
+      applyDriveSnapshotToLocalStorage: vi.fn(),
     };
-    const setupDriveAlarm = jest.fn(async () => {});
+    const setupDriveAlarm = vi.fn(async () => {});
 
-    await jest.unstable_mockModule('../../../scripts/auth/driveClient.js', () => driveClient);
-    await jest.unstable_mockModule('../../../scripts/sync/driveSnapshot.js', () => driveSnapshot);
-    await jest.unstable_mockModule(
-      '../../../scripts/background/handlers/driveAlarmScheduler.js',
-      () => ({ setupDriveAlarm })
-    );
+    await vi.doMock('../../../scripts/auth/driveClient.js', () => driveClient);
+    await vi.doMock('../../../scripts/sync/driveSnapshot.js', () => driveSnapshot);
+    await vi.doMock('../../../scripts/background/handlers/driveAlarmScheduler.js', () => ({
+      setupDriveAlarm,
+    }));
 
     const { RUNTIME_ACTIONS } = await import('../../../scripts/config/shared/runtimeActions.js');
     const { createDriveSyncHandlers } =
@@ -267,6 +267,7 @@ describe('drive handler native ESM siblings with mocked collaborators', () => {
       lastKnownRemoteUpdatedAt: metadata.lastKnownRemoteUpdatedAt,
       sourceInstallationId: metadata.installationId,
       sourceProfileId: metadata.profileId,
+      onUploadPrepared: expect.any(Function),
     });
     expect(driveClient.clearDriveDirty).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -284,29 +285,28 @@ describe('drive handler native ESM siblings with mocked collaborators', () => {
   test('driveSyncHandlers records generic manual download failures', async () => {
     const downloadError = new Error('download exploded');
     const driveClient = {
-      uploadDriveSnapshot: jest.fn(),
-      downloadDriveSnapshot: jest.fn(async () => {
+      uploadDriveSnapshot: vi.fn(),
+      downloadDriveSnapshot: vi.fn(async () => {
         throw downloadError;
       }),
-      getDriveSyncMetadata: jest.fn(async () => baseDriveMetadata()),
-      ensureDriveSyncIdentity: jest.fn(),
-      updateDriveSyncRunMetadata: jest.fn(async () => {}),
-      setDriveFrequency: jest.fn(async () => {}),
-      clearDriveDirty: jest.fn(async () => {}),
+      getDriveSyncMetadata: vi.fn(async () => baseDriveMetadata()),
+      ensureDriveSyncIdentity: vi.fn(),
+      updateDriveSyncRunMetadata: vi.fn(async () => {}),
+      setDriveFrequency: vi.fn(async () => {}),
+      clearDriveDirty: vi.fn(async () => {}),
     };
     const driveSnapshot = {
-      buildUnifiedPageStateFromLocalStorage: jest.fn(),
-      buildDriveSnapshot: jest.fn(),
-      applyDriveSnapshotToLocalStorage: jest.fn(),
+      buildUnifiedPageStateFromLocalStorage: vi.fn(),
+      buildDriveSnapshot: vi.fn(),
+      applyDriveSnapshotToLocalStorage: vi.fn(),
     };
-    const setupDriveAlarm = jest.fn(async () => {});
+    const setupDriveAlarm = vi.fn(async () => {});
 
-    await jest.unstable_mockModule('../../../scripts/auth/driveClient.js', () => driveClient);
-    await jest.unstable_mockModule('../../../scripts/sync/driveSnapshot.js', () => driveSnapshot);
-    await jest.unstable_mockModule(
-      '../../../scripts/background/handlers/driveAlarmScheduler.js',
-      () => ({ setupDriveAlarm })
-    );
+    await vi.doMock('../../../scripts/auth/driveClient.js', () => driveClient);
+    await vi.doMock('../../../scripts/sync/driveSnapshot.js', () => driveSnapshot);
+    await vi.doMock('../../../scripts/background/handlers/driveAlarmScheduler.js', () => ({
+      setupDriveAlarm,
+    }));
 
     const { RUNTIME_ACTIONS } = await import('../../../scripts/config/shared/runtimeActions.js');
     const { DRIVE_SYNC_ERROR_CODES } =
@@ -314,7 +314,7 @@ describe('drive handler native ESM siblings with mocked collaborators', () => {
     const { default: Logger } = await import('../../../scripts/utils/Logger.js');
     const { createDriveSyncHandlers } =
       await import('../../../scripts/background/handlers/driveSyncHandlers.js');
-    jest.spyOn(Logger, 'error').mockImplementation(() => {});
+    vi.spyOn(Logger, 'error').mockImplementation(() => {});
     const handlers = createDriveSyncHandlers();
 
     const result = await handlers[RUNTIME_ACTIONS.DRIVE_SYNC_MANUAL_DOWNLOAD]();
@@ -349,36 +349,36 @@ describe('drive handler native ESM siblings with mocked collaborators', () => {
     const metadata = baseDriveMetadata();
     const snapshot = makeSnapshot();
     const driveClient = {
-      getDriveSyncMetadata: jest.fn(async () => metadata),
-      ensureDriveSyncIdentity: jest.fn(async () => metadata.installationId),
-      updateDriveSyncRunMetadata: jest.fn(async () => {}),
-      clearDriveDirty: jest.fn(async () => {}),
-      uploadDriveSnapshot: jest.fn(async () => ({
+      getDriveSyncMetadata: vi.fn(async () => metadata),
+      ensureDriveSyncIdentity: vi.fn(async () => metadata.installationId),
+      updateDriveSyncRunMetadata: vi.fn(async () => {}),
+      clearDriveDirty: vi.fn(async () => {}),
+      uploadDriveSnapshot: vi.fn(async () => ({
         success: false,
         errorCode: 'REMOTE_SNAPSHOT_NEWER',
         remoteUpdatedAt: '2026-06-28T03:00:00.000Z',
       })),
-      writeDriveAutoSyncTelemetry: jest.fn(async () => {}),
+      writeDriveAutoSyncTelemetry: vi.fn(async () => {}),
     };
     const driveSnapshot = {
-      buildUnifiedPageStateFromLocalStorage: jest.fn(async () => ({
+      buildUnifiedPageStateFromLocalStorage: vi.fn(async () => ({
         pages: new Map(),
         urlAliases: new Map(),
       })),
-      buildDriveSnapshot: jest.fn(async () => snapshot),
+      buildDriveSnapshot: vi.fn(async () => snapshot),
     };
 
-    await jest.unstable_mockModule('../../../scripts/auth/driveClient.js', () => driveClient);
-    await jest.unstable_mockModule('../../../scripts/auth/accountSession.js', () => ({
-      getAccountAccessToken: jest.fn(async () => 'account-token-native'),
+    await vi.doMock('../../../scripts/auth/driveClient.js', () => driveClient);
+    await vi.doMock('../../../scripts/auth/accountSession.js', () => ({
+      getAccountAccessToken: vi.fn(async () => 'account-token-native'),
     }));
-    await jest.unstable_mockModule('../../../scripts/sync/driveSnapshot.js', () => driveSnapshot);
+    await vi.doMock('../../../scripts/sync/driveSnapshot.js', () => driveSnapshot);
 
     const { RUNTIME_ACTIONS } = await import('../../../scripts/config/shared/runtimeActions.js');
     const { default: Logger } = await import('../../../scripts/utils/Logger.js');
     const { runAutoUpload, shouldRunAutoSync } =
       await import('../../../scripts/background/handlers/driveAutoSync.js');
-    jest.spyOn(Logger, 'warn').mockImplementation(() => {});
+    vi.spyOn(Logger, 'warn').mockImplementation(() => {});
 
     expect(shouldRunAutoSync(metadata)).toEqual({
       shouldRun: true,
@@ -415,32 +415,32 @@ describe('drive handler native ESM siblings with mocked collaborators', () => {
     const metadata = baseDriveMetadata();
     const buildError = new Error('snapshot build failed');
     const driveClient = {
-      getDriveSyncMetadata: jest.fn(async () => metadata),
-      ensureDriveSyncIdentity: jest.fn(async () => metadata.installationId),
-      updateDriveSyncRunMetadata: jest.fn(async () => {}),
-      clearDriveDirty: jest.fn(async () => {}),
-      uploadDriveSnapshot: jest.fn(),
-      writeDriveAutoSyncTelemetry: jest.fn(async () => {}),
+      getDriveSyncMetadata: vi.fn(async () => metadata),
+      ensureDriveSyncIdentity: vi.fn(async () => metadata.installationId),
+      updateDriveSyncRunMetadata: vi.fn(async () => {}),
+      clearDriveDirty: vi.fn(async () => {}),
+      uploadDriveSnapshot: vi.fn(),
+      writeDriveAutoSyncTelemetry: vi.fn(async () => {}),
     };
     const driveSnapshot = {
-      buildUnifiedPageStateFromLocalStorage: jest.fn(async () => {
+      buildUnifiedPageStateFromLocalStorage: vi.fn(async () => {
         throw buildError;
       }),
-      buildDriveSnapshot: jest.fn(),
+      buildDriveSnapshot: vi.fn(),
     };
 
-    await jest.unstable_mockModule('../../../scripts/auth/driveClient.js', () => driveClient);
-    await jest.unstable_mockModule('../../../scripts/auth/accountSession.js', () => ({
-      getAccountAccessToken: jest.fn(async () => 'account-token-native'),
+    await vi.doMock('../../../scripts/auth/driveClient.js', () => driveClient);
+    await vi.doMock('../../../scripts/auth/accountSession.js', () => ({
+      getAccountAccessToken: vi.fn(async () => 'account-token-native'),
     }));
-    await jest.unstable_mockModule('../../../scripts/sync/driveSnapshot.js', () => driveSnapshot);
+    await vi.doMock('../../../scripts/sync/driveSnapshot.js', () => driveSnapshot);
 
     const { RUNTIME_ACTIONS } = await import('../../../scripts/config/shared/runtimeActions.js');
     const { DRIVE_SYNC_ERROR_CODES } =
       await import('../../../scripts/config/extension/driveSyncErrorCodes.js');
     const { default: Logger } = await import('../../../scripts/utils/Logger.js');
     const { runAutoUpload } = await import('../../../scripts/background/handlers/driveAutoSync.js');
-    jest.spyOn(Logger, 'error').mockImplementation(() => {});
+    vi.spyOn(Logger, 'error').mockImplementation(() => {});
 
     await runAutoUpload({ isAccountLoggedIn: true });
 

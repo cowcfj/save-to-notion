@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
 import { ConverterFactory } from '../../../../scripts/content/converters/ConverterFactory.js';

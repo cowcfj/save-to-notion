@@ -217,6 +217,7 @@ describe('ApiErrorSanitizer', () => {
         ['未知錯誤應返回通用訊息', 'some unknown error xyz', 'UNKNOWN_ERROR'],
         ['錯誤對象應被正確處理', { message: 'unauthorized' }, 'API_KEY_NOT_CONFIGURED'],
         ['空錯誤應返回通用訊息', {}, 'UNKNOWN_ERROR'],
+        ['保留 Drive 快照過大的錯誤碼', new Error('SNAPSHOT_TOO_LARGE'), 'SNAPSHOT_TOO_LARGE'],
       ])('%s', (_name, input, expected) => {
         const result = sanitizeApiError(input);
         expect(result).toBe(expected);

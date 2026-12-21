@@ -1,38 +1,38 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { afterEach, beforeAll, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Mock controller
 const mockOnboardingControllerModule = {
   TOTAL_STEPS: 6,
-  showStep: jest.fn(),
-  getCurrentStep: jest.fn(),
-  nextStep: jest.fn(),
-  skipToEnd: jest.fn(),
-  markCompleted: jest.fn(),
-  isNotionConnected: jest.fn(),
-  runNotionOAuthFlow: jest.fn(),
-  fetchNotionDatabases: jest.fn(),
-  selectDataSource: jest.fn(),
-  isAccountFeatureEnabled: jest.fn(),
-  isAccountLoggedIn: jest.fn(),
+  showStep: vi.fn(),
+  getCurrentStep: vi.fn(),
+  nextStep: vi.fn(),
+  skipToEnd: vi.fn(),
+  markCompleted: vi.fn(),
+  isNotionConnected: vi.fn(),
+  runNotionOAuthFlow: vi.fn(),
+  fetchNotionDatabases: vi.fn(),
+  selectDataSource: vi.fn(),
+  isAccountFeatureEnabled: vi.fn(),
+  isAccountLoggedIn: vi.fn(),
 };
 
 // Mock login initiator
 const mockAccountLoginInitiatorModule = {
-  startAccountLogin: jest.fn(),
+  startAccountLogin: vi.fn(),
 };
 
 const mockLogger = {
-  debug: jest.fn(),
-  error: jest.fn(),
-  info: jest.fn(),
-  ready: jest.fn(),
-  start: jest.fn(),
-  success: jest.fn(),
-  warn: jest.fn(),
+  debug: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  ready: vi.fn(),
+  start: vi.fn(),
+  success: vi.fn(),
+  warn: vi.fn(),
 };
 
 const mockLoggerModule = {
@@ -40,26 +40,12 @@ const mockLoggerModule = {
   default: mockLogger,
 };
 
-if (typeof jest.unstable_mockModule === 'function') {
-  jest.unstable_mockModule(
-    '../../../pages/onboarding/onboardingController.js',
-    () => mockOnboardingControllerModule
-  );
-  jest.unstable_mockModule(
-    '../../../scripts/auth/accountLoginInitiator.js',
-    () => mockAccountLoginInitiatorModule
-  );
-  jest.unstable_mockModule('../../../scripts/utils/Logger.js', () => mockLoggerModule);
-}
-
-jest.mock(
+vi.doMock(
   '../../../pages/onboarding/onboardingController.js',
   () => mockOnboardingControllerModule
 );
-jest.mock('../../../scripts/auth/accountLoginInitiator.js', () => mockAccountLoginInitiatorModule);
-jest.mock('../../../scripts/utils/Logger.js', () => mockLoggerModule);
-
-const IS_NATIVE_ESM = process.env.NODE_OPTIONS?.includes('--experimental-vm-modules');
+vi.doMock('../../../scripts/auth/accountLoginInitiator.js', () => mockAccountLoginInitiatorModule);
+vi.doMock('../../../scripts/utils/Logger.js', () => mockLoggerModule);
 
 let showStep;
 let nextStep;
@@ -145,21 +131,32 @@ describe('onboarding entry script (onboarding.js)', () => {
     globalThis.chrome.storage = {
       local: {},
       onChanged: {
-        addListener: jest.fn(),
-        removeListener: jest.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
       },
     };
 
     // Mock chrome runtime
     globalThis.chrome.runtime = {
-      sendMessage: jest.fn(),
+      sendMessage: vi.fn(),
     };
 
     originalWindowClose = window.close;
-    window.close = jest.fn();
+    window.close = vi.fn();
 
-    // 預設重置 Mocks
-    jest.clearAllMocks();
+    // 預設重置 Mocks（包含黏性實作與回傳值，確保任意執行順序皆可隔離）
+    vi.clearAllMocks();
+    showStep.mockReset();
+    nextStep.mockReset();
+    skipToEnd.mockReset();
+    markCompleted.mockReset().mockResolvedValue(undefined);
+    isNotionConnected.mockReset().mockResolvedValue(false);
+    runNotionOAuthFlow.mockReset().mockResolvedValue(undefined);
+    fetchNotionDatabases.mockReset().mockResolvedValue([]);
+    selectDataSource.mockReset().mockResolvedValue(undefined);
+    isAccountFeatureEnabled.mockReset().mockReturnValue(false);
+    isAccountLoggedIn.mockReset().mockResolvedValue(false);
+    startAccountLogin.mockReset().mockResolvedValue({ success: true });
   });
 
   afterEach(() => {
@@ -167,15 +164,8 @@ describe('onboarding entry script (onboarding.js)', () => {
   });
 
   const loadEntryScript = async () => {
-    if (IS_NATIVE_ESM) {
-      jest.resetModules();
-      await import('../../../pages/onboarding/onboarding.js');
-      return;
-    }
-
-    jest.isolateModules(() => {
-      require('../../../pages/onboarding/onboarding.js');
-    });
+    vi.resetModules();
+    await import('../../../pages/onboarding/onboarding.js');
   };
 
   const flushPendingPromises = () => new Promise(process.nextTick);
@@ -364,7 +354,7 @@ describe('onboarding entry script (onboarding.js)', () => {
       expect(confirmBtn.disabled).toBe(false);
 
       selectDataSource.mockResolvedValue(undefined);
-      nextStep.mockReturnValue(4);
+      nextStep.mockReturnValueOnce(4).mockReturnValueOnce(5);
       confirmBtn.click();
 
       await flushPendingPromises();
@@ -553,7 +543,7 @@ describe('onboarding entry script (onboarding.js)', () => {
   describe('步驟自動跳轉與錯誤處理', () => {
     it('進入 Step 2 時若已連接 Notion 應自動跳到 Step 3', async () => {
       isNotionConnected.mockResolvedValue(true);
-      nextStep.mockReturnValue(3);
+      nextStep.mockReturnValueOnce(2).mockReturnValueOnce(3);
       fetchNotionDatabases.mockResolvedValue([]);
 
       await loadEntryScript();
@@ -566,6 +556,7 @@ describe('onboarding entry script (onboarding.js)', () => {
 
     it('進入 Step 2 時檢測 Notion 連接失敗應記錄但不阻斷', async () => {
       isNotionConnected.mockRejectedValue(new Error('detection_failed'));
+      nextStep.mockReturnValue(2);
 
       await loadEntryScript();
 

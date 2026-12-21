@@ -1,5 +1,65 @@
 # 變更日誌 (CHANGELOG)
 
+## [2.83.0](https://github.com/cowcfj/save-to-notion/compare/v2.82.3...v2.83.0) (2026-12-13)
+
+
+### ✨ 新功能
+
+* **popup:** 完成第二階段版面與狀態呈現 ([#904](https://github.com/cowcfj/save-to-notion/issues/904)) ([23df557](https://github.com/cowcfj/save-to-notion/commit/23df557230030b252fc08521d3f19d2a55237468))
+
+
+### 🐛 Bug 修復
+
+* **ui:** improve floating rail contrast and popover visibility ([#902](https://github.com/cowcfj/save-to-notion/issues/902)) ([c5f9767](https://github.com/cowcfj/save-to-notion/commit/c5f97679916f994fd65e57fd2d2fea53b6bd6a88))
+* **ui:** improve options layout and control feedback ([#905](https://github.com/cowcfj/save-to-notion/issues/905)) ([9e89f4b](https://github.com/cowcfj/save-to-notion/commit/9e89f4b0ea244dde8e31d56d9fab80576c25abff))
+
+## [2.82.3](https://github.com/cowcfj/save-to-notion/compare/v2.82.2...v2.82.3) (2026-12-11)
+
+
+### 🐛 Bug 修復
+
+* reject invalid content runtime actions ([#897](https://github.com/cowcfj/save-to-notion/issues/897)) ([b86ba99](https://github.com/cowcfj/save-to-notion/commit/b86ba99b35bc923e09cf7509dd042831f8aaa616))
+* reject invalid story atom and highlight path types ([#899](https://github.com/cowcfj/save-to-notion/issues/899)) ([927bc66](https://github.com/cowcfj/save-to-notion/commit/927bc66f6c8fe39cb30c321a8121da1aaf91b14c))
+* reject malformed Next.js block types ([#901](https://github.com/cowcfj/save-to-notion/issues/901)) ([514eac7](https://github.com/cowcfj/save-to-notion/commit/514eac7f928b23e70e622227dda6d77267204243))
+
+## [2.82.2](https://github.com/cowcfj/save-to-notion/compare/v2.82.1...v2.82.2) (2026-12-11)
+
+
+### ♻️ 代碼重構
+
+* address Sonar page complexity findings ([#896](https://github.com/cowcfj/save-to-notion/issues/896)) ([fe1052b](https://github.com/cowcfj/save-to-notion/commit/fe1052b8e904eda225895b9296bca0c55eb67850))
+* reuse detected markdown content containers ([#890](https://github.com/cowcfj/save-to-notion/issues/890)) ([7d5e433](https://github.com/cowcfj/save-to-notion/commit/7d5e433944cd1a6325a446215fc7931f91d6317c))
+* reuse page text in complexity detection ([#892](https://github.com/cowcfj/save-to-notion/issues/892)) ([bc76945](https://github.com/cowcfj/save-to-notion/commit/bc76945edccf188008b598e8dd679e2be0535af9))
+
+
+### ⚡ 效能優化
+
+* stop parsed Next.js candidate searches early ([#893](https://github.com/cowcfj/save-to-notion/issues/893)) ([16ad3d6](https://github.com/cowcfj/save-to-notion/commit/16ad3d6bb9f6014d98ab1654451d31cbe040bbfd))
+
+## [2.82.1](https://github.com/cowcfj/save-to-notion/compare/v2.82.0...v2.82.1) (2026-12-08)
+
+
+### 🐛 Bug 修復
+
+* address Sonar accessibility findings and test duplication ([#877](https://github.com/cowcfj/save-to-notion/issues/877)) ([20696cd](https://github.com/cowcfj/save-to-notion/commit/20696cd7581199be71b3a8dd7c1529a2f13b8850))
+* **content:** add AbortController timeout to Next.js fetch ([#840](https://github.com/cowcfj/save-to-notion/issues/840)) ([160ecf6](https://github.com/cowcfj/save-to-notion/commit/160ecf6fdce553ac5d0a9ed772ac04e73f18c269))
+* gzip Google Drive snapshots and preserve size errors ([#875](https://github.com/cowcfj/save-to-notion/issues/875)) ([cbefc39](https://github.com/cowcfj/save-to-notion/commit/cbefc39ddf2cf75e10fe113f4400769c96ccc97e))
+* **i18n:** fix html fallback mismatch and missing keys ([#829](https://github.com/cowcfj/save-to-notion/issues/829)) ([50616ad](https://github.com/cowcfj/save-to-notion/commit/50616adb74d51158e121d92f38890f98c9c52ef5))
+
+
+### ♻️ 代碼重構
+
+* 🧹 Remove Deprecated API Key Fallback in DataSourceManager ([#826](https://github.com/cowcfj/save-to-notion/issues/826)) ([32155ff](https://github.com/cowcfj/save-to-notion/commit/32155ffc757bf03ba1ce02ddf580695771ec3301))
+* 🧹 移除不再使用的 showHighlighter legacy compatibility shim ([#839](https://github.com/cowcfj/save-to-notion/issues/839)) ([042c317](https://github.com/cowcfj/save-to-notion/commit/042c31772282467a4f15186531074d4366e01019))
+* obustness image collector url clean ([#831](https://github.com/cowcfj/save-to-notion/issues/831)) ([9d5d437](https://github.com/cowcfj/save-to-notion/commit/9d5d43775d45e9ebb13631877ef67d5246365c54))
+* reduce background handler complexity ([#832](https://github.com/cowcfj/save-to-notion/issues/832)) ([70cd276](https://github.com/cowcfj/save-to-notion/commit/70cd2768df32996472e456d2f0e20fb185f31f47))
+* reduce background service complexity ([#833](https://github.com/cowcfj/save-to-notion/issues/833)) ([d5703da](https://github.com/cowcfj/save-to-notion/commit/d5703da29289fbfc57471c3607795b9efca2ce06))
+
+
+### ⚡ 效能優化
+
+* **content:** ⚡ Bolt: replace array chain operations with single-pass iteration in ReadabilityAdapter ([#827](https://github.com/cowcfj/save-to-notion/issues/827)) ([31f7b9c](https://github.com/cowcfj/save-to-notion/commit/31f7b9c5dc98370554683d77bdbb312c51edd0d2))
+
 ## [2.82.0](https://github.com/cowcfj/save-to-notion/compare/v2.81.1...v2.82.0) (2026-07-05)
 
 

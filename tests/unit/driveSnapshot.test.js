@@ -2,6 +2,8 @@
  * Drive Snapshot Canonicalization and Mirror Tests
  */
 
+import { vi } from 'vitest';
+
 let buildUnifiedPageStateFromLocalStorage;
 let buildDriveSnapshot;
 let applyDriveSnapshotToLocalStorage;
@@ -28,9 +30,9 @@ describe('Drive Snapshot Canonicalization & Serialization', () => {
 
   beforeEach(() => {
     mockStorageLocal = {
-      get: jest.fn(),
-      set: jest.fn(),
-      remove: jest.fn(),
+      get: vi.fn(),
+      set: vi.fn(),
+      remove: vi.fn(),
     };
     globalThis.chrome = {
       storage: {
@@ -42,7 +44,7 @@ describe('Drive Snapshot Canonicalization & Serialization', () => {
       configurable: true,
       value: {
         subtle: {
-          digest: jest.fn().mockResolvedValue(new Uint8Array(32).fill(1).buffer),
+          digest: vi.fn().mockResolvedValue(new Uint8Array(32).fill(1).buffer),
         },
       },
     });
@@ -285,9 +287,9 @@ describe('Drive Snapshot Canonicalization & Serialization', () => {
     });
 
     it('should fallback highlight timestamp to Date.now when created_at is invalid', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       const fixed = new Date('2024-06-15T12:00:00.000Z').getTime();
-      jest.setSystemTime(fixed);
+      vi.setSystemTime(fixed);
 
       try {
         const snapshot = {
@@ -319,7 +321,7 @@ describe('Drive Snapshot Canonicalization & Serialization', () => {
         expect(ts).toBe(fixed);
         expect(Number.isFinite(ts)).toBe(true);
       } finally {
-        jest.useRealTimers();
+        vi.useRealTimers();
       }
     });
 

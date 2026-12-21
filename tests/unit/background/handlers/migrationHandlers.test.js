@@ -1,5 +1,5 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
 /* skipcq: JS-0255 */
@@ -10,19 +10,15 @@
  * 重點測試安全性驗證邏輯 validatePrivilegedRequest
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 import { BACKGROUND_MESSAGES } from '../../../../scripts/config/messages/backgroundMessages.js';
 import { sanitizeUrlForLogging } from '../../../../scripts/utils/LogSanitizer.js';
 
 const mockUrlUtils = {
-  computeStableUrl: jest.fn(),
+  computeStableUrl: vi.fn(),
 };
 
-if (process.env.NODE_OPTIONS?.includes('--experimental-vm-modules')) {
-  jest.unstable_mockModule('../../../../scripts/utils/urlUtils.js', () => mockUrlUtils);
-} else {
-  jest.mock('../../../../scripts/utils/urlUtils.js', () => mockUrlUtils);
-}
+vi.doMock('../../../../scripts/utils/urlUtils.js', () => mockUrlUtils);
 
 let createMigrationHandlers;
 let computeStableUrl;
@@ -35,13 +31,13 @@ beforeAll(async () => {
 
 // Mock Logger
 const Logger = (globalThis.Logger = {
-  start: jest.fn(),
-  success: jest.fn(),
-  ready: jest.fn(),
-  info: jest.fn(),
-  log: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
+  start: vi.fn(),
+  success: vi.fn(),
+  ready: vi.fn(),
+  info: vi.fn(),
+  log: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
 });
 
 // Mock chrome API
@@ -59,7 +55,7 @@ describe('migrationHandlers', () => {
   const invalidSender = { id: 'invalid-sender' };
 
   const expectPrivilegedRequestRejected = async (handlerName, request) => {
-    const sendResponse = jest.fn();
+    const sendResponse = vi.fn();
 
     await handlers[handlerName](request, invalidSender, sendResponse);
 
@@ -69,7 +65,7 @@ describe('migrationHandlers', () => {
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     globalThis.chrome = {
       runtime: {
         id: 'mock-extension-id',
@@ -79,24 +75,24 @@ describe('migrationHandlers', () => {
 
     // StorageService mock（Phase 1+2 後所有 handler 均使用此服務）
     mockStorageService = {
-      getHighlights: jest.fn().mockResolvedValue(null),
-      getAllHighlights: jest.fn().mockResolvedValue({}),
-      updateHighlights: jest.fn().mockResolvedValue(),
-      clearLegacyKeys: jest.fn().mockResolvedValue(),
-      savePageDataAndHighlights: jest.fn().mockResolvedValue(),
-      getSavedPageData: jest.fn().mockResolvedValue(null),
-      setSavedPageData: jest.fn().mockResolvedValue(),
-      setUrlAlias: jest.fn().mockResolvedValue(),
+      getHighlights: vi.fn().mockResolvedValue(null),
+      getAllHighlights: vi.fn().mockResolvedValue({}),
+      updateHighlights: vi.fn().mockResolvedValue(),
+      clearLegacyKeys: vi.fn().mockResolvedValue(),
+      savePageDataAndHighlights: vi.fn().mockResolvedValue(),
+      getSavedPageData: vi.fn().mockResolvedValue(null),
+      setSavedPageData: vi.fn().mockResolvedValue(),
+      setUrlAlias: vi.fn().mockResolvedValue(),
     };
 
     mockMigrationScanner = {
-      getAllHighlights: jest.fn().mockResolvedValue({}),
+      getAllHighlights: vi.fn().mockResolvedValue({}),
     };
 
     mockServices = {
       migrationService: {
-        executeContentMigration: jest.fn(),
-        migrateStorageKey: jest.fn().mockResolvedValue(true),
+        executeContentMigration: vi.fn(),
+        migrateStorageKey: vi.fn().mockResolvedValue(true),
       },
       storageService: mockStorageService,
       migrationScanner: mockMigrationScanner,
@@ -128,7 +124,7 @@ describe('migrationHandlers', () => {
       },
     ])('應該允許: $scenario', ({ sender }) => {
       test('安全性檢查通過', async () => {
-        const sendResponse = jest.fn();
+        const sendResponse = vi.fn();
         const request = { url: 'https://example.com' };
 
         await handlers.migration_execute(request, sender, sendResponse);
@@ -169,7 +165,7 @@ describe('migrationHandlers', () => {
       },
     ])('應該拒絕: $scenario', ({ sender }) => {
       test('安全性檢查失敗', async () => {
-        const sendResponse = jest.fn();
+        const sendResponse = vi.fn();
         const request = { url: 'https://example.com' };
 
         await handlers.migration_execute(request, sender, sendResponse);
@@ -184,7 +180,7 @@ describe('migrationHandlers', () => {
   describe('migration_delete', () => {
     test('應該成功刪除現有數據', async () => {
       const url = 'https://example.com/data';
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       // StorageService.getHighlights 回傳有資料
       mockStorageService.getHighlights.mockResolvedValue({ url, highlights: [{ id: '1' }] });
@@ -199,7 +195,7 @@ describe('migrationHandlers', () => {
     test('刪除現有數據時應使用 structured logger 並標記 result', async () => {
       const url = 'https://example.com/data?private_token=secret-token#section';
       const safeUrl = sanitizeUrlForLogging(url);
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       mockStorageService.getHighlights.mockResolvedValue({ url, highlights: [{ id: '1' }] });
 
@@ -221,7 +217,7 @@ describe('migrationHandlers', () => {
 
     test('數據不存在時應返回成功訊息', async () => {
       const url = 'https://example.com/no-data';
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       // highlights_ 和 saved_ 均為 null
       mockStorageService.getHighlights.mockResolvedValue(null);
@@ -236,7 +232,7 @@ describe('migrationHandlers', () => {
 
     test('仅有 saved_ 資料時也應識別為「存在」並清理', async () => {
       const url = 'https://example.com/saved-only';
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       // highlights_ 為 null，但 saved_ 有資料
       mockStorageService.getHighlights.mockResolvedValue(null);
@@ -260,7 +256,7 @@ describe('migrationHandlers', () => {
     test('應該同時檢查並清理原始 URL 和穩定 URL 的數據', async () => {
       const originalUrl = 'https://example.com/old-path';
       const stableUrl = 'https://example.com/stable-path';
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       computeStableUrl.mockReturnValue(stableUrl);
 
@@ -289,7 +285,7 @@ describe('migrationHandlers', () => {
   describe('migration_batch', () => {
     beforeEach(() => {
       // 新增 migrateBatchUrl mock（業務邏輯已移入 MigrationService）
-      mockServices.migrationService.migrateBatchUrl = jest
+      mockServices.migrationService.migrateBatchUrl = vi
         .fn()
         .mockImplementation(url =>
           Promise.resolve({ status: 'success', url, count: 1, pending: 1 })
@@ -298,7 +294,7 @@ describe('migrationHandlers', () => {
 
     test('應該成功批量遷移並回傳結果', async () => {
       const urls = ['https://a.com', 'https://b.com'];
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       await handlers.migration_batch({ urls }, defaultSender, sendResponse);
 
@@ -315,7 +311,7 @@ describe('migrationHandlers', () => {
 
     test('Same-stable-URL race test：同 stable URL 應循序執行不漏接', async () => {
       const urls = ['https://x.com?utm=a', 'https://x.com?utm=b'];
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       // setup computeStableUrl mock to return the same stable URL
       computeStableUrl.mockReturnValue('https://x.com');
@@ -349,10 +345,10 @@ describe('migrationHandlers', () => {
         'https://example.com/u4',
         'https://example.com/u5',
       ];
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       // Reset mock just for this test
-      mockServices.migrationService.migrateBatchUrl = jest.fn().mockImplementation(async url => {
+      mockServices.migrationService.migrateBatchUrl = vi.fn().mockImplementation(async url => {
         if (url === 'https://example.com/u3') {
           throw new Error('u3 failed');
         }
@@ -391,7 +387,7 @@ describe('migrationHandlers', () => {
     test('Duplicate URL inputs：details 必須 1:1 對應輸入順序，不得被同 URL 覆蓋', async () => {
       const dupUrl = 'https://dup.com/article';
       const urls = [dupUrl, 'https://other.com/page', dupUrl];
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       // 同 URL → 同 stable URL，會落到同一 group（重現 race / 覆蓋條件）
       computeStableUrl.mockImplementation(url => url);
@@ -433,7 +429,7 @@ describe('migrationHandlers', () => {
     test('委託路徑：migrateBatchUrl 回傳 stable URL 時應上報 stable URL', async () => {
       const urls = ['https://a.com/original-slug'];
       const stableUrl = 'https://a.com/stable-part';
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       computeStableUrl.mockReturnValue(stableUrl);
       mockServices.migrationService.migrateBatchUrl.mockResolvedValueOnce({
@@ -464,7 +460,7 @@ describe('migrationHandlers', () => {
       const rawUrl =
         'https://a.com/original-slug?private_token=secret-token&utm_source=newsletter#frag';
       const safeUrl = sanitizeUrlForLogging(rawUrl);
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       mockServices.migrationService.migrateBatchUrl.mockResolvedValueOnce({
         status: 'success',
@@ -493,7 +489,7 @@ describe('migrationHandlers', () => {
 
     test('migrateBatchUrl 拋錯時應標記為 failed item', async () => {
       const oldUrl = 'https://a.com/original-slug';
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       mockServices.migrationService.migrateBatchUrl.mockRejectedValueOnce(
         new Error('set saved metadata failed')
@@ -521,7 +517,7 @@ describe('migrationHandlers', () => {
       const oldUrl =
         'https://a.com/original-slug?private_token=secret-token&utm_source=newsletter#frag';
       const safeUrl = sanitizeUrlForLogging(oldUrl);
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const rawReason = `failed for ${oldUrl} with secret_1234567890 and user@example.com`;
 
       mockServices.migrationService.migrateBatchUrl.mockRejectedValueOnce(new Error(rawReason));
@@ -548,7 +544,7 @@ describe('migrationHandlers', () => {
 
     test('應將單一 URL 嚴格委託給 migrateBatchUrl 並回傳原始 detail', async () => {
       const url = 'https://strict.com/article';
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const delegatedResult = { status: 'success', url, count: 3, pending: 1 };
 
       mockServices.migrationService.migrateBatchUrl.mockResolvedValueOnce(delegatedResult);
@@ -569,7 +565,7 @@ describe('migrationHandlers', () => {
 
     test('應該拒絕無效的 URLs', async () => {
       const urls = ['invalid-url'];
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       await handlers.migration_batch({ urls }, defaultSender, sendResponse);
 
@@ -605,7 +601,7 @@ describe('migrationHandlers', () => {
 
   describe('migration_get_pending', () => {
     test('應該正確回收待處理和失敗的項目', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       // 改用 migrationScanner.getAllHighlights()
       mockMigrationScanner.getAllHighlights.mockResolvedValue({
@@ -626,7 +622,7 @@ describe('migrationHandlers', () => {
     });
 
     test('如果 getAllHighlights 拋出錯誤，應該捕捉並回傳錯誤訊息', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       mockMigrationScanner.getAllHighlights.mockRejectedValue(new Error('Storage Error'));
 
       await handlers.migration_get_pending({}, defaultSender, sendResponse);
@@ -643,7 +639,7 @@ describe('migrationHandlers', () => {
   describe('migration_delete_failed', () => {
     test('應該只刪除標記為失敗的標註', async () => {
       const url = 'https://example.com/mixed';
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const existingData = {
         url,
         highlights: [
@@ -668,7 +664,7 @@ describe('migrationHandlers', () => {
 
     test('所有標註都失敗時應清空 highlights_ key（保留 saved_）', async () => {
       const url = 'https://example.com/all-failed';
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const existingData = {
         url,
         highlights: [{ id: 'bad', migrationFailed: true }],
@@ -706,7 +702,7 @@ describe('migrationHandlers', () => {
         expectedError: '發生未知錯誤',
       },
     ])('$scenario', async ({ request, setup, expectedError }) => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       setup?.();
 
       await handlers.migration_delete_failed(request, defaultSender, sendResponse);
@@ -724,7 +720,7 @@ describe('migrationHandlers', () => {
         'https://cleanup.example.com/two',
         'https://cleanup.example.com/three',
       ];
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       mockStorageService.clearLegacyKeys.mockImplementation(async url => {
         if (url === urls[1]) {
@@ -737,7 +733,7 @@ describe('migrationHandlers', () => {
 
     test('應該成功批量刪除多個 URL 的數據', async () => {
       const urls = ['https://del1.com', 'https://del2.com'];
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       await handlers.migration_batch_delete({ urls }, defaultSender, sendResponse);
 
@@ -758,7 +754,7 @@ describe('migrationHandlers', () => {
     test('應該同時清理原始 URL 和穩定 URL 的數據', async () => {
       const originalUrl = 'https://example.com/original-path';
       const stableUrl = 'https://example.com/stable-path';
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       computeStableUrl.mockReturnValue(stableUrl);
 
@@ -841,7 +837,7 @@ describe('migrationHandlers', () => {
 
     test('全失敗應回傳 failed 等於 total 且 handler success 為 true', async () => {
       const urls = ['https://cleanup.example.com/one', 'https://cleanup.example.com/two'];
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       mockStorageService.clearLegacyKeys.mockRejectedValue(new Error('cleanup failed'));
 
@@ -869,7 +865,7 @@ describe('migrationHandlers', () => {
     test('details url 應使用 sanitizeUrlForLogging 而不是 raw URL', async () => {
       const rawUrl =
         'https://cleanup.example.com/page?private_token=secret-token&keep=visible#section';
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       await handlers.migration_batch_delete({ urls: [rawUrl] }, defaultSender, sendResponse);
 
@@ -883,7 +879,7 @@ describe('migrationHandlers', () => {
         { length: 6 },
         (_, index) => `https://cleanup.example.com/page-${index}`
       );
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       let inFlight = 0;
       let maxInFlight = 0;
 
@@ -910,7 +906,7 @@ describe('migrationHandlers', () => {
     const request = { url: 'https://example.com' };
 
     test('應該將請求委託給 MigrationService', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const expectedResult = { success: true, count: 5 };
 
       mockServices.migrationService.executeContentMigration.mockResolvedValue(expectedResult);
@@ -925,7 +921,7 @@ describe('migrationHandlers', () => {
     });
 
     test('應該處理 MigrationService 拋出的錯誤', async () => {
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const errorMsg = 'Service Failure';
 
       mockServices.migrationService.executeContentMigration.mockRejectedValue(new Error(errorMsg));

@@ -1,18 +1,18 @@
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 
 export function createLoggerMock(overrides = {}) {
   return {
     debugEnabled: false,
-    success: jest.fn(),
-    start: jest.fn(),
-    ready: jest.fn(),
-    info: jest.fn(),
-    debug: jest.fn(),
-    log: jest.fn(),
-    warn: jest.fn(),
-    error: jest.fn(),
-    getBuffer: jest.fn(() => []),
-    addLogToBuffer: jest.fn(),
+    success: vi.fn(),
+    start: vi.fn(),
+    ready: vi.fn(),
+    info: vi.fn(),
+    debug: vi.fn(),
+    log: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    getBuffer: vi.fn(() => []),
+    addLogToBuffer: vi.fn(),
     ...overrides,
   };
 }
@@ -26,39 +26,43 @@ export const mockBuildEnv = {
 };
 
 export const mockLogger = createLoggerMock();
-export const mockGetAccountProfile = jest.fn();
-export const mockGetAccountAccessToken = jest.fn();
-export const mockClearAccountSession = jest.fn().mockResolvedValue();
-export const mockBuildAccountAuthHeaders = jest.fn().mockResolvedValue({
-  Authorization: 'Bearer token',
-});
+export const mockGetAccountProfile = vi.fn();
+export const mockGetAccountAccessToken = vi.fn();
+export const mockClearAccountSession = vi.fn(() => Promise.resolve());
+export const mockBuildAccountAuthHeaders = vi.fn(() =>
+  Promise.resolve({
+    Authorization: 'Bearer token',
+  })
+);
 
-export const mockUIManager = jest.fn();
-export const mockAuthManager = jest.fn();
-export const mockDataSourceManager = jest.fn();
-export const mockStorageManager = jest.fn();
-export const mockMigrationTool = jest.fn();
+export const mockUIManager = vi.fn();
+export const mockAuthManager = vi.fn();
+export const mockDataSourceManager = vi.fn();
+export const mockStorageManager = vi.fn();
+export const mockMigrationTool = vi.fn();
 
-export const mockProfileManager = jest.fn().mockImplementation(() => ({
-  listProfiles: jest.fn().mockResolvedValue([{ id: 'default' }]),
-  getDestinationEntitlement: jest
-    .fn()
-    .mockResolvedValue({ maxProfiles: 2, accountSignedIn: true, source: 'test' }),
-  ensureMigratedDefaultProfile: jest.fn().mockResolvedValue([{ id: 'default' }]),
-  createProfile: jest.fn().mockResolvedValue({ id: 'profile-2' }),
-  getProfile: jest.fn().mockResolvedValue({
-    id: 'default',
-    name: 'Default',
-    notionDataSourceId: 'source-1',
-    notionDataSourceType: 'database',
-  }),
-  updateProfile: jest.fn().mockResolvedValue({ id: 'default' }),
-  deleteProfile: jest.fn().mockResolvedValue([{ id: 'default' }]),
-}));
+export const mockProfileManager = vi.fn(
+  class {
+    listProfiles = vi.fn().mockResolvedValue([{ id: 'default' }]);
+    getDestinationEntitlement = vi
+      .fn()
+      .mockResolvedValue({ maxProfiles: 2, accountSignedIn: true, source: 'test' });
+    ensureMigratedDefaultProfile = vi.fn().mockResolvedValue([{ id: 'default' }]);
+    createProfile = vi.fn().mockResolvedValue({ id: 'profile-2' });
+    getProfile = vi.fn().mockResolvedValue({
+      id: 'default',
+      name: 'Default',
+      notionDataSourceId: 'source-1',
+      notionDataSourceType: 'database',
+    });
+    updateProfile = vi.fn().mockResolvedValue({ id: 'default' });
+    deleteProfile = vi.fn().mockResolvedValue([{ id: 'default' }]);
+  }
+);
 
 export const mockProfileStoreModule = {
-  LocalDestinationProfileRepository: jest.fn(),
-  AccountGatedDestinationEntitlementProvider: jest.fn(),
+  LocalDestinationProfileRepository: vi.fn(),
+  AccountGatedDestinationEntitlementProvider: vi.fn(),
   DESTINATION_PROFILE_ERRORS: {
     LIMIT_REACHED: '已達目的地數量上限',
   },
@@ -90,53 +94,26 @@ const mockProfileManagerModule = {
   ProfileManager: mockProfileManager,
 };
 
-jest.unstable_mockModule('../../../scripts/config/env/index.js', () => mockEnvModule);
-jest.unstable_mockModule('../../../pages/options/UIManager.js', () => ({
+vi.doMock('../../../scripts/config/env/index.js', () => mockEnvModule);
+vi.doMock('../../../pages/options/UIManager.js', () => ({
   UIManager: mockUIManager,
 }));
-jest.unstable_mockModule('../../../pages/options/AuthManager.js', () => ({
+vi.doMock('../../../pages/options/AuthManager.js', () => ({
   AuthManager: mockAuthManager,
 }));
-jest.unstable_mockModule('../../../pages/options/DataSourceManager.js', () => ({
+vi.doMock('../../../pages/options/DataSourceManager.js', () => ({
   DataSourceManager: mockDataSourceManager,
 }));
-jest.unstable_mockModule('../../../pages/options/StorageManager.js', () => ({
+vi.doMock('../../../pages/options/StorageManager.js', () => ({
   StorageManager: mockStorageManager,
 }));
-jest.unstable_mockModule('../../../pages/options/MigrationTool.js', () => ({
+vi.doMock('../../../pages/options/MigrationTool.js', () => ({
   MigrationTool: mockMigrationTool,
 }));
-jest.unstable_mockModule('../../../scripts/utils/Logger.js', () => mockLoggerModule);
-jest.unstable_mockModule('../../../scripts/auth/accountSession.js', () => mockAccountSessionModule);
-jest.unstable_mockModule(
-  '../../../scripts/destinations/ProfileManager.js',
-  () => mockProfileManagerModule
-);
-jest.unstable_mockModule(
-  '../../../scripts/destinations/ProfileStore.js',
-  () => mockProfileStoreModule
-);
-
-jest.mock('../../../scripts/config/env/index.js', () => mockEnvModule);
-jest.mock('../../../pages/options/UIManager.js', () => ({
-  UIManager: mockUIManager,
-}));
-jest.mock('../../../pages/options/AuthManager.js', () => ({
-  AuthManager: mockAuthManager,
-}));
-jest.mock('../../../pages/options/DataSourceManager.js', () => ({
-  DataSourceManager: mockDataSourceManager,
-}));
-jest.mock('../../../pages/options/StorageManager.js', () => ({
-  StorageManager: mockStorageManager,
-}));
-jest.mock('../../../pages/options/MigrationTool.js', () => ({
-  MigrationTool: mockMigrationTool,
-}));
-jest.mock('../../../scripts/utils/Logger.js', () => mockLoggerModule);
-jest.mock('../../../scripts/auth/accountSession.js', () => mockAccountSessionModule);
-jest.mock('../../../scripts/destinations/ProfileManager.js', () => mockProfileManagerModule);
-jest.mock('../../../scripts/destinations/ProfileStore.js', () => mockProfileStoreModule);
+vi.doMock('../../../scripts/utils/Logger.js', () => mockLoggerModule);
+vi.doMock('../../../scripts/auth/accountSession.js', () => mockAccountSessionModule);
+vi.doMock('../../../scripts/destinations/ProfileManager.js', () => mockProfileManagerModule);
+vi.doMock('../../../scripts/destinations/ProfileStore.js', () => mockProfileStoreModule);
 
 export function resetOptionsBootstrapMocks() {
   Object.assign(mockBuildEnv, {
@@ -155,29 +132,39 @@ export function resetOptionsBootstrapMocks() {
     Authorization: 'Bearer token',
   });
   mockUIManager.mockReset();
-  mockUIManager.mockImplementation(() => ({
-    init: jest.fn(),
-    showStatus: jest.fn(),
-  }));
+  mockUIManager.mockImplementation(
+    class {
+      init = vi.fn();
+      showStatus = vi.fn();
+    }
+  );
   mockAuthManager.mockReset();
-  mockAuthManager.mockImplementation(() => ({
-    init: jest.fn(),
-    checkAuthStatus: jest.fn(),
-  }));
+  mockAuthManager.mockImplementation(
+    class {
+      init = vi.fn();
+      checkAuthStatus = vi.fn();
+    }
+  );
   mockDataSourceManager.mockReset();
-  mockDataSourceManager.mockImplementation(() => ({
-    init: jest.fn(),
-    loadDataSources: jest.fn(),
-  }));
+  mockDataSourceManager.mockImplementation(
+    class {
+      init = vi.fn();
+      loadDataSources = vi.fn();
+    }
+  );
   mockStorageManager.mockReset();
-  mockStorageManager.mockImplementation(() => ({
-    init: jest.fn(),
-    updateStorageUsage: jest.fn(),
-  }));
+  mockStorageManager.mockImplementation(
+    class {
+      init = vi.fn();
+      updateStorageUsage = vi.fn();
+    }
+  );
   mockMigrationTool.mockReset();
-  mockMigrationTool.mockImplementation(() => ({
-    init: jest.fn(),
-  }));
+  mockMigrationTool.mockImplementation(
+    class {
+      init = vi.fn();
+    }
+  );
   mockProfileManager.mockClear();
 }
 

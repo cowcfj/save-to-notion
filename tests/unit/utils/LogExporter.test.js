@@ -1,9 +1,11 @@
 /**
- * @jest-environment node
+ * @vitest-environment node
  */
 
+import { vi } from 'vitest';
+
 const loggerMock = {
-  getBuffer: jest.fn(),
+  getBuffer: vi.fn(),
 };
 const loggerMockModule = {
   __esModule: true,
@@ -11,8 +13,7 @@ const loggerMockModule = {
   ...loggerMock,
 };
 
-jest.unstable_mockModule('../../../scripts/utils/Logger.js', () => loggerMockModule);
-jest.doMock('../../../scripts/utils/Logger.js', () => loggerMockModule);
+vi.doMock('../../../scripts/utils/Logger.js', () => loggerMockModule);
 
 let LogExporter;
 let Logger;
@@ -27,11 +28,11 @@ describe('LogExporter', () => {
   const originalNavigator = globalThis.navigator;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
 
     // Setup Mock Buffer
     mockBuffer = {
-      getAll: jest.fn(),
+      getAll: vi.fn(),
     };
 
     // Default Logger behavior
@@ -40,7 +41,7 @@ describe('LogExporter', () => {
     // Mock Chrome API
     globalThis.chrome = {
       runtime: {
-        getManifest: jest.fn().mockReturnValue({ version: '1.2.3' }),
+        getManifest: vi.fn().mockReturnValue({ version: '1.2.3' }),
       },
     };
 
@@ -122,7 +123,7 @@ describe('LogExporter', () => {
     mockBuffer.getAll.mockReturnValue(mockLogs);
 
     // Suppress console.error for this test
-    const consoleSpy = jest.spyOn(console, 'error').mockImplementation((...args) => {
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation((...args) => {
       return args;
     });
 

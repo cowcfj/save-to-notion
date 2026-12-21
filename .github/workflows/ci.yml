@@ -25,13 +25,13 @@ jobs:
 
     strategy:
       matrix:
-        node-version: [24.x]
+        node-version: [26.x]
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
-          fetch-depth: 1
+          fetch-depth: 0
 
       - name: Detect source changes
         id: changes
@@ -42,10 +42,10 @@ jobs:
               - 'scripts/**'
               - 'pages/**'
               - 'tests/**'
-              - 'jest.config.js'
-              - 'jest.config.*.js'
-              - 'jest.native-default.config.js'
-              - 'jest.native-esm.config.js'
+              - 'rollup/**'
+              - 'vitest.config.mjs'
+              - 'tools/assert-native-esm-line-hits.mjs'
+              - '.github/workflows/coverage-gate.yml'
               - 'package.json'
               - 'package-lock.json'
               - 'sonar-project.properties'
@@ -68,10 +68,8 @@ jobs:
               - '.github/workflows/ci.yml'
             ci-changed:
               - '.github/workflows/ci.yml'
-              - 'jest.config.js'
-              - 'jest.config.*.js'
-              - 'jest.native-default.config.js'
-              - 'jest.native-esm.config.js'
+              - 'vitest.config.mjs'
+              - 'tools/assert-native-esm-line-hits.mjs'
               - 'sonar-project.properties'
               - 'codecov.yml'
 
@@ -156,12 +154,18 @@ jobs:
           console.log('✅ minimatch 版本均符合安全下限。');
           NODE
 
-      - name: Node.js 24.x compatibility check
+      - name: Node.js runtime check
+        id: runtime
         if: steps.changes.outputs.test-changed == 'true' || steps.changes.outputs.bundle-changed == 'true' || steps.changes.outputs.ci-changed == 'true'
         run: |
-          echo "Node.js version: $(node --version)"
-          echo "npm version: $(npm --version)"
-          echo "Jest version: $(npm list jest | grep jest)"
+          NODE_VERSION="$(node -p 'process.versions.node')"
+          NPM_VERSION="$(npm --version)"
+          node -e "if (process.versions.node.split('.')[0] !== '26') process.exit(1)"
+          test "$NPM_VERSION" = '11.8.0'
+          echo "node-version=$NODE_VERSION" >> "$GITHUB_OUTPUT"
+          echo "Node.js version: $NODE_VERSION"
+          echo "npm version: $NPM_VERSION"
+          echo "Vitest version: $(npx vitest --version)"
 
       - name: Lint (non-blocking)
         if: steps.changes.outputs.test-changed == 'true' || steps.changes.outputs.bundle-changed == 'true' || steps.changes.outputs.ci-changed == 'true'
@@ -176,92 +180,26 @@ jobs:
             echo "Created scripts/config/env/build.js from template for tests"
           fi
 
-      - name: Cache jest transform output
+      - name: Cache Vitest transform output
         if: steps.changes.outputs.test-changed == 'true' || steps.changes.outputs.ci-changed == 'true'
-        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: .jest-cache
-          key: ${{ runner.os }}-jest-${{ hashFiles('jest.config.js', 'jest.config.*.js', 'jest.native-default.config.js', 'jest.native-esm.config.js', 'package-lock.json') }}
-          restore-keys: ${{ runner.os }}-jest-
+          path: .tmp/vitest-cache
+          key: ${{ runner.os }}-vitest-${{ steps.runtime.outputs.node-version }}-npm11.8.0-${{ hashFiles('vitest.config.mjs', 'package-lock.json') }}
+          restore-keys: ${{ runner.os }}-vitest-${{ steps.runtime.outputs.node-version }}-npm11.8.0-
 
-      - name: Detect changed source files for related tests
-        id: changed-files
-        if: (steps.changes.outputs.test-changed == 'true' || steps.changes.outputs.ci-changed == 'true') && github.event_name == 'pull_request'
-        run: |
-          BASE_SHA="${{ github.event.pull_request.base.sha }}"
-          git fetch --no-tags --depth=1 origin "$BASE_SHA"
-          CHANGED_FILES=$(git diff --name-only --diff-filter=d "$BASE_SHA" HEAD -- scripts pages tests jest.config.js 'jest.config.*.js' jest.native-default.config.js jest.native-esm.config.js package.json package-lock.json)
-          if [ -n "$CHANGED_FILES" ]; then
-            echo "has_changes=true" >> "$GITHUB_OUTPUT"
-            echo "變更的檔案:"
-            echo "$CHANGED_FILES"
-          else
-            echo "has_changes=false" >> "$GITHUB_OUTPUT"
-          fi
+      - name: Vitest changed tests
+        if: github.event_name == 'pull_request' && (steps.changes.outputs.test-changed == 'true' || steps.changes.outputs.ci-changed == 'true')
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: npx vitest run --changed "$BASE_SHA" --passWithNoTests --maxWorkers=2
 
-      - name: Jest related tests
-        if: steps.changed-files.outputs.has_changes == 'true'
-        run: |
-          BASE_SHA="${{ github.event.pull_request.base.sha }}"
+      - name: Vitest suite listing
+        if: github.event_name != 'pull_request' && (steps.changes.outputs.test-changed == 'true' || steps.changes.outputs.ci-changed == 'true')
+        run: npx vitest list --filesOnly --config vitest.config.mjs
 
-          # 取得所有變更檔案
-          CHANGED_FILES=$(git diff --name-only --diff-filter=d "$BASE_SHA" HEAD -- scripts pages tests jest.config.js 'jest.config.*.js' jest.native-default.config.js jest.native-esm.config.js package.json package-lock.json)
-
-          # 配置檔案無法用 --findRelatedTests；測試檔要直接 run-by-path。
-          CANDIDATE_FILES=$(echo "$CHANGED_FILES" | grep -v -E '^(package\.json|package-lock\.json|jest\.config(\..*)?\.js|jest\.(native-default|native-esm)\.config\.js)$' || true)
-          INCUMBENT_TEST_FILES=$(CANDIDATE_FILES="$CANDIDATE_FILES" node - <<'NODE'
-          (async () => {
-            const { default: config } = await import('./jest.config.js');
-            const candidates = (process.env.CANDIDATE_FILES || '').split('\n').filter(Boolean);
-            const rootPrefix = '<rootDir>/';
-            const patterns = (config.projects || []).flatMap(project => project.testMatch || []);
-
-            function globToRegex(glob) {
-              let normalized = glob.startsWith(rootPrefix) ? glob.slice(rootPrefix.length) : glob;
-              normalized = normalized.replace(/[.+^${}()|[\]\\]/g, '\\$&');
-              normalized = normalized.replace(/\*\*\//g, '(?:.+/)?');
-              normalized = normalized.replace(/\*\*/g, '.*');
-              normalized = normalized.replace(/\*/g, '[^/]*');
-              return new RegExp(`^${normalized}$`);
-            }
-
-            const regexes = patterns.map(globToRegex);
-            for (const candidate of candidates) {
-              if (regexes.some(regex => regex.test(candidate))) {
-                console.log(candidate);
-              }
-            }
-          })().catch(error => {
-            console.error(error);
-            process.exit(1);
-          });
-          NODE
-          )
-          SOURCE_FILES=$(echo "$CANDIDATE_FILES" | grep -E '^(scripts|pages)/.*\.(cjs|js|mjs)$' || true)
-
-          if [ -z "$SOURCE_FILES" ] && [ -z "$INCUMBENT_TEST_FILES" ]; then
-            echo "::notice::只變更設定檔，改執行 smoke test 而不是 related tests"
-            npm test -- --listTests
-          fi
-
-          if [ -n "$INCUMBENT_TEST_FILES" ]; then
-            echo "正在執行變更的 incumbent Jest 測試檔:"
-            echo "$INCUMBENT_TEST_FILES"
-            echo "$INCUMBENT_TEST_FILES" | xargs npx jest --config jest.config.js --ci --runTestsByPath --maxWorkers=2
-          fi
-
-          if [ -n "$SOURCE_FILES" ]; then
-            echo "正在為變更的來源檔案執行 related tests:"
-            echo "$SOURCE_FILES"
-            echo "$SOURCE_FILES" | xargs npx jest --config jest.config.js --ci --findRelatedTests --passWithNoTests --maxWorkers=2
-          fi
-
-      - name: Jest config-change smoke suite
-        if: steps.changes.outputs.ci-changed == 'true' || (github.event_name != 'pull_request' && (steps.changes.outputs.test-changed == 'true' || steps.changes.outputs.ci-changed == 'true'))
-        run: npm test -- --listTests
-
-      # E2E 測試從 CI 移除：Chrome headless 模式不支持 Extension Service Worker
-      # （Chromium Issue #41309918）。E2E 可在本地用 npm run test:e2e 跑（headed 模式）。
+      # Extension E2E 僅於本 repo 本機執行，目前未納入 CI。
+      # 未經目標 runner 實測前，不以 headless Service Worker 支援作為停用 CI E2E 的理由。
 
       - name: Verify Production Build
         if: steps.changes.outputs.bundle-changed == 'true' || steps.changes.outputs.ci-changed == 'true'

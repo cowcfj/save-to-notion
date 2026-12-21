@@ -1,6 +1,6 @@
 /*
- * @jest-environment jsdom
- * @jest-environment-options {"url": "https://example.com/"}
+ * @vitest-environment jsdom
+ * @vitest-environment-options {"url": "https://example.com/"}
  *
  * TabService legacy highlight migration flow tests
  */

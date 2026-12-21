@@ -1,19 +1,18 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
+import loggerMockHelpers from '../../../helpers/loggerMock.cjs';
+
+const { createLoggerMock } = loggerMockHelpers;
 
 const mockNotionAuth = {
-  refreshOAuthToken: jest.fn(),
-  getActiveNotionToken: jest.fn(),
+  refreshOAuthToken: vi.fn(),
+  getActiveNotionToken: vi.fn(),
 };
 
-if (process.env.NODE_OPTIONS?.includes('--experimental-vm-modules')) {
-  jest.unstable_mockModule('../../../../scripts/utils/notionAuth.js', () => mockNotionAuth);
-} else {
-  jest.mock('../../../../scripts/utils/notionAuth.js', () => mockNotionAuth);
-}
+vi.doMock('../../../../scripts/utils/notionAuth.js', () => mockNotionAuth);
 
 let createNotionHandlers;
 let refreshOAuthToken;
@@ -27,30 +26,21 @@ beforeAll(async () => {
 });
 
 // Mock Logger
-globalThis.Logger = {
-  debug: jest.fn(),
-  success: jest.fn(),
-  start: jest.fn(),
-  ready: jest.fn(),
-  info: jest.fn(),
-  log: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
-};
+globalThis.Logger = createLoggerMock();
 
 describe('notionHandlers', () => {
   let handlers = null;
   let mockNotionService = null;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     globalThis.chrome = {
       runtime: {
         id: 'mock-extension-id',
       },
     };
     mockNotionService = {
-      search: jest.fn(),
+      search: vi.fn(),
     };
     handlers = createNotionHandlers({ notionService: mockNotionService });
   });
@@ -79,7 +69,7 @@ describe('notionHandlers', () => {
       },
     ])('應該允許: $scenario', ({ sender }) => {
       test('安全性檢查通過並執行搜索', async () => {
-        const sendResponse = jest.fn();
+        const sendResponse = vi.fn();
         const request = { query: 'test', apiKey: 'secret' };
         const mockResult = { results: [] };
 
@@ -116,7 +106,7 @@ describe('notionHandlers', () => {
       },
     ])('應該拒絕: $scenario', ({ sender }) => {
       test('安全性檢查失敗', async () => {
-        const sendResponse = jest.fn();
+        const sendResponse = vi.fn();
         const request = { query: 'test', apiKey: 'hacker-key' };
 
         await handlers.searchNotion(request, sender, sendResponse);
@@ -134,7 +124,7 @@ describe('notionHandlers', () => {
       const sender = {
         id: 'mock-extension-id',
       };
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const request = { query: 'test', apiKey: 'secret' };
 
       mockNotionService.search.mockRejectedValue(new Error('API Error'));
@@ -148,7 +138,7 @@ describe('notionHandlers', () => {
 
     test('caller 未帶 apiKey 時應從 storage hydrate active token', async () => {
       const sender = { id: 'mock-extension-id' };
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const request = {
         searchParams: { filter: { property: 'object', value: 'database' } },
       };
@@ -172,7 +162,7 @@ describe('notionHandlers', () => {
 
     test('caller 帶了 apiKey 時不應再呼叫 getActiveNotionToken', async () => {
       const sender = { id: 'mock-extension-id' };
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const request = {
         apiKey: 'caller-supplied-key',
         searchParams: { query: 'foo' },
@@ -191,7 +181,7 @@ describe('notionHandlers', () => {
 
     test('caller 未帶 apiKey 且 storage 也沒 token 時應回傳友善錯誤', async () => {
       const sender = { id: 'mock-extension-id' };
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const request = {
         searchParams: { filter: { property: 'object', value: 'database' } },
       };
@@ -210,7 +200,7 @@ describe('notionHandlers', () => {
   describe('refreshOAuthToken', () => {
     test('應該允許內部請求並回傳刷新後 token', async () => {
       const sender = { id: 'mock-extension-id' };
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       refreshOAuthToken.mockResolvedValueOnce('oauth_token_refreshed');
 
       await handlers.refreshOAuthToken({ action: 'refreshOAuthToken' }, sender, sendResponse);
@@ -221,7 +211,7 @@ describe('notionHandlers', () => {
 
     test('刷新失敗時應回傳失敗結果', async () => {
       const sender = { id: 'mock-extension-id' };
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       refreshOAuthToken.mockResolvedValueOnce(null);
 
       await handlers.refreshOAuthToken({ action: 'refreshOAuthToken' }, sender, sendResponse);

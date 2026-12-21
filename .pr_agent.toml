@@ -16,7 +16,7 @@ enable_rag = true
 enable_review_labels_effort = true
 enable_review_labels_security = true
 enable_auto_approval = false
-extra_instructions = "參考專案中的現有架構，專注於安全性和代碼質量；請以繁體中文回應。"
+extra_instructions = "請以繁體中文回應，專注於安全性和代碼質量。涉及打包、測試或 CI 時，依 .agents/.shared/knowledge/review_red_lines.json 核對相關契約並提供證據。"
 
 [pr_code_suggestions]
 num_code_suggestions = 5

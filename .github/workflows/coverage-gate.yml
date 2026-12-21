@@ -26,7 +26,7 @@ jobs:
       should-run: ${{ steps.decision.outputs.should-run }}
     steps:
       - name: 簽出 repository
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 1
           persist-credentials: false
@@ -41,9 +41,8 @@ jobs:
               - 'scripts/**'
               - 'pages/**'
               - 'tests/**'
-              - 'jest.config.js'
-              - 'jest.config.*.js'
-              - 'jest.native-esm.config.js'
+              - 'vitest.config.mjs'
+              - 'tools/assert-native-esm-line-hits.mjs'
               - 'package.json'
               - 'package-lock.json'
               - 'sonar-project.properties'
@@ -67,8 +66,8 @@ jobs:
           echo "should-run=$SHOULD_RUN" >> "$GITHUB_OUTPUT"
           echo "覆蓋率檢查需求：$SHOULD_RUN"
 
-  jest-coverage:
-    name: Jest Full Coverage
+  vitest-coverage:
+    name: Vitest Full Coverage
     needs: coverage-classifier
     if: needs.coverage-classifier.outputs.should-run == 'true'
     runs-on: ubuntu-latest
@@ -80,7 +79,7 @@ jobs:
 
     steps:
       - name: 簽出 repository
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 1
           persist-credentials: false
@@ -88,11 +87,22 @@ jobs:
       - name: 設定 Node.js
         uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238
         with:
-          node-version: 24.x
+          node-version: 26.x
           cache: npm
 
       - name: 升級 npm
         run: npm install -g npm@11.8.0 --ignore-scripts
+
+      - name: 確認正式 runtime
+        id: runtime
+        run: |
+          NODE_VERSION="$(node -p 'process.versions.node')"
+          NPM_VERSION="$(npm --version)"
+          node -e "if (process.versions.node.split('.')[0] !== '26') process.exit(1)"
+          test "$NPM_VERSION" = '11.8.0'
+          echo "node-version=$NODE_VERSION" >> "$GITHUB_OUTPUT"
+          echo "Node.js version: $NODE_VERSION"
+          echo "npm version: $NPM_VERSION"
 
       - name: 安裝依賴
         env:
@@ -107,12 +117,12 @@ jobs:
             echo "已從範本建立 scripts/config/env/build.js 供測試使用"
           fi
 
-      - name: 快取 Jest V8 覆蓋率 runtime 輸出
-        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae
+      - name: 快取 Vitest runtime 輸出
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          path: .tmp/jest-cache-native-esm
-          key: ${{ runner.os }}-jest-v8-${{ hashFiles('jest.config.js', 'jest.config.*.js', 'jest.native-esm.config.js', 'package-lock.json') }}
-          restore-keys: ${{ runner.os }}-jest-
+          path: .tmp/vitest-cache
+          key: ${{ runner.os }}-vitest-${{ steps.runtime.outputs.node-version }}-npm11.8.0-${{ hashFiles('vitest.config.mjs', 'package-lock.json') }}
+          restore-keys: ${{ runner.os }}-vitest-${{ steps.runtime.outputs.node-version }}-npm11.8.0-
 
       - name: 執行 V8 覆蓋率閘門
         run: npm run test:ci

@@ -1,5 +1,5 @@
 /**
- * @jest-environment node
+ * @vitest-environment node
  */
 
 import fs from 'node:fs';
@@ -49,7 +49,7 @@ describe('tools/package-extension.sh regressions', () => {
     expect(verificationBlock).toContain('path.join(dirPath, file)');
     expect(packageScript).not.toContain('cp -a auth.html');
     expect(verificationBlock).not.toContain("['auth.html']");
-    expect(packageScript).toContain("find \"$RM_DIR/dist/pages\" -name 'auth-redirect.js' -delete");
+    expect(packageScript).toContain('find "$RM_DIR/dist/pages" -name \'auth-redirect.js\' -delete');
     expect(canonicalAuthHtmlPath).toBe('pages/auth/auth.html');
     expect(canonicalAuthHtmlExists).toBe(true);
   });

@@ -1,76 +1,77 @@
-import { afterEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, describe, expect, vi, test } from 'vitest';
 
-const clientMock = jest.fn().mockImplementation(options => ({ options }));
+const clientMock = vi.fn(function MockNotionClient(options) {
+  this.options = options;
+});
 const loggerMock = {
-  debug: jest.fn(),
-  error: jest.fn(),
-  start: jest.fn(),
-  success: jest.fn(),
-  warn: jest.fn(),
+  debug: vi.fn(),
+  error: vi.fn(),
+  start: vi.fn(),
+  success: vi.fn(),
+  warn: vi.fn(),
 };
 
-await jest.unstable_mockModule('@notionhq/client', () => ({
+await vi.doMock('@notionhq/client', () => ({
   Client: clientMock,
 }));
 
-await jest.unstable_mockModule('../../../../scripts/utils/Logger.js', () => ({
+await vi.doMock('../../../../scripts/utils/Logger.js', () => ({
   default: loggerMock,
 }));
 
-await jest.unstable_mockModule('../../../../scripts/utils/LogSanitizer.js', () => ({
-  sanitizeUrlForLogging: jest.fn(url => `[safe]${url}`),
+await vi.doMock('../../../../scripts/utils/LogSanitizer.js', () => ({
+  sanitizeUrlForLogging: vi.fn(url => `[safe]${url}`),
 }));
 
-await jest.unstable_mockModule('../../../../scripts/utils/ApiErrorSanitizer.js', () => ({
-  sanitizeApiError: jest.fn(error => error?.message || error || 'UNKNOWN_ERROR'),
+await vi.doMock('../../../../scripts/utils/ApiErrorSanitizer.js', () => ({
+  sanitizeApiError: vi.fn(error => error?.message || error || 'UNKNOWN_ERROR'),
 }));
 
-await jest.unstable_mockModule('../../../../scripts/utils/temporaryImageUrl.js', () => ({
-  isTemporaryImageUrl: jest.fn(() => false),
+await vi.doMock('../../../../scripts/utils/temporaryImageUrl.js', () => ({
+  isTemporaryImageUrl: vi.fn(() => false),
 }));
 
-await jest.unstable_mockModule('../../../../scripts/utils/RetryManager.js', () => ({
-  RetryManager: jest.fn().mockImplementation(() => ({
-    execute: jest.fn(async operation => operation()),
-  })),
+await vi.doMock('../../../../scripts/utils/RetryManager.js', () => ({
+  RetryManager: vi.fn(function MockRetryManager() {
+    return {
+      execute: vi.fn(async operation => operation()),
+    };
+  }),
 }));
 
-await jest.unstable_mockModule('../../../../scripts/utils/notionAuth.js', () => ({
-  getActiveNotionToken: jest.fn(async () => ({ token: null })),
-  refreshOAuthToken: jest.fn(async () => null),
+await vi.doMock('../../../../scripts/utils/notionAuth.js', () => ({
+  getActiveNotionToken: vi.fn(async () => ({ token: null })),
+  refreshOAuthToken: vi.fn(async () => null),
 }));
 
-await jest.unstable_mockModule('../../../../scripts/utils/keyOrdering.js', () => ({
+await vi.doMock('../../../../scripts/utils/keyOrdering.js', () => ({
   compareKeysAlphabetically: (left, right) => String(left).localeCompare(String(right)),
 }));
 
-await jest.unstable_mockModule('../../../../scripts/utils/urlUtils.js', () => ({
+await vi.doMock('../../../../scripts/utils/urlUtils.js', () => ({
   TRACKING_PARAMS: new Set(['utm_source']),
   computeStableUrl: url => `${url}#stable`,
   isRootUrl: url => url === 'https://example.com/',
   normalizeUrl: url => String(url || '').replace(/#.*$/, ''),
-  resolveStorageUrl: jest.fn(async ({ url }) => ({ normalizedUrl: url, resolvedUrl: url })),
+  resolveStorageUrl: vi.fn(async ({ url }) => ({ normalizedUrl: url, resolvedUrl: url })),
 }));
 
-await jest.unstable_mockModule(
-  '../../../../scripts/highlighter/core/HighlightLookupResolver.js',
-  () => ({
-    KEY_PREFIX: {
-      HIGHLIGHTS: 'highlights_',
-      PAGE: 'page_',
-    },
-    getAliasLookupKeys: (normalizedUrl, rawUrl) =>
-      rawUrl && rawUrl !== normalizedUrl ? [`url_alias_${normalizedUrl}`] : [],
-    pickAliasCandidate: result => Object.values(result || {})[0] || null,
-    pickHighlightsFromStorage: (_contract, storageData) => ({
-      highlights: storageData.highlights || null,
-    }),
-    resolveKeys: (normalizedUrl, aliasCandidate) => ({
-      legacyCleanupKeys: [`saved_${normalizedUrl}`],
-      mutationTargetKey: `page_${aliasCandidate || normalizedUrl}`,
-    }),
-  })
-);
+await vi.doMock('../../../../scripts/highlighter/core/HighlightLookupResolver.js', () => ({
+  KEY_PREFIX: {
+    HIGHLIGHTS: 'highlights_',
+    PAGE: 'page_',
+  },
+  getAliasLookupKeys: (normalizedUrl, rawUrl) =>
+    rawUrl && rawUrl !== normalizedUrl ? [`url_alias_${normalizedUrl}`] : [],
+  pickAliasCandidate: result => Object.values(result || {})[0] || null,
+  pickHighlightsFromStorage: (_contract, storageData) => ({
+    highlights: storageData.highlights || null,
+  }),
+  resolveKeys: (normalizedUrl, aliasCandidate) => ({
+    legacyCleanupKeys: [`saved_${normalizedUrl}`],
+    mutationTargetKey: `page_${aliasCandidate || normalizedUrl}`,
+  }),
+}));
 
 const {
   InjectionService,
@@ -84,9 +85,9 @@ const { StorageService } =
 const { TabService } = await import('../../../../scripts/background/services/TabService.js');
 
 afterEach(() => {
-  jest.restoreAllMocks();
-  jest.clearAllMocks();
-  jest.useRealTimers();
+  vi.restoreAllMocks();
+  vi.clearAllMocks();
+  vi.useRealTimers();
   delete globalThis.HighlighterV2;
   delete globalThis.__NOTION_RAIL_READY__;
   if (globalThis.chrome?.runtime) {
@@ -109,18 +110,18 @@ describe('background services native ESM diagnostics', () => {
   });
 
   test('InjectionService returns not-ready result when rail readiness times out', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     globalThis.chrome = {
       runtime: { lastError: null },
       scripting: {
-        executeScript: jest.fn(async (options, callback) => {
+        executeScript: vi.fn(async (options, callback) => {
           if (options.files) {
             callback([]);
             return;
           }
 
           const resultPromise = options.func();
-          await jest.advanceTimersByTimeAsync(2100);
+          await vi.advanceTimersByTimeAsync(2100);
           callback([{ result: await resultPromise }]);
         }),
       },
@@ -136,7 +137,7 @@ describe('background services native ESM diagnostics', () => {
 
   test('StorageService builds page-state keys, legacy state, highlights, and retry windows', () => {
     const service = new StorageService({
-      chromeStorage: { local: { get: jest.fn(async () => ({})) } },
+      chromeStorage: { local: { get: vi.fn(async () => ({})) } },
       logger: loggerMock,
     });
 
@@ -194,7 +195,7 @@ describe('background services native ESM diagnostics', () => {
 
   test('TabService applies two-step remote deletion confirmation', () => {
     const service = new TabService({ logger: loggerMock });
-    jest.spyOn(Date, 'now').mockReturnValue(10_000);
+    vi.spyOn(Date, 'now').mockReturnValue(10_000);
 
     expect(service.consumeDeletionConfirmation('', false)).toEqual({
       deletionPending: false,

@@ -2,7 +2,7 @@
  * StorageService 單元測試 - 核心行為
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 import { createStorageServiceHarness } from './serviceTestSupport.js';
 
 const TRACKING_PARAMS = [
@@ -49,17 +49,17 @@ const mockUrlUtils = {
   __esModule: true,
   TRACKING_PARAMS,
   STABLE_URL_RULES: [],
-  normalizeUrl: jest.fn(normalizeMockUrl),
-  computeStableUrl: jest.fn(url => `${url}_stable`),
-  buildStableUrlFromNextData: jest.fn(() => null),
-  hasSameOrigin: jest.fn((url1, url2) => {
+  normalizeUrl: vi.fn(normalizeMockUrl),
+  computeStableUrl: vi.fn(url => `${url}_stable`),
+  buildStableUrlFromNextData: vi.fn(() => null),
+  hasSameOrigin: vi.fn((url1, url2) => {
     try {
       return new URL(url1).origin === new URL(url2).origin;
     } catch {
       return false;
     }
   }),
-  isRootUrl: jest.fn(url => {
+  isRootUrl: vi.fn(url => {
     try {
       const parsedUrl = new URL(url);
       return parsedUrl.pathname === '/' || parsedUrl.pathname === '';
@@ -67,7 +67,7 @@ const mockUrlUtils = {
       return false;
     }
   }),
-  isSafeStableUrl: jest.fn(url => {
+  isSafeStableUrl: vi.fn(url => {
     try {
       const parsedUrl = new URL(url);
       return parsedUrl.protocol === 'http:' || parsedUrl.protocol === 'https:';
@@ -75,14 +75,10 @@ const mockUrlUtils = {
       return false;
     }
   }),
-  resolveStorageUrl: jest.fn(rawUrl => normalizeMockUrl(rawUrl)),
+  resolveStorageUrl: vi.fn(rawUrl => normalizeMockUrl(rawUrl)),
 };
 
-if (process.env.NODE_OPTIONS?.includes('--experimental-vm-modules')) {
-  jest.unstable_mockModule('../../../../scripts/utils/urlUtils.js', () => mockUrlUtils);
-} else {
-  jest.mock('../../../../scripts/utils/urlUtils.js', () => mockUrlUtils);
-}
+vi.doMock('../../../../scripts/utils/urlUtils.js', () => mockUrlUtils);
 
 let StorageService;
 let normalizeUrl;
@@ -161,8 +157,8 @@ describe('StorageService - Core', () => {
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
-    jest.restoreAllMocks();
+    vi.clearAllMocks();
+    vi.restoreAllMocks();
   });
 
   describe('_buildPageObject', () => {

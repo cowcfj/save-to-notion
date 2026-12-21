@@ -1,5 +1,5 @@
 /**
- * @jest-environment node
+ * @vitest-environment node
  */
 
 let detectPageComplexity;
@@ -13,7 +13,7 @@ describe('pageComplexityDetector non-browser environment regression', () => {
     const documentLike = {
       body: { textContent: 'plain article content for node environment' },
       title: '',
-      querySelectorAll: jest.fn(() => []),
+      querySelectorAll: vi.fn(() => []),
     };
 
     const result = detectPageComplexity(documentLike);

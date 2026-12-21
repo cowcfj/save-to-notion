@@ -1,60 +1,47 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 
 const mockLoggerModule = {
   __esModule: true,
   default: {
-    info: jest.fn(),
-    error: jest.fn(),
-    warn: jest.fn(),
-    log: jest.fn(),
-    start: jest.fn(),
-    ready: jest.fn(),
-    debug: jest.fn(),
-    success: jest.fn(),
+    info: vi.fn(),
+    error: vi.fn(),
+    warn: vi.fn(),
+    log: vi.fn(),
+    start: vi.fn(),
+    ready: vi.fn(),
+    debug: vi.fn(),
+    success: vi.fn(),
   },
 };
 
 const mockLogSanitizerModule = {
   __esModule: true,
-  sanitizeUrlForLogging: jest.fn(url => `safe://${url}`),
+  sanitizeUrlForLogging: vi.fn(url => `safe://${url}`),
 };
 
 const mockUrlUtilsModule = {
   __esModule: true,
-  isRootUrl: jest.fn(() => false),
-  computeStableUrl: jest.fn(url => url),
+  isRootUrl: vi.fn(() => false),
+  computeStableUrl: vi.fn(url => url),
 };
 
 const mockMigrationMetadataUtilsModule = {
   __esModule: true,
-  hasNotionData: jest.fn(),
-  isSameNotionPage: jest.fn(),
+  hasNotionData: vi.fn(),
+  isSameNotionPage: vi.fn(),
 };
 
-if (process.env.NODE_OPTIONS?.includes('--experimental-vm-modules')) {
-  jest.unstable_mockModule('../../../../scripts/utils/Logger.js', () => mockLoggerModule);
-  jest.unstable_mockModule(
-    '../../../../scripts/utils/LogSanitizer.js',
-    () => mockLogSanitizerModule
-  );
-  jest.unstable_mockModule('../../../../scripts/utils/urlUtils.js', () => mockUrlUtilsModule);
-  jest.unstable_mockModule(
-    '../../../../scripts/background/utils/migrationMetadataUtils.js',
-    () => mockMigrationMetadataUtilsModule
-  );
-} else {
-  jest.mock('../../../../scripts/utils/Logger.js', () => mockLoggerModule);
-  jest.mock('../../../../scripts/utils/LogSanitizer.js', () => mockLogSanitizerModule);
-  jest.mock('../../../../scripts/utils/urlUtils.js', () => mockUrlUtilsModule);
-  jest.mock(
-    '../../../../scripts/background/utils/migrationMetadataUtils.js',
-    () => mockMigrationMetadataUtilsModule
-  );
-}
+vi.doMock('../../../../scripts/utils/Logger.js', () => mockLoggerModule);
+vi.doMock('../../../../scripts/utils/LogSanitizer.js', () => mockLogSanitizerModule);
+vi.doMock('../../../../scripts/utils/urlUtils.js', () => mockUrlUtilsModule);
+vi.doMock(
+  '../../../../scripts/background/utils/migrationMetadataUtils.js',
+  () => mockMigrationMetadataUtilsModule
+);
 
 let MigrationService;
 let Logger;
@@ -85,46 +72,49 @@ describe('MigrationService', () => {
   let mockInjectionService;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
+    const { hasNotionData, isSameNotionPage } = getMetadataUtils();
+    hasNotionData.mockReset();
+    isSameNotionPage.mockReset();
 
     mockStorageService = {
-      getSavedPageData: jest.fn(),
-      setSavedPageData: jest.fn(),
-      setUrlAlias: jest.fn(),
-      clearPageState: jest.fn(),
-      clearLegacyKeys: jest.fn(),
-      getHighlights: jest.fn(),
-      updateHighlights: jest.fn(),
-      savePageDataAndHighlights: jest.fn(),
+      getSavedPageData: vi.fn(),
+      setSavedPageData: vi.fn(),
+      setUrlAlias: vi.fn(),
+      clearPageState: vi.fn(),
+      clearLegacyKeys: vi.fn(),
+      getHighlights: vi.fn(),
+      updateHighlights: vi.fn(),
+      savePageDataAndHighlights: vi.fn(),
     };
 
     mockTabService = {
-      queryTabs: jest.fn().mockResolvedValue([]),
-      createTab: jest.fn().mockResolvedValue({ id: 999 }),
-      removeTab: jest.fn().mockResolvedValue(),
-      waitForTabComplete: jest.fn().mockResolvedValue(),
+      queryTabs: vi.fn().mockResolvedValue([]),
+      createTab: vi.fn().mockResolvedValue({ id: 999 }),
+      removeTab: vi.fn().mockResolvedValue(),
+      waitForTabComplete: vi.fn().mockResolvedValue(),
     };
     mockInjectionService = {
-      injectAndExecute: jest.fn(),
-      injectWithResponse: jest.fn(),
+      injectAndExecute: vi.fn(),
+      injectWithResponse: vi.fn(),
     };
 
     globalThis.chrome = {
       tabs: {
-        query: jest.fn(),
-        create: jest.fn(),
-        remove: jest.fn().mockResolvedValue(),
-        get: jest.fn(),
+        query: vi.fn(),
+        create: vi.fn(),
+        remove: vi.fn().mockResolvedValue(),
+        get: vi.fn(),
         onUpdated: {
-          addListener: jest.fn(),
-          removeListener: jest.fn(),
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
         },
       },
       runtime: {
         lastError: null,
       },
       scripting: {
-        executeScript: jest.fn(),
+        executeScript: vi.fn(),
       },
     };
 
@@ -358,6 +348,8 @@ describe('MigrationService', () => {
     });
 
     test('should not treat same highlight ids with different payloads as completed migration', async () => {
+      const { hasNotionData } = getMetadataUtils();
+      hasNotionData.mockImplementation(data => data === pageData);
       const legacyHighlights = [{ id: 'legacy-highlight', text: 'new payload' }];
       const stableHighlights = [{ id: 'legacy-highlight', text: 'old payload' }];
 
@@ -444,7 +436,7 @@ describe('MigrationService', () => {
       expect(result).toBe(true);
 
       // Now test the catch block
-      mockStorageService.setUrlAlias = jest.fn().mockRejectedValue(new Error('alias err'));
+      mockStorageService.setUrlAlias = vi.fn().mockRejectedValue(new Error('alias err'));
       result = await service.migrateStorageKey(stableUrl, legacyUrl);
       expect(result).toBe(true);
       expect(Logger.warn).toHaveBeenCalledWith(
@@ -477,7 +469,7 @@ describe('MigrationService', () => {
         legacyHighlights: [{ id: 'h-1' }],
         expectedSavedHighlights: [{ id: 'h-1', needsRangeInfo: true }],
         formatConverterFactory: expectedSavedHighlights =>
-          jest.fn().mockReturnValue(expectedSavedHighlights),
+          vi.fn().mockReturnValue(expectedSavedHighlights),
         options: formatConverter => ({ convertFormat: true, formatConverter }),
         expectedResult: true,
       },
@@ -486,7 +478,7 @@ describe('MigrationService', () => {
         legacyHighlights: [{ id: 'h-1a' }],
         expectedSavedHighlights: [{ id: 'h-1a', needsRangeInfo: true }],
         formatConverterFactory: expectedSavedHighlights =>
-          jest.fn().mockResolvedValue(expectedSavedHighlights),
+          vi.fn().mockResolvedValue(expectedSavedHighlights),
         options: formatConverter => ({ convertFormat: true, formatConverter }),
         expectedResult: true,
       },
@@ -502,7 +494,7 @@ describe('MigrationService', () => {
         name: 'should keep original highlights when convertFormat is disabled',
         legacyHighlights: [{ id: 'h-2' }],
         expectedSavedHighlights: [{ id: 'h-2' }],
-        formatConverterFactory: () => jest.fn().mockReturnValue([{ id: 'converted' }]),
+        formatConverterFactory: () => vi.fn().mockReturnValue([{ id: 'converted' }]),
         options: formatConverter => ({ convertFormat: false, formatConverter }),
         expectedResult: true,
       },
@@ -511,7 +503,7 @@ describe('MigrationService', () => {
         legacyHighlights: [{ id: 'h-3' }],
         expectedSavedHighlights: null,
         formatConverterFactory: () =>
-          jest.fn(() => {
+          vi.fn(() => {
             throw new Error('Convert failed');
           }),
         options: formatConverter => ({ convertFormat: true, formatConverter }),
@@ -521,7 +513,7 @@ describe('MigrationService', () => {
         name: 'should return false and NOT delete legacy data if format converter returns non-array',
         legacyHighlights: [{ id: 'h-4' }],
         expectedSavedHighlights: null,
-        formatConverterFactory: () => jest.fn().mockReturnValue('not-an-array'),
+        formatConverterFactory: () => vi.fn().mockReturnValue('not-an-array'),
         options: formatConverter => ({ convertFormat: true, formatConverter }),
         expectedResult: false,
       },
@@ -587,7 +579,7 @@ describe('MigrationService', () => {
       const { computeStableUrl } = getUrlUtils();
       computeStableUrl.mockReturnValueOnce(url);
       mockStorageService.getHighlights.mockResolvedValueOnce(legacyData);
-      service._applyInPlaceConversion = jest.fn().mockResolvedValue();
+      service._applyInPlaceConversion = vi.fn().mockResolvedValue();
     }
 
     test('should normalize wrapped legacy highlights object before batch migration', async () => {
@@ -596,7 +588,7 @@ describe('MigrationService', () => {
 
       computeStableUrl.mockReturnValueOnce(url);
       mockStorageService.getHighlights.mockResolvedValueOnce({ highlights: oldHighlights });
-      service._applyInPlaceConversion = jest.fn().mockResolvedValue();
+      service._applyInPlaceConversion = vi.fn().mockResolvedValue();
 
       const result = await service.migrateBatchUrl(url);
 
@@ -644,7 +636,7 @@ describe('MigrationService', () => {
         // stable key 不存在（null）→ shouldMigrateToStable = true
         // 注意：{ highlights: [] } 代表「已存在但空」，不觸發遷移
         .mockResolvedValueOnce(null);
-      service._tryBatchStableMigration = jest.fn().mockResolvedValue(stableUrl);
+      service._tryBatchStableMigration = vi.fn().mockResolvedValue(stableUrl);
 
       const result = await service.migrateBatchUrl(url);
 
@@ -670,8 +662,8 @@ describe('MigrationService', () => {
       mockStorageService.getHighlights
         .mockResolvedValueOnce(oldHighlights)
         .mockResolvedValueOnce({ highlights: [{ id: 'already-stable' }] });
-      service._supplementBatchSavedMetadata = jest.fn().mockResolvedValue(true);
-      service._applyInPlaceConversion = jest.fn().mockResolvedValue();
+      service._supplementBatchSavedMetadata = vi.fn().mockResolvedValue(true);
+      service._applyInPlaceConversion = vi.fn().mockResolvedValue();
 
       const result = await service.migrateBatchUrl(url);
 
@@ -708,7 +700,7 @@ describe('MigrationService', () => {
       });
       mockStorageService.savePageDataAndHighlights.mockResolvedValue();
       mockStorageService.clearLegacyKeys.mockResolvedValue();
-      service._applyInPlaceConversion = jest.fn().mockResolvedValue();
+      service._applyInPlaceConversion = vi.fn().mockResolvedValue();
 
       const result = await service.migrateBatchUrl(url);
 
@@ -857,7 +849,7 @@ describe('MigrationService', () => {
     const oldHighlights = [{ id: 'legacy-1' }];
 
     test('should return stableUrl when migrateStorageKey succeeds', async () => {
-      service.migrateStorageKey = jest.fn().mockResolvedValue(true);
+      service.migrateStorageKey = vi.fn().mockResolvedValue(true);
 
       const result = await service._tryBatchStableMigration({ url, stableUrl, oldHighlights });
 
@@ -882,7 +874,7 @@ describe('MigrationService', () => {
         return Promise.resolve(null);
       });
       mockStorageService.clearLegacyKeys.mockResolvedValue();
-      service._applyInPlaceConversion = jest.fn().mockResolvedValue();
+      service._applyInPlaceConversion = vi.fn().mockResolvedValue();
 
       const result = await service._tryBatchStableMigration({ url, stableUrl, oldHighlights });
 
@@ -892,9 +884,9 @@ describe('MigrationService', () => {
     });
 
     test('should return stableUrl when migrateStorageKey fails but metadata is supplemented', async () => {
-      service.migrateStorageKey = jest.fn().mockResolvedValue(false);
-      service._supplementBatchSavedMetadata = jest.fn().mockResolvedValue(true);
-      service._applyInPlaceConversion = jest.fn().mockResolvedValue();
+      service.migrateStorageKey = vi.fn().mockResolvedValue(false);
+      service._supplementBatchSavedMetadata = vi.fn().mockResolvedValue(true);
+      service._applyInPlaceConversion = vi.fn().mockResolvedValue();
 
       const result = await service._tryBatchStableMigration({ url, stableUrl, oldHighlights });
 
@@ -904,9 +896,9 @@ describe('MigrationService', () => {
     });
 
     test('should fallback to in-place conversion when migrateStorageKey and supplement both fail', async () => {
-      service.migrateStorageKey = jest.fn().mockResolvedValue(false);
-      service._supplementBatchSavedMetadata = jest.fn().mockResolvedValue(false);
-      service._applyInPlaceConversion = jest.fn().mockResolvedValue();
+      service.migrateStorageKey = vi.fn().mockResolvedValue(false);
+      service._supplementBatchSavedMetadata = vi.fn().mockResolvedValue(false);
+      service._applyInPlaceConversion = vi.fn().mockResolvedValue();
 
       const result = await service._tryBatchStableMigration({ url, stableUrl, oldHighlights });
 
@@ -915,8 +907,8 @@ describe('MigrationService', () => {
     });
 
     test('should fallback to in-place conversion when migrateStorageKey throws', async () => {
-      service.migrateStorageKey = jest.fn().mockRejectedValue(new Error('migrate failed'));
-      service._applyInPlaceConversion = jest.fn().mockResolvedValue();
+      service.migrateStorageKey = vi.fn().mockRejectedValue(new Error('migrate failed'));
+      service._applyInPlaceConversion = vi.fn().mockResolvedValue();
 
       const result = await service._tryBatchStableMigration({ url, stableUrl, oldHighlights });
 
@@ -937,8 +929,8 @@ describe('MigrationService', () => {
       const rootStableUrl = 'https://example.com/';
 
       isRootUrl.mockReturnValueOnce(true);
-      service.migrateStorageKey = jest.fn().mockResolvedValue(false);
-      service._applyInPlaceConversion = jest.fn().mockResolvedValue();
+      service.migrateStorageKey = vi.fn().mockResolvedValue(false);
+      service._applyInPlaceConversion = vi.fn().mockResolvedValue();
 
       const result = await service._tryBatchStableMigration({
         url,
@@ -1161,7 +1153,7 @@ describe('MigrationService', () => {
       mockInjectionService.injectWithResponse.mockResolvedValue({ ready: false });
 
       const originalSetTimeout = globalThis.setTimeout;
-      globalThis.setTimeout = jest.fn(cb => cb());
+      globalThis.setTimeout = vi.fn(cb => cb());
 
       const promise = service.executeContentMigration({ url: targetUrl }, sender);
       await expect(promise).rejects.toThrow(/timeout/);

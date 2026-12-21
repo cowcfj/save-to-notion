@@ -1,26 +1,22 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 
 const loggerMock = {
-  debug: jest.fn(),
-  info: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
-  log: jest.fn(),
+  debug: vi.fn(),
+  info: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+  log: vi.fn(),
 };
 const mockLoggerModule = {
   __esModule: true,
   default: loggerMock,
 };
 
-if (process.env.NODE_OPTIONS?.includes('--experimental-vm-modules')) {
-  jest.unstable_mockModule('../../../../../scripts/utils/Logger.js', () => mockLoggerModule);
-} else {
-  jest.mock('../../../../../scripts/utils/Logger.js', () => mockLoggerModule);
-}
+vi.doMock('../../../../../scripts/utils/Logger.js', () => mockLoggerModule);
 
 let Logger;
 let convertStoryAtoms;
@@ -35,13 +31,13 @@ beforeAll(async () => {
 
 function makeDeps() {
   return {
-    richTextChunkBuilder: jest.fn(text => [{ type: 'text', text: { content: text } }]),
-    stripHtml: jest.fn(html => html.replaceAll(/<[^<>]*>/g, '')),
+    richTextChunkBuilder: vi.fn(text => [{ type: 'text', text: { content: text } }]),
+    stripHtml: vi.fn(html => html.replaceAll(/<[^<>]*>/g, '')),
   };
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
+  vi.clearAllMocks();
 });
 
 describe('StoryAtomsConverter', () => {
@@ -177,6 +173,69 @@ describe('StoryAtomsConverter', () => {
         deps
       );
       expect(result.map(b => b.type)).toEqual(['heading_2', 'image']);
+    });
+
+    test.each([
+      ['unknown', 'unknown'],
+      ['prototype', '__proto__'],
+      ['constructor', 'constructor'],
+      ['toString', 'toString'],
+      ['hasOwnProperty', 'hasOwnProperty'],
+      ['missing', undefined],
+      ['null', null],
+      ['number', 1],
+      ['boolean', true],
+      ['array', ['text']],
+      ['object', {}],
+    ])('skips %s atom type without invoking builders', (_label, type) => {
+      const deps = makeDeps();
+
+      expect(convertStoryAtoms([{ type, content: '應跳過的內容' }], deps)).toEqual([]);
+      expect(deps.stripHtml).not.toHaveBeenCalled();
+      expect(deps.richTextChunkBuilder).not.toHaveBeenCalled();
+    });
+
+    test('keeps valid text and image blocks around an invalid atom', () => {
+      const deps = makeDeps();
+      const result = convertStoryAtoms(
+        [
+          { type: 'text', content: '<p>保留文字</p>' },
+          { type: '__proto__', content: '應跳過的內容' },
+          { type: 'image', url: 'https://example.com/image.jpg', caption: '圖片說明' },
+        ],
+        deps
+      );
+
+      expect(result).toEqual([
+        {
+          object: 'block',
+          type: 'paragraph',
+          paragraph: { rich_text: [{ type: 'text', text: { content: '保留文字' } }] },
+        },
+        {
+          object: 'block',
+          type: 'image',
+          image: {
+            type: 'external',
+            external: { url: 'https://example.com/image.jpg' },
+            caption: [{ type: 'text', text: { content: '圖片說明' } }],
+          },
+        },
+      ]);
+      expect(deps.stripHtml.mock.calls).toEqual([['<p>保留文字</p>']]);
+      expect(deps.richTextChunkBuilder.mock.calls).toEqual([['保留文字'], ['圖片說明']]);
+    });
+
+    test('rejects an object type without coercing it to a builder key', () => {
+      const deps = makeDeps();
+      const toString = vi.fn(() => 'text');
+
+      expect(convertStoryAtoms([{ type: { toString }, content: '應跳過的內容' }], deps)).toEqual(
+        []
+      );
+      expect(toString).not.toHaveBeenCalled();
+      expect(deps.stripHtml).not.toHaveBeenCalled();
+      expect(deps.richTextChunkBuilder).not.toHaveBeenCalled();
     });
   });
 });

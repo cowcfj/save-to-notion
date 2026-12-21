@@ -62,7 +62,7 @@ export class Toast {
     this.shadowRoot.append(container);
     this.container = container;
 
-    // 用 setTimeout(.., 0) 而非 rAF，因為 jest fake timers 對 rAF 支援較不穩定，
+    // 用 setTimeout(.., 0) 而非 rAF，方便 fake timers 穩定控制排程，
     // 且 toast 顯示時機差幾毫秒對使用者無感。
     this.showTimer = setTimeout(() => {
       this.showTimer = null;

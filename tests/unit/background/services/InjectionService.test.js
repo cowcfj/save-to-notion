@@ -1,23 +1,19 @@
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 
 const mockLoggerModule = {
   __esModule: true,
   default: {
-    info: jest.fn(),
-    warn: jest.fn(),
-    error: jest.fn(),
-    success: jest.fn(),
-    debug: jest.fn(),
-    start: jest.fn(),
-    ready: jest.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    success: vi.fn(),
+    debug: vi.fn(),
+    start: vi.fn(),
+    ready: vi.fn(),
   },
 };
 
-if (process.env.NODE_OPTIONS?.includes('--experimental-vm-modules')) {
-  jest.unstable_mockModule('../../../../scripts/utils/Logger.js', () => mockLoggerModule);
-} else {
-  jest.mock('../../../../scripts/utils/Logger.js', () => mockLoggerModule);
-}
+vi.doMock('../../../../scripts/utils/Logger.js', () => mockLoggerModule);
 
 let InjectionService;
 let isRestrictedInjectionUrl;
@@ -63,17 +59,17 @@ function recreateInjectedFunction(func) {
 }
 
 // NOTE: We have two mocks for Logger here:
-// 1. Module-level mock (jest.mock above): Intercepts direct imports of Logger in other files (e.g., helpers).
+// 1. Module-level mock (vi.mock above): Intercepts direct imports of Logger in other files (e.g., helpers).
 // 2. mockLogger (const below): Injected into InjectionService constructor for direct verification of service logic.
 // Both are needed because the service uses dependency injection, but some static utils might import Logger directly.
 
 // Mock chrome API
 globalThis.chrome = {
   scripting: {
-    executeScript: jest.fn(),
+    executeScript: vi.fn(),
   },
   tabs: {
-    sendMessage: jest.fn(),
+    sendMessage: vi.fn(),
   },
   runtime: {
     lastError: null,
@@ -82,19 +78,21 @@ globalThis.chrome = {
 
 // Mock Logger
 const mockLogger = {
-  log: jest.fn(),
-  debug: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
-  success: jest.fn(),
-  start: jest.fn(),
+  log: vi.fn(),
+  debug: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+  success: vi.fn(),
+  start: vi.fn(),
 };
 
 describe('InjectionService', () => {
   let service = null;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
+    chrome.scripting.executeScript.mockReset();
+    chrome.tabs.sendMessage.mockReset();
     service = new InjectionService({ logger: mockLogger });
     chrome.runtime.lastError = null;
   });
@@ -103,6 +101,8 @@ describe('InjectionService', () => {
     delete globalThis.HighlighterV2;
     delete globalThis.notionHighlighter;
     delete globalThis.__NOTION_RAIL_READY__;
+    delete globalThis.collectHighlights;
+    delete globalThis.clearPageHighlights;
     Object.defineProperty(chrome.runtime, 'lastError', {
       value: null,
       writable: true,
@@ -276,9 +276,9 @@ describe('InjectionService', () => {
     });
 
     it('[REGRESSION] 注入後應啟動 Floating Rail 而不是 legacy toolbar', async () => {
-      const railShow = jest.fn();
-      const activateHighlighting = jest.fn();
-      const toolbarShow = jest.fn();
+      const railShow = vi.fn();
+      const activateHighlighting = vi.fn();
+      const toolbarShow = vi.fn();
       globalThis.HighlighterV2 = {
         rail: {
           show: railShow,
@@ -332,7 +332,7 @@ describe('InjectionService', () => {
     });
 
     it('[REGRESSION] rail readiness timeout 時應回退為未初始化狀態', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       try {
         globalThis.__NOTION_RAIL_READY__ = new Promise(() => {});
 
@@ -344,7 +344,7 @@ describe('InjectionService', () => {
 
           const injectedFunc = recreateInjectedFunction(opts.func);
           const resultPromise = injectedFunc();
-          await jest.advanceTimersByTimeAsync(2000);
+          await vi.advanceTimersByTimeAsync(2000);
           const result = await resultPromise;
           verifyResult([{ result }]);
         });
@@ -356,18 +356,18 @@ describe('InjectionService', () => {
       } finally {
         delete globalThis.__NOTION_RAIL_READY__;
         delete globalThis.HighlighterV2;
-        jest.useRealTimers();
+        vi.useRealTimers();
       }
     });
 
     it('[REGRESSION] rail ready 前應持續輪詢直到 activateRail', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       try {
         globalThis.HighlighterV2 = {
-          manager: { getCount: jest.fn(() => 7) },
+          manager: { getCount: vi.fn(() => 7) },
         };
-        const railShow = jest.fn();
-        const activateHighlighting = jest.fn();
+        const railShow = vi.fn();
+        const activateHighlighting = vi.fn();
         let resolveRailReady = null;
         globalThis.__NOTION_RAIL_READY__ = new Promise(resolve => {
           resolveRailReady = resolve;
@@ -383,12 +383,12 @@ describe('InjectionService', () => {
           const resultPromise = injectedFunc();
           resolveRailReady({ success: true });
           await Promise.resolve();
-          await jest.advanceTimersByTimeAsync(100);
+          await vi.advanceTimersByTimeAsync(100);
           globalThis.HighlighterV2.rail = {
             show: railShow,
             activateHighlighting,
           };
-          await jest.advanceTimersByTimeAsync(100);
+          await vi.advanceTimersByTimeAsync(100);
           const result = await resultPromise;
           verifyResult([{ result }]);
         });
@@ -402,19 +402,19 @@ describe('InjectionService', () => {
       } finally {
         delete globalThis.__NOTION_RAIL_READY__;
         delete globalThis.HighlighterV2;
-        jest.useRealTimers();
+        vi.useRealTimers();
       }
     });
   });
 
   describe('ensureBundleInjected', () => {
     beforeEach(() => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
     });
 
     afterEach(() => {
-      jest.clearAllTimers();
-      jest.useRealTimers();
+      vi.clearAllTimers();
+      vi.useRealTimers();
     });
 
     it('應在 Bundle 已存在時不重複注入', async () => {
@@ -559,7 +559,7 @@ describe('InjectionService', () => {
       const promise = service.ensureBundleInjected(1);
 
       // Fast-forward PING timeout
-      jest.advanceTimersByTime(2500);
+      vi.advanceTimersByTime(2500);
 
       const result = await promise;
       expect(result).toBe(true);
@@ -824,8 +824,8 @@ describe('InjectionService', () => {
 
   describe('Business Operations Wrappers', () => {
     it('activateFloatingRailInPage 應在序列化後仍可獨立執行（無外部閉包依賴）', async () => {
-      const railShow = jest.fn();
-      const activateHighlighting = jest.fn();
+      const railShow = vi.fn();
+      const activateHighlighting = vi.fn();
       globalThis.HighlighterV2 = {
         rail: { show: railShow, activateHighlighting },
         manager: { getCount: () => 3 },
@@ -851,8 +851,8 @@ describe('InjectionService', () => {
     });
 
     it('activateFloatingRailInPage 應直接啟動現有 rail 並回傳 highlight count', async () => {
-      const railShow = jest.fn();
-      const activateHighlighting = jest.fn();
+      const railShow = vi.fn();
+      const activateHighlighting = vi.fn();
       globalThis.HighlighterV2 = {
         rail: { show: railShow, activateHighlighting },
         manager: { getCount: () => 5 },
@@ -890,7 +890,7 @@ describe('InjectionService', () => {
     });
 
     it('collectHighlights 應呼叫頁面 collectHighlights callback', async () => {
-      const collectHighlights = jest.fn(() => ['highlight-from-page']);
+      const collectHighlights = vi.fn(() => ['highlight-from-page']);
       globalThis.collectHighlights = collectHighlights;
       chrome.scripting.executeScript.mockImplementation(async (opts, cb) => {
         cb([{ result: await opts.func() }]);
@@ -915,7 +915,7 @@ describe('InjectionService', () => {
     });
 
     it('clearPageHighlights 應呼叫頁面 clearPageHighlights callback', async () => {
-      const clearPageHighlights = jest.fn();
+      const clearPageHighlights = vi.fn();
       globalThis.clearPageHighlights = clearPageHighlights;
       chrome.scripting.executeScript.mockImplementation(async (opts, cb) => {
         cb([{ result: await opts.func() }]);

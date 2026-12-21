@@ -1,7 +1,8 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 /* global document */
+import { vi } from 'vitest';
 import { UIManager } from '../../../pages/options/UIManager.js';
 
 describe('UIManager', () => {
@@ -24,13 +25,13 @@ describe('UIManager', () => {
     uiManager.init();
 
     // Mock setTimeout
-    jest.useFakeTimers();
+    vi.useFakeTimers();
   });
 
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
     document.body.innerHTML = '';
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   test('showStatus displays message and sets class', () => {
@@ -45,7 +46,7 @@ describe('UIManager', () => {
 
     expect(mockStatus.textContent).toBe('Success');
 
-    jest.advanceTimersByTime(3000);
+    vi.advanceTimersByTime(3000);
 
     expect(mockStatus.textContent).toBe('');
     expect(mockStatus.className).toBe('');
@@ -92,7 +93,7 @@ describe('UIManager', () => {
 
     test('should reject SVG with script tags', () => {
       const maliciousSvg = '<svg><script>alert("XSS")</script><circle cx="8" cy="8" r="8"/></svg>';
-      const consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation();
+      const consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation();
 
       uiManager.showStatus(`${maliciousSvg}惡意 SVG`, 'info');
 
@@ -112,7 +113,7 @@ describe('UIManager', () => {
 
     test('should reject SVG with javascript: protocol', () => {
       const maliciousSvg = '<svg><a href="javascript:alert(1)"><circle/></a></svg>';
-      const consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation();
+      const consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation();
 
       uiManager.showStatus(`${maliciousSvg}惡意連結`, 'info');
 
@@ -125,7 +126,7 @@ describe('UIManager', () => {
 
     test('should reject SVG with event handlers', () => {
       const maliciousSvg = '<svg><circle onload="alert(1)" cx="8" cy="8" r="8"/></svg>';
-      const consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation();
+      const consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation();
 
       uiManager.showStatus(`${maliciousSvg}惡意事件`, 'info');
 

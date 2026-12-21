@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, vi, test } from 'vitest';
 
 const originalAnalytics = globalThis.analytics;
 
@@ -45,6 +45,30 @@ describe('root URL and page complexity native ESM siblings', () => {
 
   afterEach(() => {
     restoreAnalytics();
+  });
+
+  test('候選回呼失敗仍保留長文的 Markdown 容器計數與策略', async () => {
+    const { detectPageComplexity, selectExtractor } =
+      await import('../../../scripts/utils/pageComplexityDetector.js');
+    const { default: Logger } = await import('../../../scripts/utils/Logger.js');
+    document.body.innerHTML = `<article class="markdown-body">${'文章正文'.repeat(1500)}</article>`;
+    const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => {});
+    const callback = vi.fn(() => {
+      throw new Error('候選交付失敗');
+    });
+    try {
+      const result = detectPageComplexity(document, callback);
+      expect(callback).toHaveBeenCalledTimes(1);
+      expect(callback.mock.calls[0][0][0]).toBe(document.querySelector('.markdown-body'));
+      expect(result.isLongForm).toBe(true);
+      expect(result.metrics.markdownContainers).toBe(1);
+      expect(selectExtractor(result).extractor).toBe('markdown');
+      expect(warn).toHaveBeenCalledWith('無法交付 Markdown 容器候選', {
+        action: 'detectPageComplexity',
+      });
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   test('urlUtils normalizes noisy URLs and resolves stable storage URLs', async () => {
@@ -98,7 +122,7 @@ describe('root URL and page complexity native ESM siblings', () => {
           <p>${'JavaScript API module import export Promise async function class object. '.repeat(
             12
           )}</p>
-          <pre><code>import { test } from '@jest/globals';</code></pre>
+          <pre><code>import { test } from 'vitest';</code></pre>
           <pre><code>export function run() { return true; }</code></pre>
           <pre><code>await import('./module.js');</code></pre>
         </article>
@@ -128,6 +152,27 @@ describe('root URL and page complexity native ESM siblings', () => {
       })
     );
     expect(report.selection.extractor).toBe('markdown');
+  });
+
+  test('pageComplexityDetector reads and analyzes the page text once in native ESM', async () => {
+    const { detectPageComplexity } =
+      await import('../../../scripts/utils/pageComplexityDetector.js');
+    document.body.textContent = ' \tGo\u3000go FUNCTION c++\n ';
+    const bodyTextSpy = vi.spyOn(document.body, 'textContent', 'get');
+
+    try {
+      const result = detectPageComplexity(document);
+
+      expect(bodyTextSpy).toHaveBeenCalledTimes(1);
+      expect(result.metrics.textLength).toBe(18);
+      expect(result.technicalFeatures).toEqual({
+        technicalTermCount: 3,
+        technicalRatio: 0.75,
+        isTechnical: true,
+      });
+    } finally {
+      bodyTextSpy.mockRestore();
+    }
   });
 
   test('pageComplexityDetector routes cluttered media pages to readability', async () => {
@@ -311,7 +356,7 @@ describe('root URL and page complexity native ESM siblings', () => {
 
   test('pageComplexityDetector sends analytics payloads for extraction analysis', async () => {
     const { logAnalysis } = await import('../../../scripts/utils/pageComplexityDetector.js');
-    globalThis.analytics = { track: jest.fn() };
+    globalThis.analytics = { track: vi.fn() };
 
     logAnalysis(
       createComplexity({ metrics: { textLength: 1500 } }),

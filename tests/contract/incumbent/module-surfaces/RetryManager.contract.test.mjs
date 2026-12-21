@@ -1,3 +1,5 @@
+/** @vitest-environment node */
+
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -21,7 +23,7 @@ describe('RetryManager module surface contracts', () => {
     );
   });
 
-  test('raw Node ESM import exposes RetryManager helpers without Jest transforms', () => {
+  test('raw Node ESM import exposes RetryManager helpers without test-runner transforms', () => {
     const result = spawnSync(
       process.execPath,
       [
@@ -37,7 +39,7 @@ describe('RetryManager module surface contracts', () => {
           '      console.error(`${key}:${typeof exported[key]}`);',
           '      process.exit(1);',
           '    }',
-          "    if (Object.hasOwn(globalThis, key)) {",
+          '    if (Object.hasOwn(globalThis, key)) {',
           '      console.error(`global:${key}`);',
           '      process.exit(1);',
           '    }',
@@ -83,3 +85,4 @@ describe('RetryManager module surface contracts', () => {
     expect(Object.hasOwn(sandbox, 'fetchWithRetry')).toBe(false);
   });
 });
+/** @vitest-environment node */

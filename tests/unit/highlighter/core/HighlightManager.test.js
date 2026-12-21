@@ -1,50 +1,40 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 
 const mockDomUtils = {
-  supportsHighlightAPI: jest.fn(() => true),
+  supportsHighlightAPI: vi.fn(() => true),
 };
 const mockLogger = {
-  info: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
-  log: jest.fn(),
-  debug: jest.fn(),
-  success: jest.fn(),
-  start: jest.fn(),
-  ready: jest.fn(),
+  info: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+  log: vi.fn(),
+  debug: vi.fn(),
+  success: vi.fn(),
+  start: vi.fn(),
+  ready: vi.fn(),
 };
 const mockRangeModule = {
-  serializeRange: jest.fn(),
-  restoreRangeWithRetry: jest.fn(),
+  serializeRange: vi.fn(),
+  restoreRangeWithRetry: vi.fn(),
 };
 let HighlightManager;
 const Logger = mockLogger;
 const { restoreRangeWithRetry } = mockRangeModule;
 
 // Mock dependencies
-jest.mock('../../../../scripts/highlighter/utils/dom.js', () => mockDomUtils);
+vi.doMock('../../../../scripts/highlighter/utils/dom.js', () => mockDomUtils);
 
-jest.mock('../../../../scripts/utils/Logger.js', () => ({
+vi.doMock('../../../../scripts/utils/Logger.js', () => ({
   __esModule: true,
   default: mockLogger,
   ...mockLogger,
 }));
 
-jest.mock('../../../../scripts/highlighter/core/Range.js', () => mockRangeModule);
-
-if (typeof jest.unstable_mockModule === 'function') {
-  jest.unstable_mockModule('../../../../scripts/highlighter/utils/dom.js', () => mockDomUtils);
-  jest.unstable_mockModule('../../../../scripts/utils/Logger.js', () => ({
-    __esModule: true,
-    default: mockLogger,
-    ...mockLogger,
-  }));
-  jest.unstable_mockModule('../../../../scripts/highlighter/core/Range.js', () => mockRangeModule);
-}
+vi.doMock('../../../../scripts/highlighter/core/Range.js', () => mockRangeModule);
 
 beforeAll(async () => {
   ({ HighlightManager } = await import('../../../../scripts/highlighter/core/HighlightManager.js'));
@@ -101,7 +91,7 @@ function prepareRestoreItem(overrides = {}) {
 
 async function runRestoreScenario(manager, itemOverrides, configureApplyHighlightAPI = () => {}) {
   const item = prepareRestoreItem(itemOverrides);
-  const applyHighlightApiSpy = jest.spyOn(manager, 'applyHighlightAPI');
+  const applyHighlightApiSpy = vi.spyOn(manager, 'applyHighlightAPI');
 
   configureApplyHighlightAPI(applyHighlightApiSpy);
 
@@ -113,7 +103,7 @@ async function runRestoreScenario(manager, itemOverrides, configureApplyHighligh
 
 function mockRestoredRange() {
   const range = document.createRange();
-  jest.mocked(restoreRangeWithRetry).mockResolvedValue(range);
+  vi.mocked(restoreRangeWithRetry).mockResolvedValue(range);
   return range;
 }
 
@@ -141,32 +131,32 @@ describe('core/HighlightManager', () => {
 
     // Mock sub-modules
     mockStyleManager = {
-      initialize: jest.fn(),
-      injectStyles: jest.fn(),
-      updateMode: jest.fn(),
-      getHighlightObject: jest.fn().mockReturnValue({
-        add: jest.fn(),
-        delete: jest.fn(),
-        clear: jest.fn(),
+      initialize: vi.fn(),
+      injectStyles: vi.fn(),
+      updateMode: vi.fn(),
+      getHighlightObject: vi.fn().mockReturnValue({
+        add: vi.fn(),
+        delete: vi.fn(),
+        clear: vi.fn(),
       }),
-      clearAllHighlights: jest.fn(),
-      cleanup: jest.fn(),
+      clearAllHighlights: vi.fn(),
+      cleanup: vi.fn(),
     };
 
     mockStorage = {
-      save: jest.fn(),
-      restore: jest.fn(),
-      collectForNotion: jest.fn().mockReturnValue([]),
+      save: vi.fn(),
+      restore: vi.fn(),
+      collectForNotion: vi.fn().mockReturnValue([]),
     };
 
     mockInteraction = {
-      handleClick: jest.fn(),
-      getHighlightAtPoint: jest.fn(),
+      handleClick: vi.fn(),
+      getHighlightAtPoint: vi.fn(),
     };
 
     mockMigration = {
-      checkAndMigrate: jest.fn(),
-      migrateToNewFormat: jest.fn(),
+      checkAndMigrate: vi.fn(),
+      migrateToNewFormat: vi.fn(),
     };
 
     manager = new HighlightManager();
@@ -182,7 +172,7 @@ describe('core/HighlightManager', () => {
     if (manager) {
       manager.cleanup();
     }
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   describe('initialization', () => {
@@ -279,7 +269,7 @@ describe('core/HighlightManager', () => {
     });
 
     test('should not advance nextId or keep stale entry when highlight addition returns false', () => {
-      jest.spyOn(manager, 'applyHighlightAPI').mockReturnValue(false);
+      vi.spyOn(manager, 'applyHighlightAPI').mockReturnValue(false);
 
       const range = createTextRange('Retry Test', 0, 5);
 
@@ -293,7 +283,7 @@ describe('core/HighlightManager', () => {
       expect(manager.nextId).toBe(initialId);
 
       manager.applyHighlightAPI.mockRestore();
-      mockStyleManager.getHighlightObject.mockReturnValue({ add: jest.fn() });
+      mockStyleManager.getHighlightObject.mockReturnValue({ add: vi.fn() });
 
       const id2 = manager.addHighlight(range, 'yellow');
       expect(id2).toBe(`h${initialId}`);
@@ -301,7 +291,7 @@ describe('core/HighlightManager', () => {
     });
 
     test('should not advance nextId or keep stale entry when applyHighlightAPI throws', () => {
-      jest.spyOn(manager, 'applyHighlightAPI').mockImplementation(() => {
+      vi.spyOn(manager, 'applyHighlightAPI').mockImplementation(() => {
         throw new Error('styleManager failure');
       });
 
@@ -341,7 +331,7 @@ describe('core/HighlightManager', () => {
       ['string color', 'green', 'green'],
     ])('should resolve %s without styleManager', (_caseName, requestedColor, expectedColor) => {
       const noStyleManager = new HighlightManager({ defaultColor: 'blue' });
-      jest.spyOn(noStyleManager, 'applyHighlightAPI').mockReturnValue(true);
+      vi.spyOn(noStyleManager, 'applyHighlightAPI').mockReturnValue(true);
 
       const id = noStyleManager.addHighlight(createTextRange('No style manager'), requestedColor);
 
@@ -369,7 +359,7 @@ describe('core/HighlightManager', () => {
     });
 
     test('[REGRESSION] startHighlighting 應從目前 selection 建立標註並清除選取', () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       try {
         const div = document.createElement('div');
         div.textContent = 'Hello World';
@@ -379,8 +369,8 @@ describe('core/HighlightManager', () => {
         range.setStart(div.firstChild, 0);
         range.setEnd(div.firstChild, 5);
 
-        const removeAllRanges = jest.fn();
-        jest.spyOn(globalThis, 'getSelection').mockReturnValue({
+        const removeAllRanges = vi.fn();
+        vi.spyOn(globalThis, 'getSelection').mockReturnValue({
           isCollapsed: false,
           toString: () => 'Hello',
           getRangeAt: () => range,
@@ -389,7 +379,7 @@ describe('core/HighlightManager', () => {
 
         manager.startHighlighting('green');
         document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
-        jest.advanceTimersByTime(20);
+        vi.advanceTimersByTime(20);
 
         expect(manager.currentColor).toBe('green');
         expect(manager.highlights.size).toBe(1);
@@ -397,12 +387,12 @@ describe('core/HighlightManager', () => {
         expect(mockStorage.save).toHaveBeenCalled();
         expect(removeAllRanges).toHaveBeenCalled();
       } finally {
-        jest.useRealTimers();
+        vi.useRealTimers();
       }
     });
 
     test('[REGRESSION] startHighlighting 應使用 mouseup 當下的 range snapshot', () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       try {
         const div = document.createElement('div');
         div.textContent = 'Hello World';
@@ -412,7 +402,7 @@ describe('core/HighlightManager', () => {
         range.setStart(div.firstChild, 0);
         range.setEnd(div.firstChild, 5);
 
-        const removeAllRanges = jest.fn();
+        const removeAllRanges = vi.fn();
         const activeSelection = {
           isCollapsed: false,
           toString: () => 'Hello',
@@ -422,19 +412,19 @@ describe('core/HighlightManager', () => {
         const collapsedSelection = {
           isCollapsed: true,
           toString: () => '',
-          getRangeAt: jest.fn(() => {
+          getRangeAt: vi.fn(() => {
             throw new Error('Selection was cleared');
           }),
-          removeAllRanges: jest.fn(),
+          removeAllRanges: vi.fn(),
         };
         let currentSelection = activeSelection;
-        jest.spyOn(globalThis, 'getSelection').mockImplementation(() => currentSelection);
+        vi.spyOn(globalThis, 'getSelection').mockImplementation(() => currentSelection);
 
         manager.startHighlighting('green');
         document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
 
         currentSelection = collapsedSelection;
-        jest.advanceTimersByTime(20);
+        vi.advanceTimersByTime(20);
 
         expect(manager.highlights.size).toBe(1);
         const highlight = [...manager.highlights.values()][0];
@@ -444,12 +434,12 @@ describe('core/HighlightManager', () => {
         expect(removeAllRanges).toHaveBeenCalled();
         expect(collapsedSelection.getRangeAt).not.toHaveBeenCalled();
       } finally {
-        jest.useRealTimers();
+        vi.useRealTimers();
       }
     });
 
     test('[REGRESSION] stopHighlighting 後不再處理 selection mouseup', () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       try {
         const div = document.createElement('div');
         div.textContent = 'Hello World';
@@ -459,30 +449,30 @@ describe('core/HighlightManager', () => {
         range.setStart(div.firstChild, 0);
         range.setEnd(div.firstChild, 5);
 
-        jest.spyOn(globalThis, 'getSelection').mockReturnValue({
+        vi.spyOn(globalThis, 'getSelection').mockReturnValue({
           isCollapsed: false,
           toString: () => 'Hello',
           getRangeAt: () => range,
-          removeAllRanges: jest.fn(),
+          removeAllRanges: vi.fn(),
         });
 
         manager.startHighlighting('yellow');
         manager.stopHighlighting();
         document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
-        jest.advanceTimersByTime(20);
+        vi.advanceTimersByTime(20);
 
         expect(manager.highlights.size).toBe(0);
       } finally {
-        jest.useRealTimers();
+        vi.useRealTimers();
       }
     });
 
     test('startHighlighting 應忽略 extension UI mouseup 且不讀取 selection', () => {
-      const getSelection = jest.spyOn(globalThis, 'getSelection').mockReturnValue({
+      const getSelection = vi.spyOn(globalThis, 'getSelection').mockReturnValue({
         isCollapsed: false,
         toString: () => 'Ignored',
-        getRangeAt: jest.fn(),
-        removeAllRanges: jest.fn(),
+        getRangeAt: vi.fn(),
+        removeAllRanges: vi.fn(),
       });
       const host = document.createElement('div');
       host.id = 'notion-floating-rail-host';
@@ -504,22 +494,22 @@ describe('core/HighlightManager', () => {
     });
 
     test('startHighlighting 應忽略缺少、collapsed 或空白 selection', () => {
-      const addHighlight = jest.spyOn(manager, 'addHighlight');
-      const getSelection = jest.spyOn(globalThis, 'getSelection');
+      const addHighlight = vi.spyOn(manager, 'addHighlight');
+      const getSelection = vi.spyOn(globalThis, 'getSelection');
 
       for (const selection of [
         null,
         {
           isCollapsed: true,
           toString: () => 'Ignored',
-          getRangeAt: jest.fn(),
-          removeAllRanges: jest.fn(),
+          getRangeAt: vi.fn(),
+          removeAllRanges: vi.fn(),
         },
         {
           isCollapsed: false,
           toString: () => '   ',
-          getRangeAt: jest.fn(),
-          removeAllRanges: jest.fn(),
+          getRangeAt: vi.fn(),
+          removeAllRanges: vi.fn(),
         },
       ]) {
         getSelection.mockReturnValue(selection);
@@ -535,13 +525,13 @@ describe('core/HighlightManager', () => {
     });
 
     test('startHighlighting 應在 selection range 複製失敗時記錄錯誤並忽略', () => {
-      const getSelection = jest.spyOn(globalThis, 'getSelection').mockReturnValue({
+      const getSelection = vi.spyOn(globalThis, 'getSelection').mockReturnValue({
         isCollapsed: false,
         toString: () => 'Broken selection',
-        getRangeAt: jest.fn(() => {
+        getRangeAt: vi.fn(() => {
           throw new Error('range unavailable');
         }),
-        removeAllRanges: jest.fn(),
+        removeAllRanges: vi.fn(),
       });
 
       manager.startHighlighting('yellow');
@@ -557,15 +547,15 @@ describe('core/HighlightManager', () => {
     });
 
     test('startHighlighting 應在 addHighlight 拋錯時記錄錯誤並保留 selection', () => {
-      const removeAllRanges = jest.fn();
+      const removeAllRanges = vi.fn();
       const range = createTextRange('Add failure');
-      const getSelection = jest.spyOn(globalThis, 'getSelection').mockReturnValue({
+      const getSelection = vi.spyOn(globalThis, 'getSelection').mockReturnValue({
         isCollapsed: false,
         toString: () => 'Add failure',
         getRangeAt: () => range,
         removeAllRanges,
       });
-      jest.spyOn(manager, 'addHighlight').mockImplementation(() => {
+      vi.spyOn(manager, 'addHighlight').mockImplementation(() => {
         throw new Error('add failed');
       });
 
@@ -718,7 +708,7 @@ describe('core/HighlightManager', () => {
     });
 
     test.each([
-      ['runtime', { storage: { local: { get: jest.fn() } } }],
+      ['runtime', { storage: { local: { get: vi.fn() } } }],
       ['storage', { runtime: { id: 'extension-id' } }],
     ])(
       'getSafeExtensionStorage should return null when chrome.%s is missing',
@@ -730,8 +720,8 @@ describe('core/HighlightManager', () => {
     );
 
     test.each([
-      ['missing runtime.id', { runtime: {}, storage: { local: { get: jest.fn() } } }],
-      ['empty runtime.id', { runtime: { id: '' }, storage: { local: { get: jest.fn() } } }],
+      ['missing runtime.id', { runtime: {}, storage: { local: { get: vi.fn() } } }],
+      ['empty runtime.id', { runtime: { id: '' }, storage: { local: { get: vi.fn() } } }],
     ])('getSafeExtensionStorage should return null when %s', (_caseName, chromeApi) => {
       withChromeApi(chromeApi, () => {
         expect(HighlightManager.getSafeExtensionStorage()).toBeNull();
@@ -739,7 +729,7 @@ describe('core/HighlightManager', () => {
     });
 
     test('getSafeExtensionStorage should return chrome.storage.local inside extension runtime', () => {
-      const localStorageArea = { get: jest.fn() };
+      const localStorageArea = { get: vi.fn() };
       withChromeApi(
         {
           runtime: { id: 'extension-id' },
@@ -762,7 +752,7 @@ describe('core/HighlightManager', () => {
 
     afterEach(() => {
       emptyManager.cleanup();
-      jest.clearAllMocks();
+      vi.clearAllMocks();
     });
 
     test('initialize should log error and abort when dependencies missing', async () => {
@@ -864,7 +854,7 @@ describe('core/HighlightManager', () => {
 
     test('should return false if range creation fails', async () => {
       const item = createRestoreItem();
-      jest.mocked(restoreRangeWithRetry).mockResolvedValue(null);
+      vi.mocked(restoreRangeWithRetry).mockResolvedValue(null);
 
       const result = await manager.restoreLocalHighlight(item);
       expect(result).toBe(false);
@@ -962,7 +952,7 @@ describe('core/HighlightManager', () => {
         color: 'yellow',
       });
       mockRestoredRange();
-      jest.spyOn(manager, '_applyHighlightWithRestoreFallback').mockImplementation(() => {
+      vi.spyOn(manager, '_applyHighlightWithRestoreFallback').mockImplementation(() => {
         throw new Error('unexpected restore failure');
       });
 
@@ -984,9 +974,9 @@ describe('core/HighlightManager', () => {
 
     beforeEach(() => {
       mockToast = {
-        show: jest.fn(),
-        hide: jest.fn(),
-        cleanup: jest.fn(),
+        show: vi.fn(),
+        hide: vi.fn(),
+        cleanup: vi.fn(),
       };
       manager.setDependencies({
         styleManager: mockStyleManager,
@@ -1020,7 +1010,7 @@ describe('core/HighlightManager', () => {
     });
 
     test('addHighlight 視覺回滾時應觸發 error toast', () => {
-      jest.spyOn(manager, 'applyHighlightAPI').mockReturnValue(false);
+      vi.spyOn(manager, 'applyHighlightAPI').mockReturnValue(false);
 
       const range = createTextRange('Rollback test', 0, 8);
 

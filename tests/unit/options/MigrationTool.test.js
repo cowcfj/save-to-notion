@@ -1,17 +1,17 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 /* global document */
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 import { RUNTIME_ACTIONS } from '../../../scripts/config/shared/runtimeActions.js';
 import { ERROR_MESSAGES, UI_MESSAGES } from '../../../scripts/config/shared/messages.js';
 
-const mockConfirmDialog = jest.fn().mockResolvedValue(true);
+const mockConfirmDialog = vi.fn(() => Promise.resolve(true));
 
 const getConfirmDialogMock = () => mockConfirmDialog;
 
 const mockScannerInstance = {
-  scanStorage: jest.fn(),
+  scanStorage: vi.fn(),
 };
 
 const truncateMigrationUrl = (url, maxLength = 50) => {
@@ -24,21 +24,20 @@ const truncateMigrationUrl = (url, maxLength = 50) => {
   return `${url.slice(0, Math.max(0, maxLength - 3))}...`;
 };
 
-const MockMigrationScanner = jest.fn().mockImplementation(() => mockScannerInstance);
+const MockMigrationScanner = vi.fn(
+  class {
+    constructor() {
+      return mockScannerInstance;
+    }
+  }
+);
 MockMigrationScanner.truncateUrl = truncateMigrationUrl;
-MockMigrationScanner.requestBatchMigration = jest.fn();
+MockMigrationScanner.requestBatchMigration = vi.fn();
 
-jest.unstable_mockModule('../../../pages/options/confirmDialog.js', () => ({
+vi.doMock('../../../pages/options/confirmDialog.js', () => ({
   confirmDialog: mockConfirmDialog,
 }));
-jest.unstable_mockModule('../../../pages/options/MigrationScanner.js', () => ({
-  MigrationScanner: MockMigrationScanner,
-}));
-
-jest.mock('../../../pages/options/confirmDialog.js', () => ({
-  confirmDialog: mockConfirmDialog,
-}));
-jest.mock('../../../pages/options/MigrationScanner.js', () => ({
+vi.doMock('../../../pages/options/MigrationScanner.js', () => ({
   MigrationScanner: MockMigrationScanner,
 }));
 
@@ -61,7 +60,7 @@ const renderMigrationToolDom = () => {
         <button id="migration-delete-button" class="btn-danger" disabled>刪除</button>
       </div>
     </div>
-    <div id="migration-progress" style="display: none">
+    <div id="migration-progress" class="progress-container hidden" style="display: none">
       <div class="progress-bar">
         <div id="migration-progress-bar" class="progress-fill"></div>
       </div>
@@ -82,7 +81,7 @@ const installChromeRuntimeMock = () => {
     ...globalThis.chrome,
     runtime: {
       ...globalThis.chrome?.runtime,
-      sendMessage: jest.fn().mockResolvedValue({
+      sendMessage: vi.fn().mockResolvedValue({
         success: true,
         items: [],
         failedItems: [],
@@ -98,10 +97,10 @@ const setupMigrationTool = () => {
   renderMigrationToolDom();
 
   const mockUiManager = new UIManager();
-  mockUiManager.showStatus = jest.fn();
+  mockUiManager.showStatus = vi.fn();
 
   mockScannerInstance.scanStorage.mockReset();
-  MigrationScanner.requestBatchMigration = jest.fn();
+  MigrationScanner.requestBatchMigration = vi.fn();
 
   const migrationTool = new MigrationTool(mockUiManager);
   migrationTool.init();
@@ -141,9 +140,167 @@ describe('MigrationTool', () => {
 
   afterEach(() => {
     document.body.innerHTML = '';
-    jest.useRealTimers();
-    jest.clearAllMocks();
+    vi.useRealTimers();
+    vi.clearAllMocks();
     delete globalThis.chrome;
+  });
+
+  test('批量進度解除 hidden 並在結束後隱藏', () => {
+    migrationTool.showBatchProgress('正在遷移測試資料');
+    expect(migrationTool.elements.progressContainer.classList.contains('hidden')).toBe(false);
+    migrationTool.finishBatchOperation();
+    expect(migrationTool.elements.progressContainer.classList.contains('hidden')).toBe(true);
+  });
+
+  test('批次期間選取變更仍鎖定按鈕並拒絕另一個批次', async () => {
+    let settle;
+    chrome.runtime.sendMessage.mockClear();
+    chrome.runtime.sendMessage.mockReturnValue(
+      new Promise(resolve => {
+        settle = resolve;
+      })
+    );
+    migrationTool.renderMigrationList([
+      { url: 'https://example.com/one', highlightCount: 1 },
+      { url: 'https://example.com/two', highlightCount: 1 },
+    ]);
+    const checkboxes =
+      migrationTool.elements.migrationItems.querySelectorAll('input[type="checkbox"]');
+    checkboxes[0].click();
+    const pending = migrationTool.performSelectedMigration();
+    expect(checkboxes[0].disabled).toBe(true);
+    expect(checkboxes[1].disabled).toBe(true);
+    checkboxes[1].click();
+    expect(checkboxes[1].checked).toBe(false);
+    migrationTool.updateActionButtons();
+    expect(migrationTool.elements.executeButton.disabled).toBe(true);
+    expect(migrationTool.elements.deleteButton.disabled).toBe(true);
+    expect(migrationTool.elements.scanButton.disabled).toBe(true);
+    await migrationTool.performSelectedMigration();
+    await migrationTool.performSelectedDeletion();
+    expect(chrome.runtime.sendMessage).toHaveBeenCalledTimes(1);
+    expect(getConfirmDialogMock()).not.toHaveBeenCalled();
+    expect(migrationTool.elements.progressContainer.classList.contains('hidden')).toBe(false);
+    settle({ success: false, error: '合成批次錯誤' });
+    await pending;
+    expect(migrationTool.elements.executeButton.disabled).toBe(false);
+    expect(checkboxes[0].disabled).toBe(false);
+    expect(checkboxes[1].disabled).toBe(false);
+    expect(migrationTool.elements.progressContainer.classList.contains('hidden')).toBe(true);
+  });
+
+  test('批次成功後同步清除項目勾選與選取計數', async () => {
+    migrationTool.renderMigrationList([
+      { url: 'https://example.com/one', highlightCount: 1 },
+      { url: 'https://example.com/two', highlightCount: 1 },
+    ]);
+    const checkboxes =
+      migrationTool.elements.migrationItems.querySelectorAll('input[type="checkbox"]');
+    checkboxes[0].click();
+    checkboxes[1].click();
+    expect(migrationTool.elements.selectedCount.textContent).toBe('已選 2 項');
+    chrome.runtime.sendMessage.mockResolvedValue({
+      success: true,
+      results: { success: 2, total: 2, failed: 0, details: [] },
+    });
+
+    await migrationTool.performSelectedMigration();
+
+    expect(migrationTool.selectedUrls.size).toBe(0);
+    expect(Array.from(checkboxes).every(checkbox => !checkbox.checked)).toBe(true);
+    expect(migrationTool.elements.selectAllCheckbox.checked).toBe(false);
+    expect(migrationTool.elements.selectAllCheckbox.indeterminate).toBe(false);
+    expect(migrationTool.elements.selectedCount.textContent).toBe('已選 0 項');
+    expect(migrationTool.elements.executeButton.disabled).toBe(true);
+  });
+
+  test('sendMessage 同步拋錯時仍還原進度與操作控制', async () => {
+    migrationTool.selectedUrls.add('https://example.com/one');
+    chrome.runtime.sendMessage.mockImplementation(() => {
+      throw new Error('Runtime unavailable');
+    });
+
+    await expect(migrationTool.performSelectedMigration()).resolves.toBeUndefined();
+
+    expect(migrationTool.batchInProgress).toBe(false);
+    expect(migrationTool.batchRequestPending).toBe(false);
+    expect(migrationTool.elements.progressContainer.classList.contains('hidden')).toBe(true);
+    expect(migrationTool.elements.executeButton.disabled).toBe(false);
+    expect(migrationTool.elements.scanButton.disabled).toBe(false);
+    expect(migrationTool.elements.migrationResult.textContent).toContain('操作失敗');
+  });
+
+  test.each([
+    ['migration success', 'resolve', () => migrationTool.performSelectedMigration()],
+    ['migration failure', 'reject', () => migrationTool.performSelectedMigration()],
+    ['deletion success', 'resolve', () => migrationTool.performSelectedDeletion()],
+    ['deletion failure', 'reject', () => migrationTool.performSelectedDeletion()],
+  ])('%s 等待逾時會鎖定操作，背景回覆後自動重新掃描', async (_operation, outcome, performBatch) => {
+    vi.useFakeTimers();
+    mockScanner.scanStorage.mockResolvedValue({ needsMigration: false, items: [] });
+    let resolveResponse;
+    let rejectResponse;
+    chrome.runtime.sendMessage.mockClear();
+    chrome.runtime.sendMessage.mockReturnValue(
+      new Promise((resolve, reject) => {
+        resolveResponse = resolve;
+        rejectResponse = reject;
+      })
+    );
+    migrationTool.selectedUrls.add('https://example.com/one');
+    const pending = performBatch();
+    await vi.advanceTimersByTimeAsync(299_999);
+    expect(migrationTool.elements.executeButton.disabled).toBe(true);
+    expect(migrationTool.elements.progressContainer.classList.contains('hidden')).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(migrationTool.elements.executeButton.disabled).toBe(true);
+    expect(migrationTool.elements.scanButton.disabled).toBe(true);
+    await pending;
+    expect(migrationTool.elements.progressContainer.classList.contains('hidden')).toBe(true);
+    expect(migrationTool.elements.migrationResult.textContent).toContain('等待批次操作逾時');
+    expect(migrationTool.elements.migrationResult.textContent).toContain('背景可能仍在處理');
+    const timeoutResult = migrationTool.elements.migrationResult.textContent;
+    expect(migrationTool.batchRequestPending).toBe(true);
+    expect(mockScanner.scanStorage).not.toHaveBeenCalled();
+    await migrationTool.scanForLegacyHighlights();
+    expect(mockScanner.scanStorage).not.toHaveBeenCalled();
+    await performBatch();
+    expect(chrome.runtime.sendMessage).toHaveBeenCalledTimes(1);
+    expect(migrationTool.elements.progressContainer.classList.contains('hidden')).toBe(true);
+    expect(migrationTool.elements.migrationResult.textContent).toContain('上一個批次仍在背景處理');
+    if (outcome === 'resolve') {
+      resolveResponse({ success: true, results: { success: 1, total: 1, failed: 0, details: [] } });
+    } else {
+      rejectResponse(new Error('晚到的合成失敗'));
+    }
+    await vi.advanceTimersByTimeAsync(0);
+    expect(migrationTool.batchRequestPending).toBe(false);
+    expect(mockScanner.scanStorage).toHaveBeenCalledTimes(1);
+    expect(migrationTool.elements.scanButton.disabled).toBe(false);
+    expect(migrationTool.elements.migrationResult.textContent).toBe('');
+    expect(migrationTool.elements.scanStatus.textContent).toContain('未發現舊版格式');
+    expect(timeoutResult).toContain('等待批次操作逾時');
+    expect(migrationTool.selectedUrls.size).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  test.each(['resolve', 'reject'])('批次 %s 在 deadline 前結束會清除等待 timer', async outcome => {
+    vi.useFakeTimers();
+    migrationTool.selectedUrls.add('https://example.com/one');
+    if (outcome === 'resolve') {
+      chrome.runtime.sendMessage.mockResolvedValue({
+        success: true,
+        results: { success: 1, total: 1, failed: 0, details: [] },
+      });
+    } else {
+      chrome.runtime.sendMessage.mockRejectedValue(new Error('合成失敗'));
+    }
+    await migrationTool.performSelectedMigration();
+    expect(vi.getTimerCount()).toBe(0);
+    const result = migrationTool.elements.migrationResult.textContent;
+    await vi.advanceTimersByTimeAsync(300_000);
+    expect(migrationTool.elements.migrationResult.textContent).toBe(result);
+    expect(migrationTool.elements.scanButton.disabled).toBe(false);
   });
 
   describe('scanForLegacyHighlights', () => {
@@ -251,7 +408,7 @@ describe('MigrationTool Extended', () => {
 
   afterEach(() => {
     document.body.innerHTML = '';
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     delete globalThis.chrome;
   });
 
@@ -310,9 +467,9 @@ describe('MigrationTool Extended', () => {
 
   describe('performSelectedDeletion', () => {
     afterEach(() => {
-      jest.clearAllTimers();
-      jest.useRealTimers();
-      jest.restoreAllMocks();
+      vi.clearAllTimers();
+      vi.useRealTimers();
+      vi.restoreAllMocks();
     });
 
     test.each([
@@ -363,9 +520,9 @@ describe('MigrationTool Extended', () => {
       },
     ])('$name', async ({ urls, results, verifyResult }) => {
       expect.hasAssertions();
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       getConfirmDialogMock().mockResolvedValueOnce(true);
-      jest.spyOn(migrationTool, 'scanForLegacyHighlights').mockResolvedValue();
+      vi.spyOn(migrationTool, 'scanForLegacyHighlights').mockResolvedValue();
 
       chrome.runtime.sendMessage.mockResolvedValue({
         success: true,
@@ -387,7 +544,7 @@ describe('MigrationTool Extended', () => {
       const migrationResult = document.querySelector('#migration-result');
       verifyResult(migrationResult);
 
-      jest.runOnlyPendingTimers();
+      vi.runOnlyPendingTimers();
       expect(migrationTool.scanForLegacyHighlights).toHaveBeenCalled();
     });
 
@@ -417,8 +574,8 @@ describe('MigrationTool Extended', () => {
     });
 
     test('success response 應送出正確 action 且顯示 success result，清空 selectedUrls，dispatch storageUsageUpdate', async () => {
-      jest.spyOn(migrationTool, 'showBatchMigrationResult').mockImplementation(() => {});
-      const dispatchSpy = jest.spyOn(document, 'dispatchEvent');
+      vi.spyOn(migrationTool, 'showBatchMigrationResult').mockImplementation(() => {});
+      const dispatchSpy = vi.spyOn(document, 'dispatchEvent');
 
       chrome.runtime.sendMessage.mockResolvedValue({
         success: true,
@@ -546,7 +703,7 @@ describe('MigrationTool Extended', () => {
       },
     ])('$name', ({ url, render, getRenderedText }) => {
       expect.hasAssertions();
-      const truncateSpy = jest
+      const truncateSpy = vi
         .spyOn(MigrationScanner, 'truncateUrl')
         .mockImplementation((url, maxLength) => `cut(${url},${maxLength})`);
 

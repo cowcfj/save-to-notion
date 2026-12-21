@@ -3,6 +3,8 @@
  * 覆蓋重試條件、Retry-After、AbortSignal、超時、jitter 注入、DOM context 與覆寫回應判斷。
  */
 
+import { vi } from 'vitest';
+
 import { RetryManager, withRetry, fetchWithRetry } from '../../../scripts/utils/RetryManager.js';
 import {
   MockHeaders,
@@ -13,15 +15,15 @@ import {
 
 describe('RetryManager', () => {
   beforeEach(() => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
   });
 
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   test('fetch: 503 並帶 Retry-After 秒數時應重試，並遵循延遲', async () => {
-    const fetchFunction = jest
+    const fetchFunction = vi
       .fn()
       // 第一次回傳 503 + Retry-After: 2 秒
       .mockImplementationOnce(() => {
@@ -60,7 +62,7 @@ describe('RetryManager', () => {
 
   test('fetch: 429 並帶 HTTP 日期 Retry-After 應重試', async () => {
     // 使用秒數格式的 Retry-After
-    const fetchFunction = jest
+    const fetchFunction = vi
       .fn()
       .mockImplementationOnce(() =>
         Promise.resolve({
@@ -96,7 +98,7 @@ describe('RetryManager', () => {
   });
 
   test('fetch: 404 不應重試（直接返回回應）', async () => {
-    const fetchFunction = jest
+    const fetchFunction = vi
       .fn()
       .mockResolvedValue({ status: 404, ok: false, headers: new MockHeaders() });
     const rm = new RetryManager({});
@@ -117,7 +119,7 @@ describe('RetryManager', () => {
   });
 
   test('fetch: 自訂 shouldRetryResponse=false 應覆蓋預設（即使 503 也不重試）', async () => {
-    const fetchFunction = jest.fn().mockResolvedValue({ status: 503, headers: new MockHeaders() });
+    const fetchFunction = vi.fn().mockResolvedValue({ status: 503, headers: new MockHeaders() });
     const rm = new RetryManager({});
     const wrapped = rm.wrapFetch(fetchFunction, {
       shouldRetryResponse: () => false,
@@ -129,7 +131,7 @@ describe('RetryManager', () => {
   });
 
   test('fetch: shouldRetryResponse 拋出時應回退到預設 HTTP 狀態判斷', async () => {
-    const fetchFunction = jest
+    const fetchFunction = vi
       .fn()
       .mockResolvedValueOnce({ status: 503, headers: new MockHeaders() })
       .mockResolvedValueOnce({ status: 200, ok: true, headers: new MockHeaders() });
@@ -153,7 +155,7 @@ describe('RetryManager', () => {
 
   test('execute: NetworkError 重試兩次後成功，統計應正確', async () => {
     let count = 0;
-    const op = jest.fn().mockImplementation(() => {
+    const op = vi.fn().mockImplementation(() => {
       count += 1;
       if (count <= 2) {
         const networkError = new Error('Network glitch');
@@ -184,7 +186,7 @@ describe('RetryManager', () => {
   test('execute: AbortSignal 應在延遲期間取消，拋出 AbortError', async () => {
     const controller = createAbortController();
 
-    const op = jest.fn().mockImplementation(() => {
+    const op = vi.fn().mockImplementation(() => {
       const temporaryError = new Error('Temporary');
       temporaryError.name = 'NetworkError';
       throw temporaryError;
@@ -204,7 +206,7 @@ describe('RetryManager', () => {
   test('execute: 已取消的 AbortSignal 應在 operation 執行前拋出 AbortError', async () => {
     const controller = createAbortController();
     controller.abort();
-    const operation = jest.fn().mockResolvedValue('should not run');
+    const operation = vi.fn().mockResolvedValue('should not run');
     const rm = new RetryManager({ baseDelay: 1, jitter: false });
 
     await expect(rm.execute(operation, { signal: controller.signal })).rejects.toMatchObject({
@@ -214,7 +216,7 @@ describe('RetryManager', () => {
   });
 
   test('execute: totalTimeoutMs 應限制總重試時長並拋出 TimeoutError', async () => {
-    const op = jest.fn().mockImplementation(() => {
+    const op = vi.fn().mockImplementation(() => {
       const networkError = new Error('Temporary');
       networkError.name = 'NetworkError';
       throw networkError;
@@ -232,7 +234,7 @@ describe('RetryManager', () => {
 
   test('execute: jitter 使用可注入 random 以確保決定性', async () => {
     let invoked = 0;
-    const operation = jest.fn().mockImplementation(() => {
+    const operation = vi.fn().mockImplementation(() => {
       invoked += 1;
       if (invoked === 1) {
         const error = new Error('Temporary');
@@ -259,7 +261,7 @@ describe('RetryManager', () => {
 
   test('wrapDomOperation: contextType 應記錄為 dom', async () => {
     let isDone = false;
-    const domOp = jest.fn().mockImplementation(() => {
+    const domOp = vi.fn().mockImplementation(() => {
       if (!isDone) {
         isDone = true;
         const invalidStateError = new Error('Not ready');
@@ -305,15 +307,15 @@ describe('RetryManager Comprehensive Tests', () => {
       info: console.info,
     };
 
-    console.error = jest.fn();
-    console.warn = jest.fn();
-    console.info = jest.fn();
+    console.error = vi.fn();
+    console.warn = vi.fn();
+    console.info = vi.fn();
 
     mockLogger = {
-      log: jest.fn(),
-      info: jest.fn(),
-      warn: jest.fn(),
-      error: jest.fn(),
+      log: vi.fn(),
+      info: vi.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
     };
     globalThis.Logger = mockLogger;
   });
@@ -356,7 +358,7 @@ describe('RetryManager Comprehensive Tests', () => {
 
   describe('execute - 執行帶重試的操作', () => {
     test('應該在成功時返回結果', async () => {
-      const operation = jest.fn().mockResolvedValue('success');
+      const operation = vi.fn().mockResolvedValue('success');
 
       const result = await retryManager.execute(operation);
 
@@ -368,7 +370,7 @@ describe('RetryManager Comprehensive Tests', () => {
       const error = new Error('Network error');
       error.name = 'NetworkError';
 
-      const operation = jest
+      const operation = vi
         .fn()
         .mockRejectedValueOnce(error)
         .mockRejectedValueOnce(error)
@@ -383,7 +385,7 @@ describe('RetryManager Comprehensive Tests', () => {
     test('應該在重試次數用盡後拋出錯誤', async () => {
       const error = new Error('Always fails');
       error.name = 'NetworkError';
-      const operation = jest.fn().mockRejectedValue(error);
+      const operation = vi.fn().mockRejectedValue(error);
 
       await expect(retryManager.execute(operation)).rejects.toThrow('Always fails');
 
@@ -394,7 +396,7 @@ describe('RetryManager Comprehensive Tests', () => {
       const error = new Error('Network error');
       error.name = 'NetworkError';
 
-      const operation = jest.fn().mockRejectedValueOnce(error).mockResolvedValue('success');
+      const operation = vi.fn().mockRejectedValueOnce(error).mockResolvedValue('success');
 
       await retryManager.execute(operation);
 
@@ -410,7 +412,7 @@ describe('RetryManager Comprehensive Tests', () => {
     });
 
     test('應該記錄重試失敗', async () => {
-      const operation = jest.fn().mockRejectedValue(new Error('Final error'));
+      const operation = vi.fn().mockRejectedValue(new Error('Final error'));
 
       await expect(retryManager.execute(operation)).rejects.toThrow();
 
@@ -419,8 +421,8 @@ describe('RetryManager Comprehensive Tests', () => {
     });
 
     test('應該使用自定義的 shouldRetry 函數', async () => {
-      const operation = jest.fn().mockRejectedValue(new Error('Custom error'));
-      const shouldRetry = jest.fn().mockReturnValue(false);
+      const operation = vi.fn().mockRejectedValue(new Error('Custom error'));
+      const shouldRetry = vi.fn().mockReturnValue(false);
 
       await expect(retryManager.execute(operation, { shouldRetry })).rejects.toThrow(
         'Custom error'
@@ -433,8 +435,8 @@ describe('RetryManager Comprehensive Tests', () => {
     test('shouldRetry hook 拋出時應記錄 warning 並回退到預設判斷', async () => {
       const error = new Error('Network error');
       error.name = 'NetworkError';
-      const operation = jest.fn().mockRejectedValueOnce(error).mockResolvedValue('success');
-      const shouldRetry = jest.fn(() => {
+      const operation = vi.fn().mockRejectedValueOnce(error).mockResolvedValue('success');
+      const shouldRetry = vi.fn(() => {
         throw new Error('hook failed');
       });
 
@@ -456,7 +458,7 @@ describe('RetryManager Comprehensive Tests', () => {
       const error = new Error('Network error');
       error.name = 'NetworkError';
 
-      const operation = jest.fn().mockRejectedValueOnce(error).mockResolvedValue('success');
+      const operation = vi.fn().mockRejectedValueOnce(error).mockResolvedValue('success');
 
       await retryManager.execute(operation, { baseDelay: 50 });
 
@@ -466,7 +468,7 @@ describe('RetryManager Comprehensive Tests', () => {
 
   describe('wrapFetch - 網絡請求包裝器', () => {
     test('應該包裝 fetch 函數並傳遞 fetch 選項', async () => {
-      const mockFetch = jest.fn().mockResolvedValue({ ok: true, data: 'response' });
+      const mockFetch = vi.fn().mockResolvedValue({ ok: true, data: 'response' });
       const wrappedFetch = retryManager.wrapFetch(mockFetch);
       const fetchOptions = {
         method: 'POST',
@@ -483,7 +485,7 @@ describe('RetryManager Comprehensive Tests', () => {
       const error = new Error('Network error');
       error.name = 'NetworkError';
 
-      const mockFetch = jest
+      const mockFetch = vi
         .fn()
         .mockRejectedValueOnce(error)
         .mockRejectedValueOnce(error)
@@ -510,7 +512,7 @@ describe('RetryManager Comprehensive Tests', () => {
 
     test('shouldRetry hook 拋出時應記錄 warning 並回退到預設判斷', async () => {
       const error = new Error('Failed to fetch');
-      const mockFetch = jest.fn().mockRejectedValueOnce(error).mockResolvedValueOnce({ ok: true });
+      const mockFetch = vi.fn().mockRejectedValueOnce(error).mockResolvedValueOnce({ ok: true });
       const wrappedFetch = retryManager.wrapFetch(mockFetch, {
         baseDelay: 0,
         shouldRetry: () => {
@@ -535,7 +537,7 @@ describe('RetryManager Comprehensive Tests', () => {
 
   describe('wrapDomOperation - DOM 操作包裝器', () => {
     test('應該包裝 DOM 操作並傳遞參數', async () => {
-      const domOp = jest.fn().mockResolvedValue('dom-result');
+      const domOp = vi.fn().mockResolvedValue('dom-result');
       const wrappedOp = retryManager.wrapDomOperation(domOp);
 
       const result = await wrappedOp('arg1', 'arg2', 'arg3');
@@ -548,7 +550,7 @@ describe('RetryManager Comprehensive Tests', () => {
       const error = new Error('Always fails');
       error.name = 'InvalidStateError';
 
-      const domOp = jest.fn().mockRejectedValue(error);
+      const domOp = vi.fn().mockRejectedValue(error);
       const wrappedOp = retryManager.wrapDomOperation(domOp);
 
       await expect(wrappedOp()).rejects.toThrow();
@@ -573,7 +575,7 @@ describe('RetryManager Comprehensive Tests', () => {
   test('getLastStats 應該在無操作時返回 null，並在操作後返回統計信息', async () => {
     expect(retryManager.getLastStats()).toBeNull();
 
-    const operation = jest.fn().mockResolvedValue('success');
+    const operation = vi.fn().mockResolvedValue('success');
     await retryManager.execute(operation);
 
     const stats = retryManager.getLastStats();
@@ -586,11 +588,11 @@ describe('RetryManager Comprehensive Tests', () => {
   });
 
   test('getLastStats 應該在總逾時失敗後更新失敗統計', async () => {
-    await retryManager.execute(jest.fn().mockResolvedValue('previous success'));
+    await retryManager.execute(vi.fn().mockResolvedValue('previous success'));
 
     const error = new Error('Network failure');
     error.name = 'NetworkError';
-    const operation = jest.fn().mockRejectedValue(error);
+    const operation = vi.fn().mockRejectedValue(error);
 
     await expect(
       retryManager.execute(operation, {
@@ -611,10 +613,10 @@ describe('RetryManager Comprehensive Tests', () => {
 
   describe('便捷函數', () => {
     test('withRetry 應該使用默認實例並支持自定義選項', async () => {
-      const operation = jest.fn().mockResolvedValue('result');
+      const operation = vi.fn().mockResolvedValue('result');
       const error = new Error('Network error');
       error.name = 'NetworkError';
-      const retriedOperation = jest.fn().mockRejectedValueOnce(error).mockResolvedValue('success');
+      const retriedOperation = vi.fn().mockRejectedValueOnce(error).mockResolvedValue('success');
 
       const result = await withRetry(operation);
       const retriedResult = await withRetry(retriedOperation, { maxRetries: 1 });
@@ -631,7 +633,7 @@ describe('RetryManager Comprehensive Tests', () => {
         method: 'POST',
         body: JSON.stringify({ data: 'test' }),
       };
-      const fetchMock = jest.fn().mockRejectedValueOnce(error).mockResolvedValue({
+      const fetchMock = vi.fn().mockRejectedValueOnce(error).mockResolvedValue({
         ok: true,
         data: 'response',
       });

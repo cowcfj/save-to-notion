@@ -3,6 +3,8 @@
  * 測試簡化後的錯誤處理系統
  */
 
+import { vi } from 'vitest';
+
 let ERROR_MESSAGES;
 let ErrorHandler;
 let ErrorTypes;
@@ -30,10 +32,10 @@ describe('ErrorHandler - 測試', () => {
       log: console.log,
     };
 
-    console.error = jest.fn();
-    console.warn = jest.fn();
-    console.info = jest.fn();
-    console.log = jest.fn();
+    console.error = vi.fn();
+    console.warn = vi.fn();
+    console.info = vi.fn();
+    console.log = vi.fn();
 
     // Mock Logger (used by ErrorHandler now)
     const mockLogger = {
@@ -180,13 +182,13 @@ describe('ErrorHandler - 測試', () => {
 
     test('如果 globalThis.Logger 存在，應該返回它', () => {
       const mockLogger = {
-        success: jest.fn(),
-        start: jest.fn(),
-        ready: jest.fn(),
-        info: jest.fn(),
-        debug: jest.fn(),
-        warn: jest.fn(),
-        error: jest.fn(),
+        success: vi.fn(),
+        start: vi.fn(),
+        ready: vi.fn(),
+        info: vi.fn(),
+        debug: vi.fn(),
+        warn: vi.fn(),
+        error: vi.fn(),
       };
       globalThis.Logger = mockLogger;
 
@@ -388,20 +390,20 @@ describe('ErrorHandler.formatUserMessage', () => {
   beforeEach(() => {
     mockLogger = {
       debugEnabled: false,
-      error: jest.fn(),
-      warn: jest.fn(),
-      info: jest.fn(),
-      log: jest.fn(),
-      debug: jest.fn(),
+      error: vi.fn(),
+      warn: vi.fn(),
+      info: vi.fn(),
+      log: vi.fn(),
+      debug: vi.fn(),
     };
     globalThis.Logger = mockLogger;
 
-    // 確保 jest.resetModules() 之後重新加載，或者直接控制 mock
-    jest.spyOn(ErrorHandler, 'logger', 'get').mockReturnValue(mockLogger);
+    // 確保 vi.resetModules() 之後重新加載，或者直接控制 mock
+    vi.spyOn(ErrorHandler, 'logger', 'get').mockReturnValue(mockLogger);
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   test('精確匹配標準化的 Error Code 應返回友善訊息', () => {

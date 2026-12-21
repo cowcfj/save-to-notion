@@ -1,14 +1,17 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
 // Mock Logger before importing the module
+
+import { vi } from 'vitest';
+
 const Logger = {
-  log: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
-  info: jest.fn(),
-  debug: jest.fn(),
+  log: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  debug: vi.fn(),
 };
 
 globalThis.Logger = Logger;
@@ -94,7 +97,7 @@ function buildContentFixture({ textChars, linkChars = 0, liCount = 0 }) {
 describe('isContentGood', () => {
   beforeEach(() => {
     // 清除所有 mock 調用記錄
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   describe('輸入驗證', () => {

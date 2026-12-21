@@ -1,16 +1,16 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 
 // Mock Logger before importing the module
 const Logger = {
-  log: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
-  info: jest.fn(),
-  debug: jest.fn(),
+  log: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  debug: vi.fn(),
 };
 
 globalThis.Logger = Logger;
@@ -21,20 +21,14 @@ if (typeof CSS === 'undefined') {
 }
 
 // Mock Readability
-const mockParse = jest.fn();
-jest.mock('@mozilla/readability', () => ({
-  Readability: jest.fn().mockImplementation(() => ({
-    parse: mockParse,
-  })),
+const mockParse = vi.fn();
+vi.doMock('@mozilla/readability', () => ({
+  Readability: vi.fn(
+    class {
+      parse = mockParse;
+    }
+  ),
 }));
-
-if (typeof jest.unstable_mockModule === 'function') {
-  jest.unstable_mockModule('@mozilla/readability', () => ({
-    Readability: jest.fn().mockImplementation(() => ({
-      parse: mockParse,
-    })),
-  }));
-}
 
 let Readability;
 let DOMAIN_CLEANING_RULES;
@@ -73,7 +67,7 @@ const buildContentQualityHtml = ({ textLength, linkLength = 0, listItemCount = 0
 
 describe('ReadabilityAdapter - expandCollapsibleElements', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     document.body.innerHTML = '';
   });
 
@@ -92,7 +86,7 @@ describe('ReadabilityAdapter - expandCollapsibleElements', () => {
     const btn = document.querySelector('#btn1');
 
     // Mock click to throw error
-    const clickSpy = jest.spyOn(btn, 'click').mockImplementation(() => {
+    const clickSpy = vi.spyOn(btn, 'click').mockImplementation(() => {
       throw new Error('Click failed');
     });
 
@@ -118,12 +112,12 @@ describe('ReadabilityAdapter - expandCollapsibleElements', () => {
     btn.setAttribute('aria-expanded', 'false');
     document.body.append(btn);
 
-    jest.spyOn(btn, 'setAttribute').mockImplementation(() => {
+    vi.spyOn(btn, 'setAttribute').mockImplementation(() => {
       throw new Error('Set attribute failed');
     });
 
     // 我們需要攔截 document.querySelectorAll 回傳這個特定元素
-    const qsaSpy = jest.spyOn(document, 'querySelectorAll').mockReturnValue([btn]);
+    const qsaSpy = vi.spyOn(document, 'querySelectorAll').mockReturnValue([btn]);
 
     await expandCollapsibleElements(0);
 
@@ -150,7 +144,7 @@ describe('ReadabilityAdapter - expandCollapsibleElements', () => {
       },
     });
 
-    const qsaSpy = jest.spyOn(document, 'querySelectorAll').mockReturnValue([div]);
+    const qsaSpy = vi.spyOn(document, 'querySelectorAll').mockReturnValue([div]);
 
     await expandCollapsibleElements(0);
 
@@ -169,7 +163,7 @@ describe('ReadabilityAdapter - expandCollapsibleElements', () => {
 describe('ReadabilityAdapter - isContentGood', () => {
   beforeEach(() => {
     // 清除所有 mock 調用記錄
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   describe('輸入驗證', () => {
@@ -386,7 +380,7 @@ describe('ReadabilityAdapter - performSmartCleaning', () => {
   let parserSpy;
 
   beforeEach(() => {
-    parserSpy = jest.spyOn(DOMParser.prototype, 'parseFromString');
+    parserSpy = vi.spyOn(DOMParser.prototype, 'parseFromString');
   });
 
   afterEach(() => {
@@ -471,7 +465,7 @@ describe('ReadabilityAdapter - safeQueryElements', () => {
     // 透過 spyOn 來模擬 querySelectorAll 拋出錯誤
     // 注意: safeQueryElements 使用 container.querySelectorAll
     const container = document.createElement('div');
-    jest.spyOn(container, 'querySelectorAll').mockImplementation(() => {
+    vi.spyOn(container, 'querySelectorAll').mockImplementation(() => {
       throw new Error('Query Error');
     });
 
@@ -487,7 +481,7 @@ describe('ReadabilityAdapter - safeQueryElements', () => {
 
 describe('ReadabilityAdapter - parseArticleWithReadability', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     mockParse.mockReturnValue({ title: 'Test', content: '<div>Content</div>' });
   });
 
@@ -620,14 +614,14 @@ describe('ReadabilityAdapter - parseArticleWithReadability', () => {
     const parserConfig = { throwValue: null };
 
     const originalParseFromString = DOMParser.prototype.parseFromString;
-    const parserSpy = jest
-      .spyOn(DOMParser.prototype, 'parseFromString')
-      .mockImplementation(function (...args) {
-        if (parserConfig.throwValue) {
-          throw new Error(parserConfig.throwValue);
-        }
-        return originalParseFromString.apply(this, args);
-      });
+    const parserSpy = vi.spyOn(DOMParser.prototype, 'parseFromString').mockImplementation(function (
+      ...args
+    ) {
+      if (parserConfig.throwValue) {
+        throw new Error(parserConfig.throwValue);
+      }
+      return originalParseFromString.apply(this, args);
+    });
 
     // 觸發錯誤
     parserConfig.throwValue = 'Cleaning Error';
@@ -815,7 +809,7 @@ describe('ReadabilityAdapter - prepareLazyImages', () => {
 
 describe('ReadabilityAdapter - detectCMS Coverage', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     document.head.innerHTML = '';
     document.body.className = '';
   });

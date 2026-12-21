@@ -6,6 +6,7 @@ import { isDev } from './shared/env.mjs';
 import { createTerserPlugin } from './shared/terser.mjs';
 import { createOnWarn } from './shared/onwarn.mjs';
 import { stripTestConfig } from './plugins/stripTestConfig.mjs';
+import { assertPageBundleBoundaries } from './plugins/assertPageBundleBoundaries.mjs';
 
 export default {
   input: {
@@ -21,6 +22,7 @@ export default {
     format: 'es', // Use ES modules for page scripts
     sourcemap: isDev ? 'inline' : false,
     banner: '/* eslint-disable */\n/* Save to Notion - Page Bundle */',
+    hoistTransitiveImports: false,
     entryFileNames: '[name].js',
     chunkFileNames: 'shared/[name].js',
   },
@@ -37,6 +39,7 @@ export default {
         pureFuncs: ['console.debug', 'console.info', 'Logger.debug', 'Logger.log', 'Logger.info'],
       }),
     createVisualizerPlugin('pages-bundle', 'Pages Bundle Analysis'),
+    assertPageBundleBoundaries(),
   ].filter(Boolean),
   onwarn: createOnWarn({ circular: 'log' }),
 };

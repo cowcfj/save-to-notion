@@ -275,6 +275,28 @@
         border-radius: 4px;
       }
 
+      @media (prefers-reduced-motion: reduce) {
+        .image-card,
+        .image-card img,
+        .lightbox,
+        .lightbox-close {
+          transition: none;
+        }
+
+        .image-card:hover,
+        .image-card:focus-visible,
+        .image-card:hover img,
+        .image-card:focus-visible img,
+        .lightbox-close:hover,
+        .lightbox-close:focus-visible {
+          transform: none;
+        }
+
+        .lightbox-content {
+          animation: none;
+        }
+      }
+
       /* 響應式調整 */
       @media (max-width: 768px) {
         .lightbox-nav {

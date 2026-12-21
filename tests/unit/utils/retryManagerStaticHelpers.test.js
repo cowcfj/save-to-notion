@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+
 import { RetryManager, withRetry, fetchWithRetry } from '../../../scripts/utils/RetryManager.js';
 import {
   MockHeaders,
@@ -15,14 +17,14 @@ describe('RetryManager static and utility helpers', () => {
 
   describe('convenience helpers', () => {
     test('withRetry 應該調用默認實例並成功', async () => {
-      const op = jest.fn().mockResolvedValue('success');
+      const op = vi.fn().mockResolvedValue('success');
       const response = await withRetry(op);
       expect(response).toBe('success');
     });
 
     test('fetchWithRetry 應該成功執行', async () => {
       const originalFetch = globalThis.fetch;
-      globalThis.fetch = jest.fn().mockResolvedValue({ status: 200, ok: true });
+      globalThis.fetch = vi.fn().mockResolvedValue({ status: 200, ok: true });
       try {
         const response = await fetchWithRetry('https://api.test');
         expect(response.status).toBe(200);
@@ -70,7 +72,7 @@ describe('RetryManager static and utility helpers', () => {
 
     test('_logRetryAttempt 在 Logger 缺失時應降級使用 console.warn', () => {
       const originalLogger = globalThis.Logger;
-      const consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation();
+      const consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation();
       try {
         delete globalThis.Logger;
         RetryManager._logRetryAttempt({
@@ -91,7 +93,7 @@ describe('RetryManager static and utility helpers', () => {
     });
 
     test('_logToConsoleInDev 應在 production 或缺少 env 時保持靜默', () => {
-      const consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation();
+      const consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation();
       const originalNodeEnvironment = process.env.NODE_ENV;
 
       try {
@@ -268,23 +270,23 @@ describe('RetryManager static and utility helpers', () => {
     });
 
     test('_delay 應該延遲指定的毫秒數', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       try {
         let isResolved = false;
         const delayPromise = RetryManager._delay(100).then(() => {
           isResolved = true;
         });
         expect(isResolved).toBe(false);
-        jest.advanceTimersByTime(100);
+        vi.advanceTimersByTime(100);
         await delayPromise;
         expect(isResolved).toBe(true);
       } finally {
-        jest.useRealTimers();
+        vi.useRealTimers();
       }
     });
 
     test('_delay 應在已取消 signal 傳入時直接拒絕並清理 timer', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       try {
         const controller = createAbortController();
         controller.abort();
@@ -292,14 +294,15 @@ describe('RetryManager static and utility helpers', () => {
         await expect(RetryManager._delay(100, controller.signal)).rejects.toMatchObject({
           name: 'AbortError',
         });
+        expect(vi.getTimerCount()).toBe(0);
       } finally {
-        jest.useRealTimers();
+        vi.useRealTimers();
       }
     });
 
     test('_shouldRetry 應該使用自定義 shouldRetry 函數或默認網絡錯誤判斷', () => {
       const error = new Error('Custom error');
-      const shouldRetry = jest.fn().mockReturnValue(true);
+      const shouldRetry = vi.fn().mockReturnValue(true);
       const networkError = new Error('Network error');
       networkError.name = 'NetworkError';
 

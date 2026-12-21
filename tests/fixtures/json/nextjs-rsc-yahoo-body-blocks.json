@@ -1,0 +1,52 @@
+{
+  "_meta": {
+    "description": "Synthetic Yahoo News HK App Router payload for bodyBlocks extraction tests"
+  },
+  "articleData": {
+    "pageData": {
+      "pageState": {
+        "article": {
+          "data": {
+            "contentMeta": {
+              "title": "Yahoo bodyBlocks fixture"
+            },
+            "bodyBlocks": [
+              {
+                "type": "paragraph",
+                "content": [{ "type": "text", "text": "Yahoo body paragraph one." }]
+              },
+              {
+                "type": "providerImage",
+                "transformed": {
+                  "caption": "Yahoo fixture image caption",
+                  "size": {
+                    "resized": { "url": "https://example.com/yahoo-resized.jpg" },
+                    "original": { "url": "https://example.com/yahoo-original.jpg" }
+                  }
+                }
+              },
+              {
+                "type": "paragraph",
+                "content": [{ "type": "text", "text": "Yahoo body paragraph two." }]
+              },
+              {
+                "type": "paragraph",
+                "content": [{ "type": "text", "text": "Yahoo body paragraph three." }]
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "recommendationData": {
+    "recommendedContentsResp": {
+      "bodyBlocks": [
+        {
+          "type": "paragraph",
+          "content": [{ "type": "text", "text": "RECOMMENDATION_ONLY_SENTINEL" }]
+        }
+      ]
+    }
+  }
+}

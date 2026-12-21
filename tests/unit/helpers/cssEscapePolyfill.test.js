@@ -1,7 +1,8 @@
-const {
-  escapeCssIdentifier,
-  installCssEscapePolyfill,
-} = require('../../helpers/cssEscapePolyfill.cjs');
+import { vi } from 'vitest';
+
+import cssEscapePolyfill from '../../helpers/cssEscapePolyfill.cjs';
+
+const { escapeCssIdentifier, installCssEscapePolyfill } = cssEscapePolyfill;
 
 describe('cssEscapePolyfill', () => {
   it.each([
@@ -29,7 +30,7 @@ describe('cssEscapePolyfill', () => {
   });
 
   it('preserves an existing native CSS.escape implementation', () => {
-    const existingCss = { escape: jest.fn(value => `native:${value}`) };
+    const existingCss = { escape: vi.fn(value => `native:${value}`) };
     const target = { CSS: existingCss, window: {} };
 
     const cssApi = installCssEscapePolyfill(target);

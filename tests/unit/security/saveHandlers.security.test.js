@@ -1,47 +1,49 @@
+import { vi } from 'vitest';
+
 let createSaveHandlers;
 let getActiveNotionToken;
 let validateInternalRequest;
 
 // Mocks
 const mockNotionService = {
-  createPage: jest.fn(),
-  checkPageExists: jest.fn(),
-  updateHighlightsSection: jest.fn(),
-  refreshPageContent: jest.fn(),
-  buildPageData: jest.fn().mockReturnValue({ pageData: {}, validBlocks: [] }),
+  createPage: vi.fn(),
+  checkPageExists: vi.fn(),
+  updateHighlightsSection: vi.fn(),
+  refreshPageContent: vi.fn(),
+  buildPageData: vi.fn().mockReturnValue({ pageData: {}, validBlocks: [] }),
 };
 
 const mockStorageService = {
-  getConfig: jest.fn(),
-  setSavedPageData: jest.fn(),
-  getSavedPageData: jest.fn(),
-  clearPageState: jest.fn(),
+  getConfig: vi.fn(),
+  setSavedPageData: vi.fn(),
+  getSavedPageData: vi.fn(),
+  clearPageState: vi.fn(),
 };
 
 const mockInjectionService = {
-  injectHighlighter: jest.fn(),
-  collectHighlights: jest.fn().mockResolvedValue([]),
-  inject: jest.fn(),
+  injectHighlighter: vi.fn(),
+  collectHighlights: vi.fn().mockResolvedValue([]),
+  inject: vi.fn(),
 };
 
 const mockPageContentService = {
-  extractContent: jest
+  extractContent: vi
     .fn()
     .mockResolvedValue({ extractionStatus: 'success', title: 'Test Page', blocks: [] }),
 };
 
 const mockTabService = {
-  getPreloaderData: jest.fn().mockResolvedValue(null),
-  confirmRemotePageMissing: jest
+  getPreloaderData: vi.fn().mockResolvedValue(null),
+  confirmRemotePageMissing: vi
     .fn()
     .mockReturnValue({ shouldDelete: false, deletionPending: false }),
-  resetRemotePageMissingState: jest
+  resetRemotePageMissingState: vi
     .fn()
     .mockReturnValue({ shouldDelete: false, deletionPending: false }),
-  consumeDeletionConfirmation: jest
+  consumeDeletionConfirmation: vi
     .fn()
     .mockReturnValue({ shouldDelete: false, deletionPending: false }),
-  resolveTabUrl: jest.fn().mockImplementation((_tabId, url) => ({
+  resolveTabUrl: vi.fn().mockImplementation((_tabId, url) => ({
     stableUrl: url,
     originalUrl: url,
     migrated: false,
@@ -49,45 +51,39 @@ const mockTabService = {
 };
 
 const mockMigrationService = {
-  migrateStorageKey: jest.fn().mockResolvedValue(false),
+  migrateStorageKey: vi.fn().mockResolvedValue(false),
 };
 const mockLogger = {
-  log: jest.fn(),
-  debug: jest.fn(),
-  info: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
-  success: jest.fn(),
-  start: jest.fn(),
-  ready: jest.fn(),
+  log: vi.fn(),
+  debug: vi.fn(),
+  info: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+  success: vi.fn(),
+  start: vi.fn(),
+  ready: vi.fn(),
 };
 
 const securityUtilsMock = {
-  validateInternalRequest: jest.fn(),
-  validateContentScriptRequest: jest.fn(),
-  isValidNotionUrl: jest.fn().mockReturnValue(true),
-  sanitizeUrlForLogging: jest.fn(url => url),
-  normalizeUrl: jest.fn(url => url),
+  validateInternalRequest: vi.fn(),
+  validateContentScriptRequest: vi.fn(),
+  isValidNotionUrl: vi.fn().mockReturnValue(true),
+  sanitizeUrlForLogging: vi.fn(url => url),
+  normalizeUrl: vi.fn(url => url),
 };
 
 const apiErrorSanitizerMock = {
-  sanitizeApiError: jest.fn(err => err),
+  sanitizeApiError: vi.fn(err => err),
 };
 
 const notionAuthMock = {
-  getActiveNotionToken: jest.fn(),
-  ensureNotionApiKey: jest.fn(),
+  getActiveNotionToken: vi.fn(),
+  ensureNotionApiKey: vi.fn(),
 };
 
-jest.unstable_mockModule('../../../scripts/utils/securityUtils.js', () => securityUtilsMock);
-jest.unstable_mockModule(
-  '../../../scripts/utils/ApiErrorSanitizer.js',
-  () => apiErrorSanitizerMock
-);
-jest.unstable_mockModule('../../../scripts/utils/notionAuth.js', () => notionAuthMock);
-jest.doMock('../../../scripts/utils/securityUtils.js', () => securityUtilsMock);
-jest.doMock('../../../scripts/utils/ApiErrorSanitizer.js', () => apiErrorSanitizerMock);
-jest.doMock('../../../scripts/utils/notionAuth.js', () => notionAuthMock);
+vi.doMock('../../../scripts/utils/securityUtils.js', () => securityUtilsMock);
+vi.doMock('../../../scripts/utils/ApiErrorSanitizer.js', () => apiErrorSanitizerMock);
+vi.doMock('../../../scripts/utils/notionAuth.js', () => notionAuthMock);
 
 beforeAll(async () => {
   ({ createSaveHandlers } = await import('../../../scripts/background/handlers/saveHandlers.js'));
@@ -119,7 +115,7 @@ describe('saveHandlers Security Verification', () => {
       migrationService: mockMigrationService,
     });
 
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     getActiveNotionToken.mockResolvedValue({ token: 'TRUSTED_STORAGE_KEY', mode: 'manual' });
 
     // Default trusted internal request
@@ -137,7 +133,7 @@ describe('saveHandlers Security Verification', () => {
       const mockError = { success: false, error: 'Unauthorized' };
       validateInternalRequest.mockReturnValue(mockError);
 
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
       const sender = { id: 'untrusted-sender' };
       const request = { action: 'savePage' };
 
@@ -168,19 +164,19 @@ describe('saveHandlers Security Verification', () => {
         apiKey: 'MALICIOUS_INJECTED_KEY',
       };
       const sender = { id: 'trusted-extension-id' };
-      const sendResponse = jest.fn();
+      const sendResponse = vi.fn();
 
       // Mock active tab logic (omitted for brevity, assume getActiveTab handled or mocked globally if needed)
       // Since getActiveTab is local inner function using chrome.tabs.query, we need to mock global chrome
       globalThis.chrome = {
         tabs: {
-          query: jest.fn().mockResolvedValue([{ id: 123, url: 'https://example.com' }]),
-          sendMessage: jest.fn(),
+          query: vi.fn().mockResolvedValue([{ id: 123, url: 'https://example.com' }]),
+          sendMessage: vi.fn(),
         },
         storage: {
           sync: {
             // _runSaveFlow 需要讀取 highlightContentStyle 設定
-            get: jest.fn().mockResolvedValue({ highlightContentStyle: 'COLOR_SYNC' }),
+            get: vi.fn().mockResolvedValue({ highlightContentStyle: 'COLOR_SYNC' }),
           },
         },
         runtime: {

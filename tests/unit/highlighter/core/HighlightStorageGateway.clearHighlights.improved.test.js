@@ -3,19 +3,19 @@
  * 包含輸入驗證、並行清除、錯誤處理等新功能
  */
 
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 
-import chrome from '../../../mocks/chrome.cjs';
+import chrome from '../../../mocks/chrome.mjs';
 
 const mockLogger = {
-  log: jest.fn(),
-  debug: jest.fn(),
-  info: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
-  success: jest.fn(),
-  start: jest.fn(),
-  ready: jest.fn(),
+  log: vi.fn(),
+  debug: vi.fn(),
+  info: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+  success: vi.fn(),
+  start: vi.fn(),
+  ready: vi.fn(),
 };
 
 // Phase 3: 模擬 chrome.runtime.sendMessage（預設返回失敗以測試 Fallback 路徑）
@@ -23,11 +23,11 @@ if (!chrome.runtime) {
   chrome.runtime = {};
 }
 if (!chrome.runtime.sendMessage) {
-  chrome.runtime.sendMessage = jest.fn(() =>
+  chrome.runtime.sendMessage = vi.fn(() =>
     Promise.reject(new Error('sendMessage disabled in test'))
   );
 }
-globalThis.localStorage = {
+const localStorageMock = {
   data: {},
   getItem(key) {
     return this.data[key] || null;
@@ -43,17 +43,10 @@ globalThis.localStorage = {
   },
 };
 
-jest.mock('../../../../scripts/utils/Logger.js', () => ({
+vi.doMock('../../../../scripts/utils/Logger.js', () => ({
   __esModule: true,
   default: mockLogger,
 }));
-
-if (typeof jest.unstable_mockModule === 'function') {
-  jest.unstable_mockModule('../../../../scripts/utils/Logger.js', () => ({
-    __esModule: true,
-    default: mockLogger,
-  }));
-}
 
 let HighlightStorageGateway;
 const Logger = mockLogger;
@@ -65,6 +58,7 @@ beforeAll(async () => {
 
 describe('HighlightStorageGateway.clearHighlights - 改進版測試', () => {
   beforeEach(() => {
+    vi.stubGlobal('localStorage', localStorageMock);
     globalThis.chrome = chrome;
 
     // 重置 chrome.storage mock
@@ -77,7 +71,7 @@ describe('HighlightStorageGateway.clearHighlights - 改進版測試', () => {
     if (!globalThis.chrome.runtime) {
       globalThis.chrome.runtime = {};
     }
-    globalThis.chrome.runtime.sendMessage = jest.fn(() =>
+    globalThis.chrome.runtime.sendMessage = vi.fn(() =>
       Promise.reject(new Error('sendMessage disabled in test'))
     );
 
@@ -109,7 +103,8 @@ describe('HighlightStorageGateway.clearHighlights - 改進版測試', () => {
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.unstubAllGlobals();
+    vi.clearAllMocks();
     chrome.runtime.lastError = null;
     delete globalThis.chrome;
   });
@@ -155,7 +150,7 @@ describe('HighlightStorageGateway.clearHighlights - 改進版測試', () => {
 
   describe('並行清除操作', () => {
     test('應該清除 Chrome Storage 和 localStorage（Fallback 路徑）', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       try {
         const testUrl = 'https://example.com/test';
         // Phase 3 Fallback 路徑：清除 highlights_* 和 page_* keys
@@ -166,7 +161,7 @@ describe('HighlightStorageGateway.clearHighlights - 改進版測試', () => {
 
         // sendMessage 已在 beforeEach 設為失敗，測試 Fallback 路徑
         const clearPromise = HighlightStorageGateway.clearHighlights(testUrl);
-        await jest.runAllTimersAsync();
+        await vi.runAllTimersAsync();
         await clearPromise;
 
         // Fallback 路徑會嘗試清理 page_* 和 highlights_* keys
@@ -177,13 +172,13 @@ describe('HighlightStorageGateway.clearHighlights - 改進版測試', () => {
         });
         expect(allRemovedKeys).toContain(legacyKey);
       } finally {
-        jest.runOnlyPendingTimers();
-        jest.useRealTimers();
+        vi.runOnlyPendingTimers();
+        vi.useRealTimers();
       }
     });
 
     test('sendMessage 回傳 { success: false } 時應同樣觸發 Fallback 清除邏輯', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       const testUrl = 'https://example.com/test';
       const legacyKey = 'highlights_https://example.com/test';
 
@@ -192,12 +187,12 @@ describe('HighlightStorageGateway.clearHighlights - 改進版測試', () => {
         globalThis.localStorage.setItem(legacyKey, JSON.stringify([{ text: 'test' }]));
 
         // sendMessage resolve { success: false }（非 reject）
-        globalThis.chrome.runtime.sendMessage = jest.fn(() => Promise.resolve({ success: false }));
+        globalThis.chrome.runtime.sendMessage = vi.fn(() => Promise.resolve({ success: false }));
 
         const clearPromise = HighlightStorageGateway.clearHighlights(testUrl);
 
         await Promise.resolve();
-        await jest.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(1000);
         await clearPromise;
 
         // Fallback 路徑應仍清理 highlights_* key
@@ -208,18 +203,18 @@ describe('HighlightStorageGateway.clearHighlights - 改進版測試', () => {
         });
         expect(allRemovedKeys).toContain(legacyKey);
       } finally {
-        jest.runOnlyPendingTimers();
-        jest.useRealTimers();
+        vi.runOnlyPendingTimers();
+        vi.useRealTimers();
       }
     });
 
     test('應該記錄清除開始', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       try {
         const testUrl = 'https://example.com/test';
 
         const clearPromise = HighlightStorageGateway.clearHighlights(testUrl);
-        await jest.runAllTimersAsync();
+        await vi.runAllTimersAsync();
         await clearPromise;
 
         expect(Logger.info).toHaveBeenCalledWith(
@@ -227,18 +222,18 @@ describe('HighlightStorageGateway.clearHighlights - 改進版測試', () => {
           expect.objectContaining({ action: 'clearHighlights' })
         );
       } finally {
-        jest.runOnlyPendingTimers();
-        jest.useRealTimers();
+        vi.runOnlyPendingTimers();
+        vi.useRealTimers();
       }
     });
 
     test('Fallback 清除成功時應使用 success 等級記錄完成訊息', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       try {
         const testUrl = 'https://example.com/test';
 
         const clearPromise = HighlightStorageGateway.clearHighlights(testUrl);
-        await jest.runAllTimersAsync();
+        await vi.runAllTimersAsync();
         await clearPromise;
 
         expect(Logger.success).toHaveBeenCalledWith('標註清除完成', {
@@ -248,15 +243,15 @@ describe('HighlightStorageGateway.clearHighlights - 改進版測試', () => {
           action: 'clearHighlights',
         });
       } finally {
-        jest.runOnlyPendingTimers();
-        jest.useRealTimers();
+        vi.runOnlyPendingTimers();
+        vi.useRealTimers();
       }
     });
   });
 
   describe('錯誤處理', () => {
     test('當 Chrome Storage 失敗但 localStorage 成功時應該記錄警告（Fallback 路徑）', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       try {
         const testUrl = 'https://example.com/test';
         const legacyKey = 'highlights_https://example.com/test';
@@ -272,7 +267,7 @@ describe('HighlightStorageGateway.clearHighlights - 改進版測試', () => {
 
         // sendMessage 已在 beforeEach 設為失敗，走 Fallback 路徑
         const clearPromise = HighlightStorageGateway.clearHighlights(testUrl);
-        await jest.runAllTimersAsync();
+        await vi.runAllTimersAsync();
         await clearPromise;
 
         expect(Logger.warn).toHaveBeenCalledWith(
@@ -280,13 +275,13 @@ describe('HighlightStorageGateway.clearHighlights - 改進版測試', () => {
           expect.objectContaining({ action: 'clearHighlights' })
         );
       } finally {
-        jest.runOnlyPendingTimers();
-        jest.useRealTimers();
+        vi.runOnlyPendingTimers();
+        vi.useRealTimers();
       }
     });
 
     test('當 Chrome Storage 不可用時應該只使用 localStorage', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       const originalChrome = globalThis.chrome;
       try {
         const testUrl = 'https://example.com/test';
@@ -298,7 +293,7 @@ describe('HighlightStorageGateway.clearHighlights - 改進版測試', () => {
         globalThis.localStorage.setItem(pageKey, JSON.stringify([{ text: 'test' }]));
 
         const clearPromise = HighlightStorageGateway.clearHighlights(testUrl);
-        await jest.runAllTimersAsync();
+        await vi.runAllTimersAsync();
         await clearPromise;
 
         expect(globalThis.localStorage.getItem(pageKey)).toBeNull();
@@ -308,8 +303,8 @@ describe('HighlightStorageGateway.clearHighlights - 改進版測試', () => {
         );
       } finally {
         globalThis.chrome = originalChrome;
-        jest.runOnlyPendingTimers();
-        jest.useRealTimers();
+        vi.runOnlyPendingTimers();
+        vi.useRealTimers();
       }
     });
   });
@@ -371,7 +366,7 @@ describe('HighlightStorageGateway.clearHighlights - 改進版測試', () => {
 
   describe('向後兼容性', () => {
     test('應該正確處理標準化 URL（Phase 3: Fallback 路徑使用 page_* 和 highlights_* keys）', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       try {
         const testUrl = 'https://example.com/page?utm_source=test#anchor';
         const legacyKey = 'highlights_https://example.com/page';
@@ -382,7 +377,7 @@ describe('HighlightStorageGateway.clearHighlights - 改進版測試', () => {
         // sendMessage 已在 beforeEach 設為失敗，測試 Fallback 路徑
         // Fallback 透過 contract resolver 取得 legacyCleanupKeys，遍歷 remove
         const clearPromise = HighlightStorageGateway.clearHighlights(testUrl);
-        await jest.runAllTimersAsync();
+        await vi.runAllTimersAsync();
         await clearPromise;
 
         const allRemovedKeys = chrome.storage.local.remove.mock.calls.flatMap(call => {
@@ -391,24 +386,24 @@ describe('HighlightStorageGateway.clearHighlights - 改進版測試', () => {
         });
         expect(allRemovedKeys).toContain('highlights_https://example.com/page');
       } finally {
-        jest.runOnlyPendingTimers();
-        jest.useRealTimers();
+        vi.runOnlyPendingTimers();
+        vi.useRealTimers();
       }
     });
 
     test('應該與現有代碼保持相同的介面', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       try {
         const testUrl = 'https://example.com/test';
 
         const result = HighlightStorageGateway.clearHighlights(testUrl);
         expect(result).toBeInstanceOf(Promise);
 
-        await jest.runAllTimersAsync();
+        await vi.runAllTimersAsync();
         await expect(result).resolves.toBeUndefined();
       } finally {
-        jest.runOnlyPendingTimers();
-        jest.useRealTimers();
+        vi.runOnlyPendingTimers();
+        vi.useRealTimers();
       }
     });
   });
@@ -416,10 +411,10 @@ describe('HighlightStorageGateway.clearHighlights - 改進版測試', () => {
   describe('快速路徑驗證', () => {
     test('當 sendMessage 成功時，應正確呼叫 API 且不觸發 fallback', async () => {
       const testUrl = 'https://example.com/test';
-      const fallbackSpy = jest.spyOn(HighlightStorageGateway, '_fallbackDirectClear');
+      const fallbackSpy = vi.spyOn(HighlightStorageGateway, '_fallbackDirectClear');
 
       // 確保走正常路徑，避免重試所造成的延遲
-      globalThis.chrome.runtime.sendMessage = jest.fn(() => Promise.resolve({ success: true }));
+      globalThis.chrome.runtime.sendMessage = vi.fn(() => Promise.resolve({ success: true }));
 
       await HighlightStorageGateway.clearHighlights(testUrl);
 

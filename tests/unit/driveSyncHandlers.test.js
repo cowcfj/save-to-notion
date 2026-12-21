@@ -2,38 +2,34 @@
  * Drive Sync Background Handlers Tests
  */
 
+import { vi } from 'vitest';
+
 const driveClientMockModule = {
   __esModule: true,
-  uploadDriveSnapshot: jest.fn(),
-  downloadDriveSnapshot: jest.fn(),
-  getDriveSyncMetadata: jest.fn(),
-  ensureDriveSyncIdentity: jest.fn(),
-  updateDriveSyncRunMetadata: jest.fn(),
-  setDriveFrequency: jest.fn(),
-  clearDriveDirty: jest.fn(),
+  uploadDriveSnapshot: vi.fn(),
+  downloadDriveSnapshot: vi.fn(),
+  getDriveSyncMetadata: vi.fn(),
+  ensureDriveSyncIdentity: vi.fn(),
+  updateDriveSyncRunMetadata: vi.fn(),
+  setDriveFrequency: vi.fn(),
+  clearDriveDirty: vi.fn(),
 };
 
 const driveSnapshotMockModule = {
   __esModule: true,
-  buildUnifiedPageStateFromLocalStorage: jest.fn(),
-  buildDriveSnapshot: jest.fn(),
-  applyDriveSnapshotToLocalStorage: jest.fn(),
+  buildUnifiedPageStateFromLocalStorage: vi.fn(),
+  buildDriveSnapshot: vi.fn(),
+  applyDriveSnapshotToLocalStorage: vi.fn(),
 };
 
 const driveAlarmSchedulerMockModule = {
   __esModule: true,
-  setupDriveAlarm: jest.fn(),
+  setupDriveAlarm: vi.fn(),
 };
 
-jest.unstable_mockModule('../../scripts/auth/driveClient.js', () => driveClientMockModule);
-jest.unstable_mockModule('../../scripts/sync/driveSnapshot.js', () => driveSnapshotMockModule);
-jest.unstable_mockModule(
-  '../../scripts/background/handlers/driveAlarmScheduler.js',
-  () => driveAlarmSchedulerMockModule
-);
-jest.doMock('../../scripts/auth/driveClient.js', () => driveClientMockModule);
-jest.doMock('../../scripts/sync/driveSnapshot.js', () => driveSnapshotMockModule);
-jest.doMock(
+vi.doMock('../../scripts/auth/driveClient.js', () => driveClientMockModule);
+vi.doMock('../../scripts/sync/driveSnapshot.js', () => driveSnapshotMockModule);
+vi.doMock(
   '../../scripts/background/handlers/driveAlarmScheduler.js',
   () => driveAlarmSchedulerMockModule
 );
@@ -63,22 +59,22 @@ describe('Drive Sync Handlers', () => {
   let mockSendMessage;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
 
-    mockSendMessage = jest.fn().mockResolvedValue({});
+    mockSendMessage = vi.fn().mockResolvedValue({});
     globalThis.chrome = {
       runtime: {
         sendMessage: mockSendMessage,
       },
     };
     globalThis.Logger = {
-      debug: jest.fn(),
-      start: jest.fn(),
-      ready: jest.fn(),
-      info: jest.fn(),
-      warn: jest.fn(),
-      error: jest.fn(),
-      success: jest.fn(),
+      debug: vi.fn(),
+      start: vi.fn(),
+      ready: vi.fn(),
+      info: vi.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
+      success: vi.fn(),
     };
 
     driveClient.uploadDriveSnapshot.mockResolvedValue({ success: true, updatedAt: 'x' });
@@ -99,8 +95,8 @@ describe('Drive Sync Handlers', () => {
     driveClient.setDriveFrequency.mockResolvedValue();
     driveClient.ensureDriveSyncIdentity.mockResolvedValue('installation-123');
     driveAlarmScheduler.setupDriveAlarm.mockResolvedValue();
-    jest.spyOn(Logger, 'warn').mockImplementation(() => {});
-    jest.spyOn(Logger, 'error').mockImplementation(() => {});
+    vi.spyOn(Logger, 'warn').mockImplementation(() => {});
+    vi.spyOn(Logger, 'error').mockImplementation(() => {});
 
     driveSnapshot.buildUnifiedPageStateFromLocalStorage.mockResolvedValue({
       pages: new Map(),
@@ -130,7 +126,7 @@ describe('Drive Sync Handlers', () => {
   }
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     delete globalThis.chrome;
     delete globalThis.Logger;
   });
@@ -154,6 +150,7 @@ describe('Drive Sync Handlers', () => {
           lastKnownRemoteUpdatedAt: '2026-04-20T00:00:00.000Z',
           sourceInstallationId: 'installation-123',
           sourceProfileId: 'profile-123',
+          onUploadPrepared: expect.any(Function),
         }
       );
 
@@ -261,6 +258,36 @@ describe('Drive Sync Handlers', () => {
           errorCode: DRIVE_SYNC_ERROR_CODES.REMOTE_SNAPSHOT_NEWER,
         })
       );
+    });
+
+    it('logs upload sizes and preserves the size error without clearing dirty state', async () => {
+      const infoSpy = vi.spyOn(Logger, 'info').mockImplementation(() => {});
+      driveClient.uploadDriveSnapshot.mockImplementation(async (_snapshot, _force, options) => {
+        options.onUploadPrepared({ rawBytes: 7_500_000, compressedBytes: 5_500_000 });
+        return {
+          success: false,
+          errorCode: 'SNAPSHOT_TOO_LARGE',
+          message: 'SNAPSHOT_TOO_LARGE',
+          maxBytes: 5_242_880,
+        };
+      });
+
+      const result = await handlers[RUNTIME_ACTIONS.DRIVE_SYNC_MANUAL_UPLOAD]({});
+
+      expect(infoSpy).toHaveBeenCalledWith('[DriveSyncHandler] Upload body prepared', {
+        rawBytes: 7_500_000,
+        compressedBytes: 5_500_000,
+      });
+      expect(Logger.warn).toHaveBeenCalledWith(
+        '[DriveSyncHandler] Upload failed',
+        expect.objectContaining({ errorCode: 'SNAPSHOT_TOO_LARGE', maxBytes: 5_242_880 })
+      );
+      expect(result).toMatchObject({ success: false, errorCode: 'SNAPSHOT_TOO_LARGE' });
+      expect(driveClient.updateDriveSyncRunMetadata).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'upload', success: false, errorCode: 'SNAPSHOT_TOO_LARGE' })
+      );
+      expect(driveClient.clearDriveDirty).not.toHaveBeenCalled();
+      expectDriveSyncStatusUpdateBroadcast();
     });
 
     it('should ignore conflict broadcast if remoteUpdatedAt is invalid', async () => {

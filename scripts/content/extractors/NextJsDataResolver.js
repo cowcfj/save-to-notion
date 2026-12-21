@@ -1,19 +1,109 @@
 import Logger from '../../utils/Logger.js';
 import { NEXTJS_CONFIG } from '../../config/shared/content.js';
+import { normalizeYahooBodyBlocks } from './blocks/YahooBodyBlocksConverter.js';
 
-export function findArticleData(data) {
+const YAHOO_BODY_BLOCKS_SEARCH_MAX_DEPTH = 12;
+const YAHOO_BODY_BLOCKS_SEARCH_MAX_NODES = 2048;
+const YAHOO_ARTICLE_PATH_SUFFIX = ['pageData', 'pageState', 'article', 'data'];
+
+/**
+ * 搜尋文章候選；只有已解析的 JSON 來源可明確啟用早停。
+ *
+ * @param {object} data
+ * @param {{ earlyStop?: boolean } | null} [options]
+ * @returns {object|null}
+ */
+export function findArticleData(data, options = {}) {
+  const { earlyStop = false } = options ?? {};
+
   if (!data) {
     return null;
   }
 
   const searchTargets = data.appRouterFragments ? [...data.appRouterFragments, data] : [data];
-  const result = searchByKnownPaths(searchTargets);
+  const result = searchByKnownPaths(searchTargets, earlyStop);
   if (result) {
     return result;
   }
 
+  const yahooArticle = findYahooBodyBlocksArticle(data);
+  if (yahooArticle) {
+    Logger.log('NextJsExtractor: 使用深層 Yahoo bodyBlocks');
+    return yahooArticle;
+  }
+
   Logger.log('NextJsExtractor: 使用啟發式搜索');
   return heuristicSearch(data);
+}
+
+function findYahooBodyBlocksArticle(root) {
+  const state = {
+    bestShortCandidate: null,
+    nodesVisited: 0,
+    visited: new WeakSet(),
+  };
+  const fullCandidate = searchYahooBodyBlocks(root, 0, [], state);
+  return fullCandidate || state.bestShortCandidate;
+}
+
+function searchYahooBodyBlocks(root, depth, path, state) {
+  if (shouldStopYahooSearch(root, depth, state)) {
+    return null;
+  }
+
+  state.visited.add(root);
+  state.nodesVisited += 1;
+
+  const candidate = getYahooBodyBlocksCandidate(root, path, state);
+  if (candidate) {
+    return candidate;
+  }
+
+  return searchYahooBodyBlocksChildren(root, depth, path, state);
+}
+
+function shouldStopYahooSearch(root, depth, state) {
+  return (
+    depth > YAHOO_BODY_BLOCKS_SEARCH_MAX_DEPTH ||
+    state.nodesVisited >= YAHOO_BODY_BLOCKS_SEARCH_MAX_NODES ||
+    !isObjectLike(root) ||
+    state.visited.has(root)
+  );
+}
+
+function getYahooBodyBlocksCandidate(root, path, state) {
+  if (!isYahooArticleDataPath(path)) {
+    return null;
+  }
+
+  const normalizedBlocks = normalizeYahooBodyBlocks(root.bodyBlocks);
+  if (normalizedBlocks.length >= NEXTJS_CONFIG.MIN_VALID_BLOCKS) {
+    return root;
+  }
+  if (normalizedBlocks.length > 0 && !state.bestShortCandidate) {
+    state.bestShortCandidate = root;
+  }
+  return null;
+}
+
+function searchYahooBodyBlocksChildren(root, depth, path, state) {
+  for (const [key, value] of Object.entries(root)) {
+    if (shouldSkipKey(key)) {
+      continue;
+    }
+
+    const result = searchYahooBodyBlocks(value, depth + 1, [...path, key], state);
+    if (result) {
+      return result;
+    }
+  }
+  return null;
+}
+
+function isYahooArticleDataPath(path) {
+  return YAHOO_ARTICLE_PATH_SUFFIX.every(
+    (segment, index) => path[path.length - YAHOO_ARTICLE_PATH_SUFFIX.length + index] === segment
+  );
 }
 
 function resultHasUsableContent(result) {
@@ -33,8 +123,19 @@ function resultHasUsableContent(result) {
   return detectors.some(detect => detect());
 }
 
-function searchByKnownPaths(targets) {
-  const match = targets.map(target => findKnownPathMatch(target)).find(Boolean);
+function searchByKnownPaths(targets, earlyStop) {
+  let match;
+  if (earlyStop) {
+    for (const target of targets) {
+      match = findKnownPathMatch(target, true);
+      if (match) {
+        break;
+      }
+    }
+  } else {
+    // live router 必須先完成所有 target 的讀取，保留 getter 的副作用與例外。
+    match = targets.map(target => findKnownPathMatch(target)).find(Boolean);
+  }
   if (!match) {
     return null;
   }
@@ -43,11 +144,22 @@ function searchByKnownPaths(targets) {
   return match.result;
 }
 
-function findKnownPathMatch(target) {
+function findKnownPathMatch(target, earlyStop = false) {
   if (!isSearchableTarget(target)) {
     return null;
   }
 
+  if (earlyStop) {
+    for (const path of NEXTJS_CONFIG.ARTICLE_PATHS) {
+      const result = getValueByPath(target, path);
+      if (resultHasUsableContent(result)) {
+        return { path, result };
+      }
+    }
+    return null;
+  }
+
+  // 完整模式先讀取所有路徑，再檢查內容，避免後方 getter mutation 改變判定時序。
   return NEXTJS_CONFIG.ARTICLE_PATHS.map(path => ({
     path,
     result: getValueByPath(target, path),

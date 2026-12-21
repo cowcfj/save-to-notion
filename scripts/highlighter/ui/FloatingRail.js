@@ -16,6 +16,7 @@ import {
   applyHighlightActive,
   showColorPalette,
   hideColorPalette,
+  positionRailPopover,
 } from './FloatingRailUI.js';
 import {
   checkPageStatus,
@@ -111,10 +112,8 @@ export class FloatingRail {
       this._appendHostToBody();
     }
 
-    if (this.host.dataset.railStylesInjected !== 'true') {
-      injectRailStylesIntoShadowRoot(this.shadowRoot);
-      this.host.dataset.railStylesInjected = 'true';
-    }
+    injectRailStylesIntoShadowRoot(this.shadowRoot);
+    this.host.dataset.railStylesInjected = 'true';
   }
 
   _appendHostToBody() {
@@ -124,6 +123,7 @@ export class FloatingRail {
         return;
       }
       document.body.append(this.host);
+      this._positionVisiblePopovers();
     };
 
     if (document.body) {
@@ -214,6 +214,7 @@ export class FloatingRail {
     if (this.stateManager.currentState === RailStates.COLLAPSED) {
       this.expand();
     }
+    this._positionVisiblePopovers();
   }
 
   hide() {
@@ -308,6 +309,8 @@ export class FloatingRail {
     this._bindContainerEvents(colorPalette);
     this._bindActionEvents({ saveBtn, highlightToggle, highlightBtn, colorPalette, manageBtn });
     this._bindDocumentDeleteShortcut();
+    this._popoverResizeListener = () => this._positionVisiblePopovers();
+    globalThis.addEventListener('resize', this._popoverResizeListener);
 
     this._eventsBound = true;
   }
@@ -608,6 +611,23 @@ export class FloatingRail {
     this.host.style.setProperty('--rail-btn-size', dims.btn);
     this.host.style.setProperty('--rail-trigger-icon-size', dims.triggerIcon);
     this.host.style.setProperty('--rail-action-icon-size', dims.actionIcon);
+    this._positionVisiblePopovers();
+  }
+
+  _positionVisiblePopovers() {
+    const bounds = this.host.getBoundingClientRect();
+    const spaceOnLeft = bounds.left;
+    const spaceOnRight = globalThis.innerWidth - bounds.right;
+    this.host.dataset.popoverSide = spaceOnRight > spaceOnLeft ? 'right' : 'left';
+    this.host.style.setProperty(
+      '--rail-popover-max-width',
+      `${Math.max(0, Math.max(spaceOnLeft, spaceOnRight) - 16)}px`
+    );
+    const popovers =
+      this.container?.querySelectorAll('.color-palette.visible, .rail-error-tooltip.visible') || [];
+    for (const popover of popovers) {
+      positionRailPopover(popover);
+    }
   }
 
   _listenToDisplaySettingsChanges() {
@@ -654,6 +674,7 @@ export class FloatingRail {
     this.host.style.top = `${top}px`;
     this.host.style.right = `${right}px`;
     this.host.style.transform = 'none';
+    this._positionVisiblePopovers();
   }
 
   _persistPosition() {
@@ -830,11 +851,12 @@ export class FloatingRail {
     if (!FloatingRail._hasSaveFailTarget(uiContext)) {
       return;
     }
-    if (message === undefined) {
-      await playFailAnimation(uiContext.saveBtn, uiContext.errorTooltip);
-      return;
-    }
-    await playFailAnimation(uiContext.saveBtn, uiContext.errorTooltip, message);
+    const animation =
+      message === undefined
+        ? playFailAnimation(uiContext.saveBtn, uiContext.errorTooltip)
+        : playFailAnimation(uiContext.saveBtn, uiContext.errorTooltip, message);
+    positionRailPopover(uiContext.errorTooltip);
+    await animation;
   }
 
   async _handleManage() {
@@ -856,6 +878,8 @@ export class FloatingRail {
     this._removeAppendHostListener();
     this._removeDeleteShortcutHandler();
     this._removeDisplaySettingsChangeListener();
+    globalThis.removeEventListener('resize', this._popoverResizeListener);
+    this._popoverResizeListener = null;
     this._removeHost();
     this._initialized = false;
     this._eventsBound = false;
