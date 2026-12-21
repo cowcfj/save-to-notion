@@ -1,5 +1,23 @@
 # 變更日誌 (CHANGELOG)
 
+## [2.83.1](https://github.com/cowcfj/save-to-notion/compare/v2.83.0...v2.83.1) (2026-12-21)
+
+
+### 🐛 Bug 修復
+
+* **content:** isolate Yahoo HK article body ([#930](https://github.com/cowcfj/save-to-notion/issues/930)) ([6162297](https://github.com/cowcfj/save-to-notion/commit/6162297b97e3b9cfd31b9adab04720fc6673764a))
+* restrict Yahoo bodyBlocks candidates ([#932](https://github.com/cowcfj/save-to-notion/issues/932)) ([00a02fa](https://github.com/cowcfj/save-to-notion/commit/00a02fa84d108960f726b9277f1c4e71bb1f4ed3))
+
+
+### ♻️ 代碼重構
+
+* 強化 MV3 打包邊界並收斂 Jest CI 測試執行 ([#909](https://github.com/cowcfj/save-to-notion/issues/909)) ([0622548](https://github.com/cowcfj/save-to-notion/commit/0622548624f67681d3644ab54b050700d62d7b1b))
+
+
+### ⚡ 效能優化
+
+* **content:** replace Array.from().filter() with single-pass iteration in ReadabilityAdapter ([#841](https://github.com/cowcfj/save-to-notion/issues/841)) ([e8704a9](https://github.com/cowcfj/save-to-notion/commit/e8704a908614f6b9d1780db7135e4bc85964228a))
+
 ## [2.83.0](https://github.com/cowcfj/save-to-notion/compare/v2.82.3...v2.83.0) (2026-12-13)
 
 
