@@ -113,7 +113,7 @@ describe('V8 coverage and Sonar scope contract', () => {
   test('Vitest V8 config selects the exact production source set and thresholds', () => {
     expect(coverage.provider).toBe('v8');
     expect(coverage.include).toEqual(['scripts/**/*.js', 'pages/**/*.js']);
-    expect(coveredProductionFiles()).toHaveLength(187);
+    expect(coveredProductionFiles()).toHaveLength(188);
     expect(coverage.thresholds).toEqual({ branches: 70, functions: 80, lines: 80, statements: 80 });
     expect(coverage.reporter).toEqual(expect.arrayContaining(['text', 'json', 'lcov']));
     expect(coverage.reportsDirectory).toBe('coverage/native-esm');

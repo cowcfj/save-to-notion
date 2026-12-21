@@ -189,6 +189,15 @@ describe('NextJsDataResolver candidate search modes', () => {
 describe('NextJsDataResolver Yahoo bodyBlocks candidates', () => {
   const buildAppRouterFragments = () => {
     const rscItems = Array.from({ length: 21 }, (_, index) => ({ noise: index }));
+    rscItems[0] = {
+      module: {
+        bodyBlocks: [
+          { type: 'paragraph', content: [{ type: 'text', text: 'MODULE_DECOY_SENTINEL one.' }] },
+          { type: 'paragraph', content: [{ type: 'text', text: 'MODULE_DECOY_SENTINEL two.' }] },
+          { type: 'paragraph', content: [{ type: 'text', text: 'MODULE_DECOY_SENTINEL three.' }] },
+        ],
+      },
+    };
     rscItems[20] = {
       children: [null, null, null, yahooBodyBlocksFixture.articleData],
     };
@@ -216,6 +225,7 @@ describe('NextJsDataResolver Yahoo bodyBlocks candidates', () => {
     );
     expect(result.bodyBlocks).toHaveLength(4);
     expect(JSON.stringify(result.bodyBlocks)).not.toContain('RECOMMENDATION_ONLY_SENTINEL');
+    expect(JSON.stringify(result.bodyBlocks)).not.toContain('MODULE_DECOY_SENTINEL');
   });
 
   it('does not search beyond the Yahoo bodyBlocks depth limit', () => {

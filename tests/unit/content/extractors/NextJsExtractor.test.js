@@ -684,6 +684,18 @@ describe('NextJsExtractor', () => {
 
     it('extracts Yahoo bodyBlocks from nested App Router data without recommendation blocks', () => {
       const rscItems = Array.from({ length: 21 }, (_, index) => ({ noise: index }));
+      rscItems[0] = {
+        module: {
+          bodyBlocks: [
+            { type: 'paragraph', content: [{ type: 'text', text: 'MODULE_DECOY_SENTINEL one.' }] },
+            { type: 'paragraph', content: [{ type: 'text', text: 'MODULE_DECOY_SENTINEL two.' }] },
+            {
+              type: 'paragraph',
+              content: [{ type: 'text', text: 'MODULE_DECOY_SENTINEL three.' }],
+            },
+          ],
+        },
+      };
       rscItems[20] = {
         children: [null, null, null, yahooBodyBlocksFixture.articleData],
       };
@@ -717,6 +729,7 @@ describe('NextJsExtractor', () => {
       expect(result.blocks[1].image.external.url).toBe('https://example.com/yahoo-resized.jpg');
       expect(result.blocks[1].image.caption[0].text.content).toBe('Yahoo fixture image caption');
       expect(JSON.stringify(result.blocks)).not.toContain('RECOMMENDATION_ONLY_SENTINEL');
+      expect(JSON.stringify(result.blocks)).not.toContain('MODULE_DECOY_SENTINEL');
     });
 
     it('should ignore malformed RSC chunks but extract from valid ones in same script', () => {

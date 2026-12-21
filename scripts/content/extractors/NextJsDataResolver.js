@@ -39,12 +39,12 @@ export function findArticleData(data, options = {}) {
   return null;
 }
 
-function findYahooBodyBlocksArticle(root, depth = 0) {
+function findYahooBodyBlocksArticle(root, depth = 0, path = []) {
   if (depth > YAHOO_BODY_BLOCKS_SEARCH_MAX_DEPTH || !isObjectLike(root)) {
     return null;
   }
 
-  if (normalizeYahooBodyBlocks(root.bodyBlocks).length > 0) {
+  if (isYahooArticleDataPath(path) && normalizeYahooBodyBlocks(root.bodyBlocks).length > 0) {
     return root;
   }
 
@@ -53,13 +53,17 @@ function findYahooBodyBlocksArticle(root, depth = 0) {
       continue;
     }
 
-    const result = findYahooBodyBlocksArticle(value, depth + 1);
+    const result = findYahooBodyBlocksArticle(value, depth + 1, [...path, key]);
     if (result) {
       return result;
     }
   }
 
   return null;
+}
+
+function isYahooArticleDataPath(path) {
+  return path.at(-2) === 'article' && path.at(-1) === 'data';
 }
 
 function resultHasUsableContent(result) {
@@ -469,9 +473,6 @@ function scoreSpecialCmsFields(node) {
   if (hasStoryAtoms(node)) {
     score += 60;
   }
-  if (hasYahooBodyBlocks(node)) {
-    score += 40;
-  }
   return score;
 }
 
@@ -485,10 +486,6 @@ function hasMarkup(node) {
 
 function hasStoryAtoms(node) {
   return Array.isArray(node.storyAtoms) && node.storyAtoms.length > 0;
-}
-
-function hasYahooBodyBlocks(node) {
-  return normalizeYahooBodyBlocks(node.bodyBlocks).length > 0;
 }
 
 export function getValueByPath(obj, path) {
