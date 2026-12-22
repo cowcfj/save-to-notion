@@ -91,7 +91,7 @@ export default defineConfig({
       '**/tests/vitest.setup.*',
       '**/scripts/background.js',
       '**/scripts/config/env/**',
-      '**/tools/assert-native-esm-line-hits*.mjs',
+      '**/tools/merge-vitest-coverage.mjs',
       '**/rollup/**',
       '**/.github/workflows/{ci,coverage-gate,release-please}.yml',
       '**/package.json',
@@ -112,6 +112,24 @@ export default defineConfig({
         functions: 80,
         lines: 80,
         statements: 80,
+        'scripts/background/**/*.js': {
+          branches: 75,
+          functions: 85,
+          lines: 85,
+          statements: 85,
+        },
+        'scripts/sync/**/*.js': {
+          branches: 75,
+          functions: 85,
+          lines: 85,
+          statements: 85,
+        },
+        'scripts/content/**/*.js': {
+          branches: 75,
+          functions: 85,
+          lines: 85,
+          statements: 85,
+        },
       },
     },
     projects: [

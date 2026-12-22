@@ -46,7 +46,7 @@ describe('Vitest changed selection contract', () => {
         '**/package.json',
         '**/codecov.yml',
         '**/sonar-project.properties',
-        '**/tools/assert-native-esm-line-hits*.mjs',
+        '**/tools/merge-vitest-coverage.mjs',
       ])
     );
     expect(vitestConfig.test.projects[0].test.include).toContain(
@@ -57,7 +57,7 @@ describe('Vitest changed selection contract', () => {
   test('runner and line-hit policy files activate the test and CI filters', () => {
     for (const filterName of ['test-changed', 'ci-changed']) {
       expect(pathFilters[filterName]).toEqual(
-        expect.arrayContaining(['vitest.config.mjs', 'tools/assert-native-esm-line-hits.mjs'])
+        expect.arrayContaining(['vitest.config.mjs', 'tools/merge-vitest-coverage.mjs'])
       );
     }
     expect(pathFilters['test-changed']).toEqual(

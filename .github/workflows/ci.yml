@@ -43,7 +43,6 @@ jobs:
               - 'tests/**'
               - 'rollup/**'
               - 'vitest.config.mjs'
-              - 'tools/assert-native-esm-line-hits.mjs'
               - 'tools/merge-vitest-coverage.mjs'
               - '.github/workflows/coverage-gate.yml'
               - 'package.json'
@@ -69,7 +68,6 @@ jobs:
             ci-changed:
               - '.github/workflows/ci.yml'
               - 'vitest.config.mjs'
-              - 'tools/assert-native-esm-line-hits.mjs'
               - 'tools/merge-vitest-coverage.mjs'
               - 'sonar-project.properties'
               - 'codecov.yml'

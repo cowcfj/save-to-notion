@@ -120,7 +120,7 @@ describe('CI policy contract', () => {
     expect(filters['coverage-relevant']).toEqual(
       expect.arrayContaining([
         'vitest.config.mjs',
-        'tools/assert-native-esm-line-hits.mjs',
+        'tools/merge-vitest-coverage.mjs',
         '.github/workflows/coverage-gate.yml',
         'package.json',
       ])
@@ -143,7 +143,6 @@ describe('CI policy contract', () => {
           'tests/**',
           'rollup/**',
           'vitest.config.mjs',
-          'tools/assert-native-esm-line-hits.mjs',
           'tools/merge-vitest-coverage.mjs',
           'package.json',
           'package-lock.json',
@@ -152,11 +151,7 @@ describe('CI policy contract', () => {
         ])
       );
       expect(filters['ci-changed']).toEqual(
-        expect.arrayContaining([
-          'vitest.config.mjs',
-          'tools/assert-native-esm-line-hits.mjs',
-          'tools/merge-vitest-coverage.mjs',
-        ])
+        expect.arrayContaining(['vitest.config.mjs', 'tools/merge-vitest-coverage.mjs'])
       );
     });
 
@@ -190,7 +185,7 @@ describe('CI policy contract', () => {
           '**/rollup/**',
           '**/.github/workflows/{ci,coverage-gate,release-please}.yml',
           '**/package.json',
-          '**/tools/assert-native-esm-line-hits*.mjs',
+          '**/tools/merge-vitest-coverage.mjs',
         ])
       );
     });
