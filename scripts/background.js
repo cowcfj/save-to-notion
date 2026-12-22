@@ -45,7 +45,7 @@ import {
   FREQUENCY_PERIOD_MINUTES,
   setupDriveAlarm,
 } from './background/handlers/driveAlarmScheduler.js';
-import { runAutoUpload } from './background/handlers/driveAutoSync.js';
+import { recoverPendingAutoSync, runAutoUpload } from './background/handlers/driveAutoSync.js';
 import {
   DRIVE_SYNC_FREQUENCIES,
   DRIVE_SYNC_STORAGE_KEYS,
@@ -278,13 +278,27 @@ async function ensureDriveAutoSyncAlarm() {
   }
 }
 
+async function recoverPendingDriveAutoSync() {
+  try {
+    await recoverPendingAutoSync();
+  } catch (error) {
+    Logger.warn('[Background] recover pending Drive auto sync failed', {
+      action: 'auto_sync_pending_recovery',
+      reason: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
 // Service worker 冷啟動時檢查一次；onStartup 則覆蓋瀏覽器重啟場景。
 // 不使用 top-level await：部分 CommonJS 相容測試透過 require 載入 background.js 時
 // 無法解析 top-level await；ensureDriveAutoSyncAlarm 內部已吞掉所有錯誤。
 // eslint-disable-next-line unicorn/prefer-top-level-await
 ensureDriveAutoSyncAlarm();
+// eslint-disable-next-line unicorn/prefer-top-level-await
+recoverPendingDriveAutoSync();
 chrome.runtime.onStartup?.addListener(() => {
   ensureDriveAutoSyncAlarm();
+  recoverPendingDriveAutoSync();
 });
 
 // ==========================================

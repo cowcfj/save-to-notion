@@ -173,12 +173,29 @@ async function resolveLoginState(context) {
   }
 }
 
-async function writeAutoSyncDecisionTelemetry({ decision, skipReason, decisionAt, alarmFiredAt }) {
+/**
+ * @param {{
+ *   decision: 'run' | 'skip';
+ *   skipReason?: string;
+ *   decisionAt: string;
+ *   alarmFiredAt?: string;
+ *   result?: 'pending' | 'success' | 'failure' | 'skipped';
+ * }} options
+ * @returns {Promise<void>}
+ */
+async function writeAutoSyncDecisionTelemetry({
+  decision,
+  skipReason,
+  decisionAt,
+  alarmFiredAt,
+  result,
+}) {
   await writeDriveAutoSyncTelemetry({
     decision,
     skipReason,
     decisionAt,
     alarmFiredAt,
+    result,
   }).catch(error => {
     Logger.warn(`[DriveAutoSync] 寫入 ${decision} telemetry 失敗`, {
       reason: error instanceof Error ? error.message : String(error),
@@ -194,9 +211,15 @@ async function writeAutoSyncDecisionTelemetry({ decision, skipReason, decisionAt
  * 透過 needsManualReview 取得狀態。
  *
  * @param {{ errorCode?: string | null; remoteUpdatedAt?: string | null; maxBytes?: number | null }} result
+ * @param {string} decisionAt
  * @returns {Promise<void>}
  */
-async function handleUploadFailure(result) {
+async function handleUploadFailure(result, decisionAt) {
+  await writeAutoSyncDecisionTelemetry({
+    decision: 'run',
+    decisionAt,
+    result: 'failure',
+  });
   await updateDriveSyncRunMetadata({
     type: 'upload',
     success: false,
@@ -239,9 +262,23 @@ async function handleUploadFailure(result) {
  * @param {object} snapshot
  * @param {{ frequency: 'off' | 'daily' | 'weekly' | 'monthly' }} metadata
  * @param {number} expectedDirtyRevision
+ * @param {string} [alarmFiredAt]
+ * @param {string} decisionAt
  * @returns {Promise<void>}
  */
-async function handleUploadSuccess(result, snapshot, metadata, expectedDirtyRevision) {
+async function handleUploadSuccess(
+  result,
+  snapshot,
+  metadata,
+  expectedDirtyRevision,
+  alarmFiredAt,
+  decisionAt
+) {
+  await writeAutoSyncDecisionTelemetry({
+    decision: 'run',
+    decisionAt,
+    result: 'success',
+  });
   await updateDriveSyncRunMetadata({
     type: 'upload',
     success: true,
@@ -254,6 +291,7 @@ async function handleUploadSuccess(result, snapshot, metadata, expectedDirtyRevi
     snapshotHash,
     frequency: metadata.frequency,
     expectedDirtyRevision,
+    ...(alarmFiredAt ? { nextEligibleBaseAt: alarmFiredAt } : {}),
   });
 
   Logger.success('[DriveAutoSync] 自動上傳成功', {
@@ -280,7 +318,7 @@ async function uploadAutoSnapshot(snapshot, metadata, installationId) {
   });
 }
 
-async function runAutoUploadAttempt(metadata) {
+async function runAutoUploadAttempt(metadata, alarmFiredAt, decisionAt) {
   const expectedDirtyRevision = metadata.dirtyRevision;
 
   try {
@@ -289,12 +327,24 @@ async function runAutoUploadAttempt(metadata) {
     const result = await uploadAutoSnapshot(snapshot, metadata, installationId);
 
     if (!result.success) {
-      await handleUploadFailure(result);
+      await handleUploadFailure(result, decisionAt);
       return;
     }
 
-    await handleUploadSuccess(result, snapshot, metadata, expectedDirtyRevision);
+    await handleUploadSuccess(
+      result,
+      snapshot,
+      metadata,
+      expectedDirtyRevision,
+      alarmFiredAt,
+      decisionAt
+    );
   } catch (error) {
+    await writeAutoSyncDecisionTelemetry({
+      decision: 'run',
+      decisionAt,
+      result: 'failure',
+    });
     await handleAutoUploadException(error);
   }
 }
@@ -320,6 +370,9 @@ async function handleAutoUploadException(error) {
 // Auto Upload Executor
 // =============================================================================
 
+let autoSyncPromise = null;
+let pendingRecoveryPromise = null;
+
 /**
  * 執行一次自動上傳。
  * 此函數由 background alarm handler 觸發，不需要 UI 回應值。
@@ -330,7 +383,23 @@ async function handleAutoUploadException(error) {
  * @param {{ isAccountLoggedIn?: boolean }} [context]
  * @returns {Promise<void>}
  */
-export async function runAutoUpload(context = {}) {
+export function runAutoUpload(context = {}) {
+  if (autoSyncPromise) {
+    return autoSyncPromise;
+  }
+
+  autoSyncPromise = (async () => {
+    if (pendingRecoveryPromise) {
+      await pendingRecoveryPromise;
+    }
+    await runAutoUploadOnce(context);
+  })().finally(() => {
+    autoSyncPromise = null;
+  });
+  return autoSyncPromise;
+}
+
+async function runAutoUploadOnce(context = {}) {
   let metadata;
   try {
     metadata = await getDriveSyncMetadata();
@@ -354,7 +423,11 @@ export async function runAutoUpload(context = {}) {
       skipReason: reason,
       decisionAt,
       alarmFiredAt: resolvedContext.alarmFiredAt,
+      result: 'skipped',
     });
+    if (resolvedContext.alarmFiredAt) {
+      await broadcastAutoSyncUpdate(RUNTIME_ACTIONS.DRIVE_SYNC_STATUS_UPDATED);
+    }
     return;
   }
 
@@ -362,13 +435,51 @@ export async function runAutoUpload(context = {}) {
   // 記錄 run telemetry；失敗不中斷主流程
   await writeAutoSyncDecisionTelemetry({
     decision: 'run',
+    result: 'pending',
     decisionAt,
     alarmFiredAt: resolvedContext.alarmFiredAt,
   });
+  await broadcastAutoSyncUpdate(RUNTIME_ACTIONS.DRIVE_SYNC_STATUS_UPDATED);
 
   // 在讀取 metadata 時同步捕獲當前 dirty revision。
   // upload 完成後，clearDriveDirty 會將此值寫入 LAST_UPLOADED_REVISION。
   // 若期間有新 markDriveDirty()（dirtyRevision 已變大），下次 shouldRunAutoSync
   // 會偵測到 dirtyRevision > lastUploadedRevision → 重新觸發上傳。
-  await runAutoUploadAttempt(metadata);
+  await runAutoUploadAttempt(metadata, resolvedContext.alarmFiredAt, decisionAt);
+}
+
+/**
+ * 將 service worker 中斷後遺留的 pending 狀態收斂為可見的 failure。
+ * 不自動重試，避免 worker 重啟造成重複上傳。
+ *
+ * @returns {Promise<boolean>} 是否處理了 pending 狀態
+ */
+export function recoverPendingAutoSync() {
+  if (autoSyncPromise) {
+    return autoSyncPromise.then(() => false);
+  }
+  if (pendingRecoveryPromise) {
+    return pendingRecoveryPromise;
+  }
+
+  pendingRecoveryPromise = recoverPendingAutoSyncOnce().finally(() => {
+    pendingRecoveryPromise = null;
+  });
+  return pendingRecoveryPromise;
+}
+
+async function recoverPendingAutoSyncOnce() {
+  const metadata = await getDriveSyncMetadata();
+  if (metadata.lastAutoSyncResult !== 'pending') {
+    return false;
+  }
+
+  await writeDriveAutoSyncTelemetry({
+    decision: metadata.lastAutoSyncDecision ?? 'run',
+    decisionAt: metadata.lastAutoSyncDecisionAt ?? new Date().toISOString(),
+    result: 'failure',
+  });
+  await broadcastAutoSyncUpdate(RUNTIME_ACTIONS.DRIVE_SYNC_STATUS_UPDATED);
+  Logger.warn('[DriveAutoSync] recovered interrupted pending upload');
+  return true;
 }

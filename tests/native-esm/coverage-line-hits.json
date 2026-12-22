@@ -275,7 +275,10 @@
   },
   {
     "fileSuffix": "scripts/background/handlers/driveAutoSync.js",
-    "lines": [56, 112, 127, 201, 203, 209, 214, 244, 283, 284, 289],
+    "lines": [
+      56, 112, 132, 193, 217, 237, 244, 288, 290, 297, 302, 322, 327, 387, 392, 412, 429, 430, 436,
+      437, 442, 448, 458, 465, 472, 477, 482
+    ],
     "rationale": "Second background breadth cohort must retain source-line hits for auto-sync eligibility, metadata-backed status broadcast, explicit login context, telemetry, snapshot upload, and dirty-revision clearing."
   },
   {
@@ -539,12 +542,13 @@
   {
     "fileSuffix": "scripts/auth/driveClient.js",
     "lines": [
-      140, 141, 142, 144, 153, 157, 161, 217, 218, 220, 221, 222, 224, 251, 252, 254, 258, 259, 273,
-      274, 279, 283, 292, 342, 343, 349, 352, 355, 364, 365, 379, 438, 439, 442, 447, 456, 457, 470,
-      471, 474, 494, 496, 499, 503, 516, 517, 533, 534, 541, 572, 573, 576, 582, 583, 584, 620, 630,
-      631, 634, 660, 711, 712, 715, 761, 767, 768
+      147, 150, 161, 248, 251, 254, 259, 269, 270, 282, 285, 304, 310, 323, 324, 334, 335, 339, 340,
+      355, 359, 373, 376, 380, 382, 395, 410, 435, 454, 469, 474, 483, 501, 503, 506, 517, 521, 523,
+      527, 547, 563, 564, 566, 568, 585, 587, 588, 589, 603, 604, 607, 625, 627, 642, 645, 651, 656,
+      660, 664, 678, 683, 693, 707, 711, 726, 737, 742, 767, 768, 769, 788, 790, 799, 813, 814, 819,
+      824, 825, 829, 853, 860, 869, 871, 878
     ],
-    "rationale": "Auth native ESM cohort must retain source-line hits for Drive OAuth start, metadata reads/writes, identity generation, sync run metadata, connection and snapshot status fetches, upload conflict handling, download/disconnect calls, frequency scheduling, dirty revision tracking, and auto-sync telemetry."
+    "rationale": "Vitest V8 coverage must retain executed source-line anchors for the exercised Drive OAuth, metadata, identity, connection, snapshot, upload, download, frequency, dirty-revision, and auto-sync telemetry behavior."
   },
   {
     "fileSuffix": "scripts/auth/notionOAuthCompleter.js",
@@ -752,7 +756,7 @@
   },
   {
     "fileSuffix": "pages/options/DriveCloudSyncController.js",
-    "lines": [318, 408, 443, 457],
+    "lines": [318, 410, 445, 458],
     "rationale": "DriveCloudSyncController incumbent render suite must retain source-line hits under the V8/native runner for card visibility, panel rendering, last-upload fallback, error state, conflict timestamp, and frequency UI behavior."
   },
   {

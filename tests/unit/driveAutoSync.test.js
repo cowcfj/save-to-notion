@@ -204,6 +204,7 @@ describe('runAutoUpload()', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.useRealTimers();
     delete globalThis.chrome;
   });
 
@@ -461,6 +462,222 @@ describe('runAutoUpload()', () => {
         expectedDirtyRevision: 5,
         frequency: 'weekly',
       })
+    );
+  });
+
+  it('alarm-driven upload 以排程時間為基準計算下次檢查時間', async () => {
+    const alarmFiredAt = '2026-12-21T22:30:23.795Z';
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-21T22:30:29.000Z'));
+    driveClient.getDriveSyncMetadata.mockResolvedValue(
+      baseMetadata({ frequency: 'daily', dirtyRevision: 8, lastUploadedRevision: 7 })
+    );
+
+    await runAutoUpload({
+      alarmFiredAt,
+      isAccountLoggedIn: true,
+    });
+
+    expect(driveClient.clearDriveDirty).toHaveBeenCalledWith(
+      expect.objectContaining({
+        frequency: 'daily',
+        nextEligibleBaseAt: alarmFiredAt,
+      })
+    );
+  });
+
+  it('daily upload 完成較晚時，下次排程仍會上傳新 dirty revision', async () => {
+    const firstAlarmAt = '2026-12-21T22:30:23.795Z';
+    const nextAlarmAt = '2026-12-22T22:30:23.795Z';
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(firstAlarmAt));
+
+    let metadata = baseMetadata({
+      frequency: 'daily',
+      dirtyRevision: 8,
+      lastUploadedRevision: 7,
+    });
+    driveClient.getDriveSyncMetadata.mockImplementation(async () => metadata);
+    driveClient.clearDriveDirty.mockImplementation(async options => {
+      const baseAt = options.nextEligibleBaseAt ?? new Date().toISOString();
+      metadata = {
+        ...metadata,
+        lastUploadedRevision: options.expectedDirtyRevision,
+        nextEligibleAt: new Date(Date.parse(baseAt) + 24 * 60 * 60 * 1000).toISOString(),
+      };
+    });
+    driveClient.uploadDriveSnapshot.mockImplementation(async () => {
+      vi.setSystemTime(new Date(Date.now() + 5000));
+      return { success: true, updatedAt: nextAlarmAt };
+    });
+
+    await runAutoUpload({ alarmFiredAt: firstAlarmAt, isAccountLoggedIn: true });
+
+    metadata = { ...metadata, dirtyRevision: 9 };
+    vi.setSystemTime(new Date(nextAlarmAt));
+
+    await runAutoUpload({ alarmFiredAt: nextAlarmAt, isAccountLoggedIn: true });
+
+    expect(driveClient.uploadDriveSnapshot).toHaveBeenCalledTimes(2);
+  });
+
+  it('recovers an interrupted pending upload without retrying it', async () => {
+    driveClient.getDriveSyncMetadata.mockResolvedValue(
+      baseMetadata({
+        lastAutoSyncDecision: 'run',
+        lastAutoSyncDecisionAt: '2026-12-22T22:30:23.795Z',
+        lastAutoSyncResult: 'pending',
+      })
+    );
+
+    const { recoverPendingAutoSync } =
+      await import('../../scripts/background/handlers/driveAutoSync.js');
+    await expect(recoverPendingAutoSync()).resolves.toBe(true);
+
+    expect(driveClient.writeDriveAutoSyncTelemetry).toHaveBeenCalledWith({
+      decision: 'run',
+      decisionAt: '2026-12-22T22:30:23.795Z',
+      result: 'failure',
+    });
+    expect(driveClient.uploadDriveSnapshot).not.toHaveBeenCalled();
+  });
+
+  it('waits for pending recovery before starting an alarm upload', async () => {
+    let finishMetadataRead;
+    driveClient.getDriveSyncMetadata
+      .mockImplementationOnce(
+        () =>
+          new Promise(resolve => {
+            finishMetadataRead = resolve;
+          })
+      )
+      .mockResolvedValue(baseMetadata());
+
+    const { recoverPendingAutoSync } =
+      await import('../../scripts/background/handlers/driveAutoSync.js');
+    const recovery = recoverPendingAutoSync();
+    const upload = runAutoUpload({ isAccountLoggedIn: true });
+    finishMetadataRead(
+      baseMetadata({
+        lastAutoSyncDecision: 'run',
+        lastAutoSyncDecisionAt: '2026-12-22T22:30:23.795Z',
+        lastAutoSyncResult: 'pending',
+      })
+    );
+
+    await expect(recovery).resolves.toBe(true);
+    await expect(upload).resolves.toBeUndefined();
+
+    expect(driveClient.writeDriveAutoSyncTelemetry).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ result: 'failure' })
+    );
+    expect(driveClient.writeDriveAutoSyncTelemetry).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ result: 'pending' })
+    );
+    expect(driveClient.uploadDriveSnapshot).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not recover an upload that is active in the current worker', async () => {
+    let finishUpload;
+    driveClient.uploadDriveSnapshot.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          finishUpload = resolve;
+        })
+    );
+    const upload = runAutoUpload({ isAccountLoggedIn: true });
+    await vi.waitFor(() => expect(finishUpload).toBeTypeOf('function'));
+
+    const { recoverPendingAutoSync } =
+      await import('../../scripts/background/handlers/driveAutoSync.js');
+    const recovery = recoverPendingAutoSync();
+    expect(runAutoUpload({ isAccountLoggedIn: true })).toBe(upload);
+    finishUpload({ success: true, updatedAt: '2026-12-22T22:30:23.795Z' });
+    await upload;
+    await expect(recovery).resolves.toBe(false);
+
+    expect(driveClient.uploadDriveSnapshot).toHaveBeenCalledTimes(1);
+    expect(driveClient.writeDriveAutoSyncTelemetry).not.toHaveBeenCalledWith(
+      expect.objectContaining({ result: 'failure' })
+    );
+  });
+
+  it('shares concurrent recoveries and propagates a failed telemetry write', async () => {
+    driveClient.getDriveSyncMetadata.mockResolvedValue(
+      baseMetadata({ lastAutoSyncResult: 'pending' })
+    );
+    driveClient.writeDriveAutoSyncTelemetry.mockRejectedValueOnce(new Error('storage unavailable'));
+    const { recoverPendingAutoSync } =
+      await import('../../scripts/background/handlers/driveAutoSync.js');
+    const recovery = recoverPendingAutoSync();
+    expect(recoverPendingAutoSync()).toBe(recovery);
+
+    await expect(recovery).rejects.toThrow('storage unavailable');
+    expect(mockSendMessage).not.toHaveBeenCalled();
+
+    driveClient.getDriveSyncMetadata.mockResolvedValue(baseMetadata());
+    await expect(recoverPendingAutoSync()).resolves.toBe(false);
+  });
+
+  it('records pending and final result for automatic upload', async () => {
+    const decisionAt = '2026-12-22T22:30:23.795Z';
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(decisionAt));
+
+    await runAutoUpload({ isAccountLoggedIn: true });
+
+    expect(driveClient.writeDriveAutoSyncTelemetry).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ decision: 'run', result: 'pending', decisionAt })
+    );
+    expect(driveClient.writeDriveAutoSyncTelemetry).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ decision: 'run', result: 'success', decisionAt })
+    );
+    expect(mockSendMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ action: RUNTIME_ACTIONS.DRIVE_SYNC_STATUS_UPDATED })
+    );
+  });
+
+  it('records a failed automatic upload result', async () => {
+    const decisionAt = '2026-12-22T22:30:23.795Z';
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(decisionAt));
+    driveClient.uploadDriveSnapshot.mockResolvedValue({
+      success: false,
+      errorCode: 'RATE_LIMIT_EXCEEDED',
+    });
+
+    await runAutoUpload({ isAccountLoggedIn: true });
+
+    expect(driveClient.writeDriveAutoSyncTelemetry).toHaveBeenLastCalledWith(
+      expect.objectContaining({ decision: 'run', result: 'failure', decisionAt })
+    );
+  });
+
+  it('daily alarm 到點但沒有 dirty 時仍以 not_dirty 正常略過', async () => {
+    const now = new Date('2026-12-22T22:30:23.795Z');
+    vi.useFakeTimers();
+    vi.setSystemTime(now);
+    driveClient.getDriveSyncMetadata.mockResolvedValue(
+      baseMetadata({
+        frequency: 'daily',
+        dirtyRevision: 7,
+        lastUploadedRevision: 7,
+        nextEligibleAt: '2026-12-22T22:30:28.795Z',
+      })
+    );
+
+    await runAutoUpload({
+      alarmFiredAt: now.toISOString(),
+      isAccountLoggedIn: true,
+    });
+
+    expect(driveClient.uploadDriveSnapshot).not.toHaveBeenCalled();
+    expect(driveClient.writeDriveAutoSyncTelemetry).toHaveBeenCalledWith(
+      expect.objectContaining({ decision: 'skip', skipReason: 'not_dirty' })
     );
   });
 });

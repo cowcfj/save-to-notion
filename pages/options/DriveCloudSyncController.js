@@ -65,8 +65,10 @@ const DOM = {
   CONFLICT_REMOTE_TIME: '#drive-conflict-remote-time',
   // Phase B
   FREQUENCY_SELECT: '#drive-frequency-select',
+  AUTO_SYNC_SCHEDULE_HELP: '#drive-auto-sync-schedule-help',
   AUTO_SYNC_STATUS: '#drive-auto-sync-status',
   AUTO_SYNC_STATUS_TEXT: '#drive-auto-sync-status-text',
+  AUTO_SYNC_LAST_CHECK: '#drive-auto-sync-last-check',
   // 帳號隔離
   SOURCE_WARNING: '#drive-source-warning',
   // Buttons
@@ -508,6 +510,10 @@ function _updateConflictRemoteTime(metadata) {
  * @param {{
  *   frequency?: 'off' | 'daily' | 'weekly' | 'monthly';
  *   needsManualReview?: boolean;
+ *   lastAutoSyncDecision?: 'run' | 'skip' | null;
+ *   lastAutoSyncSkipReason?: string | null;
+ *   lastAutoSyncDecisionAt?: string | null;
+ *   lastAutoSyncResult?: 'pending' | 'success' | 'failure' | 'skipped' | null;
  * }} metadata
  */
 function _updateAutoSyncStatus(metadata) {
@@ -515,19 +521,63 @@ function _updateAutoSyncStatus(metadata) {
   if (frequencySelect && metadata.frequency) {
     frequencySelect.value = metadata.frequency;
   }
+  const scheduleHelp = el(DOM.AUTO_SYNC_SCHEDULE_HELP);
+  if (scheduleHelp) {
+    const scheduleHelpByFrequency = {
+      off: UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_DISABLED_HELP,
+      daily: UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_DAILY_SCHEDULE_HELP,
+      weekly: UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_WEEKLY_SCHEDULE_HELP,
+      monthly: UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_MONTHLY_SCHEDULE_HELP,
+    };
+    scheduleHelp.textContent =
+      scheduleHelpByFrequency[metadata.frequency] ?? UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_SCHEDULE_HELP;
+  }
 
   const statusDiv = el(DOM.AUTO_SYNC_STATUS);
   const statusText = el(DOM.AUTO_SYNC_STATUS_TEXT);
+  const lastCheck = el(DOM.AUTO_SYNC_LAST_CHECK);
+
+  if (lastCheck) {
+    lastCheck.textContent = metadata.lastAutoSyncDecisionAt
+      ? `${UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_LAST_CHECK_PREFIX}${formatTimestamp(metadata.lastAutoSyncDecisionAt)}`
+      : '';
+  }
 
   if (!statusDiv || !statusText) {
     return;
   }
 
-  const isFrequencyActive = Boolean(metadata.frequency) && metadata.frequency !== 'off';
-  const shouldShowReview = isFrequencyActive && Boolean(metadata.needsManualReview);
+  const resultMessage = resolveAutoSyncResultMessage(metadata);
+  statusDiv.classList.toggle('hidden', !resultMessage);
+  statusText.textContent = resultMessage;
+}
 
-  statusDiv.classList.toggle('hidden', !shouldShowReview);
-  statusText.textContent = shouldShowReview ? UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_NEEDS_REVIEW : '';
+function resolveAutoSyncResultMessage(metadata) {
+  const resultMessages = {
+    pending: UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_PENDING,
+    failure: UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_FAILED,
+    success: UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_SUCCESS,
+  };
+
+  if (metadata.frequency === 'off') {
+    return '';
+  }
+  if (metadata.needsManualReview) {
+    return UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_NEEDS_REVIEW;
+  }
+  if (resultMessages[metadata.lastAutoSyncResult]) {
+    return resultMessages[metadata.lastAutoSyncResult];
+  }
+  if (metadata.lastAutoSyncDecision === 'skip') {
+    const skipMessages = {
+      not_dirty: UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_NOT_DIRTY,
+    };
+    return (
+      skipMessages[metadata.lastAutoSyncSkipReason] ??
+      `${UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_SKIPPED_PREFIX}${metadata.lastAutoSyncSkipReason ?? ''}`
+    );
+  }
+  return metadata.lastAutoSyncDecisionAt ? '' : UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_NOT_RUN;
 }
 
 /**
@@ -587,7 +637,7 @@ function _resolveCloudSyncPanelState(metadata, transientAuthError) {
 }
 
 /**
- * @param {{ connectionEmail?: string | null; lastSuccessfulUploadAt?: string | null; lastErrorCode?: string | null; lastErrorAt?: string | null; needsManualReview?: boolean; frequency?: string; installationId?: string | null }} metadata
+ * @param {{ connectionEmail?: string | null; lastSuccessfulUploadAt?: string | null; lastErrorCode?: string | null; lastErrorAt?: string | null; needsManualReview?: boolean; frequency?: string; installationId?: string | null; lastAutoSyncDecision?: 'run' | 'skip' | null; lastAutoSyncSkipReason?: string | null; lastAutoSyncDecisionAt?: string | null; lastAutoSyncResult?: 'pending' | 'success' | 'failure' | 'skipped' | null }} metadata
  * @param {{ snapshotStatus?: { sourceInstallationId?: string | null } | null }} options
  * @param {'connected' | 'conflict'} panelState
  */
@@ -603,7 +653,7 @@ function _renderConnectedCloudSyncDetails(metadata, options, panelState) {
 /**
  * 根據 metadata 渲染 Cloud Sync card
  *
- * @param {{ connectionEmail?: string | null; lastSuccessfulUploadAt?: string | null; lastErrorCode?: string | null; lastErrorAt?: string | null; needsManualReview?: boolean; frequency?: string; installationId?: string | null }} metadata
+ * @param {{ connectionEmail?: string | null; lastSuccessfulUploadAt?: string | null; lastErrorCode?: string | null; lastErrorAt?: string | null; needsManualReview?: boolean; frequency?: string; installationId?: string | null; lastAutoSyncDecision?: 'run' | 'skip' | null; lastAutoSyncSkipReason?: string | null; lastAutoSyncDecisionAt?: string | null; lastAutoSyncResult?: 'pending' | 'success' | 'failure' | 'skipped' | null }} metadata
  * @param {{ snapshotStatus?: { sourceInstallationId?: string | null } | null }} [options]
  */
 export function renderCloudSyncCard(metadata, options = {}) {

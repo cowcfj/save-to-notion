@@ -128,7 +128,7 @@ const { createAccountAuthHandler } =
   await import('../../../../scripts/background/handlers/accountAuthHandler.js');
 const { DRIVE_AUTO_SYNC_ALARM, setupDriveAlarm } =
   await import('../../../../scripts/background/handlers/driveAlarmScheduler.js');
-const { runAutoUpload, shouldRunAutoSync } =
+const { recoverPendingAutoSync, runAutoUpload, shouldRunAutoSync } =
   await import('../../../../scripts/background/handlers/driveAutoSync.js');
 const { createDriveSyncHandlers } =
   await import('../../../../scripts/background/handlers/driveSyncHandlers.js');
@@ -403,6 +403,27 @@ describe('remaining background handlers native ESM diagnostics', () => {
       driveHandlers[RUNTIME_ACTIONS.DRIVE_SYNC_SCHEDULE_UPDATED]({ frequency: 'weekly' })
     ).resolves.toEqual({ success: true });
     expect(setDriveFrequencyMock).toHaveBeenCalledWith('weekly');
+  });
+
+  test('recovers persisted pending auto-sync as failure without retrying', async () => {
+    getDriveSyncMetadataMock.mockResolvedValue({
+      lastAutoSyncDecision: 'run',
+      lastAutoSyncDecisionAt: '2026-12-22T22:30:23.795Z',
+      lastAutoSyncResult: 'pending',
+    });
+    globalThis.chrome.runtime.sendMessage.mockResolvedValue(undefined);
+
+    await expect(recoverPendingAutoSync()).resolves.toBe(true);
+
+    expect(writeDriveAutoSyncTelemetryMock).toHaveBeenCalledWith({
+      decision: 'run',
+      decisionAt: '2026-12-22T22:30:23.795Z',
+      result: 'failure',
+    });
+    expect(uploadDriveSnapshotMock).not.toHaveBeenCalled();
+    expect(globalThis.chrome.runtime.sendMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ action: RUNTIME_ACTIONS.DRIVE_SYNC_STATUS_UPDATED })
+    );
   });
 
   test('migration, highlight, and sidepanel factories execute representative handlers', async () => {
