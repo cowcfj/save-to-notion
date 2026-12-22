@@ -427,7 +427,11 @@ describe('DriveCloudSyncController', () => {
     });
 
     it('renders auto-sync status using the production Options markup', () => {
-      document.body.innerHTML = readFileSync('pages/options/options.html', 'utf8');
+      const productionDocument = new DOMParser().parseFromString(
+        readFileSync('pages/options/options.html', 'utf8'),
+        'text/html'
+      );
+      document.body.replaceChildren(...productionDocument.body.childNodes);
       renderCloudSyncCard({
         connectionEmail: 'test@notion.so',
         frequency: 'daily',
