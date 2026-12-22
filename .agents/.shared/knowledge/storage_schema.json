@@ -195,6 +195,11 @@
         "driveSyncLastAutoSyncDecisionAt": {
           "type": "string | null",
           "description": "最近一次 auto sync 決策時間（ISO 8601）；由 writeDriveAutoSyncTelemetry() 寫入。"
+        },
+        "driveSyncLastAutoSyncResult": {
+          "type": "string | null",
+          "enum": ["pending", "success", "failure", "skipped"],
+          "description": "最近一次 auto sync 最終結果；只保存單一最新狀態，不保存歷史。skipped 包含未執行 upload 的正常略過，細節由 driveSyncLastAutoSyncSkipReason 提供。"
         }
       },
       "patterns": {

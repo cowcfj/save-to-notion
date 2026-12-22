@@ -327,6 +327,47 @@ describe('DriveCloudSyncController', () => {
       );
     });
 
+    it('顯示最近自動檢查時間及沒有變更的正常略過結果', () => {
+      renderCloudSyncCard({
+        connectionEmail: 'test@notion.so',
+        frequency: 'daily',
+        lastAutoSyncDecision: 'skip',
+        lastAutoSyncSkipReason: 'not_dirty',
+        lastAutoSyncDecisionAt: '2026-12-21T22:30:24.000Z',
+        lastSuccessfulUploadAt: '2026-12-18T14:38:08.081Z',
+      });
+
+      expect(document.querySelector('#drive-auto-sync-status').classList.contains('hidden')).toBe(
+        false
+      );
+      expect(document.querySelector('#drive-auto-sync-status-text').textContent).toContain(
+        UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_NOT_DIRTY
+      );
+      expect(document.querySelector('#drive-auto-sync-last-check').textContent).toContain(
+        UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_LAST_CHECK_PREFIX
+      );
+      expect(document.querySelector('#drive-last-upload-text').textContent).toContain(
+        UI_MESSAGES.CLOUD_SYNC.LAST_UPLOAD_PREFIX
+      );
+    });
+
+    it('以最終自動備份結果優先顯示失敗，並使用排程檢查時間', () => {
+      renderCloudSyncCard({
+        connectionEmail: 'test@notion.so',
+        frequency: 'daily',
+        lastAutoSyncDecision: 'run',
+        lastAutoSyncResult: 'failure',
+        lastAutoSyncDecisionAt: '2026-12-22T22:30:24.000Z',
+      });
+
+      expect(document.querySelector('#drive-auto-sync-status-text').textContent).toContain(
+        UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_FAILED
+      );
+      expect(document.querySelector('#drive-auto-sync-last-check').textContent).toContain(
+        UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_LAST_CHECK_PREFIX
+      );
+    });
+
     it('hides auto sync status container when frequency is active but no review is needed', () => {
       // 先觸發 needsManualReview=true 使 container 顯示
       renderCloudSyncCard({

@@ -630,9 +630,14 @@
               </div>
               <!-- Phase B: 自動同步頻率選擇器 -->
               <div id="drive-frequency-row" class="drive-frequency-row">
-                <label for="drive-frequency-select" class="drive-frequency-label"
-                  >自動備份頻率 <span class="badge-beta">測試版</span></label
-                >
+                <div class="drive-frequency-copy">
+                  <label for="drive-frequency-select" class="drive-frequency-label"
+                    >自動備份頻率 <span class="badge-beta">測試版</span></label
+                  >
+                  <p id="drive-auto-sync-schedule-help" class="drive-auto-sync-schedule-help">
+                    每日檢查，有變更才備份
+                  </p>
+                </div>
                 <select
                   id="drive-frequency-select"
                   class="form-select-enhanced drive-frequency-select"
@@ -647,6 +652,7 @@
               <output class="drive-auto-sync-status hidden">
                 <span id="drive-auto-sync-status-text"></span>
               </output>
+              <p id="drive-auto-sync-last-check" class="drive-auto-sync-last-check"></p>
               <!-- 操作按鈕 -->
               <div class="button-group">
                 <button id="drive-upload-button" type="button" class="btn-secondary">

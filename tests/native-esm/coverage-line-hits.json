@@ -275,7 +275,10 @@
   },
   {
     "fileSuffix": "scripts/background/handlers/driveAutoSync.js",
-    "lines": [56, 112, 127, 201, 203, 209, 214, 244, 283, 284, 289],
+    "lines": [
+      56, 112, 132, 193, 217, 237, 244, 288, 290, 297, 302, 322, 327, 392, 409, 410, 415, 417, 423,
+      429
+    ],
     "rationale": "Second background breadth cohort must retain source-line hits for auto-sync eligibility, metadata-backed status broadcast, explicit login context, telemetry, snapshot upload, and dirty-revision clearing."
   },
   {
@@ -539,10 +542,11 @@
   {
     "fileSuffix": "scripts/auth/driveClient.js",
     "lines": [
-      140, 141, 142, 144, 153, 157, 161, 217, 218, 220, 221, 222, 224, 251, 252, 254, 258, 259, 273,
-      274, 279, 283, 292, 342, 343, 349, 352, 355, 364, 365, 379, 438, 439, 442, 447, 456, 457, 470,
-      471, 474, 494, 496, 499, 503, 516, 517, 533, 534, 541, 572, 573, 576, 582, 583, 584, 620, 630,
-      631, 634, 660, 711, 712, 715, 761, 767, 768
+      147, 150, 161, 244, 251, 254, 259, 269, 270, 279, 285, 300, 310, 319, 320, 330, 334, 335, 339,
+      340, 351, 355, 359, 369, 376, 379, 382, 391, 406, 431, 450, 465, 474, 483, 497, 499, 506, 517,
+      521, 523, 526, 544, 559, 561, 566, 568, 581, 583, 584, 585, 599, 601, 607, 621, 623, 638, 645,
+      651, 656, 660, 664, 674, 683, 693, 703, 707, 712, 722, 733, 742, 763, 764, 766, 784, 790, 799,
+      809, 814, 819, 824, 829, 849, 860, 869
     ],
     "rationale": "Auth native ESM cohort must retain source-line hits for Drive OAuth start, metadata reads/writes, identity generation, sync run metadata, connection and snapshot status fetches, upload conflict handling, download/disconnect calls, frequency scheduling, dirty revision tracking, and auto-sync telemetry."
   },
@@ -752,7 +756,7 @@
   },
   {
     "fileSuffix": "pages/options/DriveCloudSyncController.js",
-    "lines": [318, 408, 443, 457],
+    "lines": [318, 410, 445, 458],
     "rationale": "DriveCloudSyncController incumbent render suite must retain source-line hits under the V8/native runner for card visibility, panel rendering, last-upload fallback, error state, conflict timestamp, and frequency UI behavior."
   },
   {

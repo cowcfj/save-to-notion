@@ -1717,6 +1717,16 @@ h4 .icon-svg {
   white-space: nowrap;
 }
 
+.drive-frequency-copy {
+  min-width: 0;
+}
+
+.drive-auto-sync-schedule-help {
+  margin: 3px 0 0;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
 .drive-frequency-select {
   flex: 1;
   max-width: 140px;
@@ -1728,6 +1738,12 @@ h4 .icon-svg {
   margin-bottom: 12px;
   font-size: 0.75rem;
   color: var(--text-muted);
+}
+
+.drive-auto-sync-last-check {
+  margin: -6px 0 12px;
+  color: var(--text-muted);
+  font-size: 0.75rem;
 }
 
 /* Cloud Sync Card — conflict banner */

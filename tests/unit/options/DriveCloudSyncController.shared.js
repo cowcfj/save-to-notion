@@ -24,6 +24,11 @@ const DRIVE_SYNC_STORAGE_KEYS = {
   LAST_UPLOADED_REVISION: 'driveSyncLastUploadedRevision',
   LAST_SNAPSHOT_HASH: 'driveSyncLastSnapshotHash',
   NEXT_ELIGIBLE_AT: 'driveSyncNextEligibleAt',
+  LAST_ALARM_FIRED_AT: 'driveSyncLastAlarmFiredAt',
+  LAST_AUTO_SYNC_DECISION: 'driveSyncLastAutoSyncDecision',
+  LAST_AUTO_SYNC_SKIP_REASON: 'driveSyncLastAutoSyncSkipReason',
+  LAST_AUTO_SYNC_DECISION_AT: 'driveSyncLastAutoSyncDecisionAt',
+  LAST_AUTO_SYNC_RESULT: 'driveSyncLastAutoSyncResult',
 };
 
 const DRIVE_SYNC_METADATA_FIELDS = [
@@ -64,6 +69,31 @@ const DRIVE_SYNC_METADATA_FIELDS = [
   },
   { key: DRIVE_SYNC_STORAGE_KEYS.LAST_SNAPSHOT_HASH, prop: 'lastSnapshotHash', defaultValue: null },
   { key: DRIVE_SYNC_STORAGE_KEYS.NEXT_ELIGIBLE_AT, prop: 'nextEligibleAt', defaultValue: null },
+  {
+    key: DRIVE_SYNC_STORAGE_KEYS.LAST_ALARM_FIRED_AT,
+    prop: 'lastAlarmFiredAt',
+    defaultValue: null,
+  },
+  {
+    key: DRIVE_SYNC_STORAGE_KEYS.LAST_AUTO_SYNC_DECISION,
+    prop: 'lastAutoSyncDecision',
+    defaultValue: null,
+  },
+  {
+    key: DRIVE_SYNC_STORAGE_KEYS.LAST_AUTO_SYNC_SKIP_REASON,
+    prop: 'lastAutoSyncSkipReason',
+    defaultValue: null,
+  },
+  {
+    key: DRIVE_SYNC_STORAGE_KEYS.LAST_AUTO_SYNC_DECISION_AT,
+    prop: 'lastAutoSyncDecisionAt',
+    defaultValue: null,
+  },
+  {
+    key: DRIVE_SYNC_STORAGE_KEYS.LAST_AUTO_SYNC_RESULT,
+    prop: 'lastAutoSyncResult',
+    defaultValue: null,
+  },
 ];
 
 const ALL_DRIVE_SYNC_KEYS = Object.values(DRIVE_SYNC_STORAGE_KEYS);
@@ -229,6 +259,7 @@ function setupCloudSyncDom() {
       <output id="drive-auto-sync-status" aria-live="polite">
         <span id="drive-auto-sync-status-text"></span>
       </output>
+      <p id="drive-auto-sync-last-check"></p>
 
       <button id="drive-connect-button"></button>
       <button id="drive-login-prompt-button"></button>

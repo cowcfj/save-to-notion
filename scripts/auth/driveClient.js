@@ -68,6 +68,7 @@ export const DRIVE_SYNC_STORAGE_KEYS = /** @type {const} */ ({
   LAST_AUTO_SYNC_DECISION: 'driveSyncLastAutoSyncDecision',
   LAST_AUTO_SYNC_SKIP_REASON: 'driveSyncLastAutoSyncSkipReason',
   LAST_AUTO_SYNC_DECISION_AT: 'driveSyncLastAutoSyncDecisionAt',
+  LAST_AUTO_SYNC_RESULT: 'driveSyncLastAutoSyncResult',
 });
 
 /** Phase A + B 所有 driveSync keys */
@@ -121,6 +122,11 @@ const DRIVE_SYNC_CLEAR_KEYS = ALL_DRIVE_SYNC_KEYS.filter(
  * @property {number} lastUploadedRevision - 上次成功上傳時捕獲的 dirtyRevision；判斷是否有未同步變更的依據（Phase B race condition fix）
  * @property {string | null} lastSnapshotHash - 上次成功上傳的 snapshot 內容哈希（Phase B）
  * @property {string | null} nextEligibleAt - 下次允許自動上傳的最早時間 ISO 8601（Phase B）
+ * @property {string | null} lastAlarmFiredAt - 最近 alarm scheduledTime
+ * @property {'run' | 'skip' | null} lastAutoSyncDecision - 最近自動檢查決策
+ * @property {string | null} lastAutoSyncSkipReason - 最近自動檢查略過原因
+ * @property {string | null} lastAutoSyncDecisionAt - 最近自動檢查決策時間
+ * @property {'pending' | 'success' | 'failure' | 'skipped' | null} lastAutoSyncResult - 最近自動備份結果
  */
 
 // =============================================================================
@@ -207,6 +213,31 @@ const DRIVE_SYNC_METADATA_FIELDS = [
   },
   { key: DRIVE_SYNC_STORAGE_KEYS.LAST_SNAPSHOT_HASH, prop: 'lastSnapshotHash', defaultValue: null },
   { key: DRIVE_SYNC_STORAGE_KEYS.NEXT_ELIGIBLE_AT, prop: 'nextEligibleAt', defaultValue: null },
+  {
+    key: DRIVE_SYNC_STORAGE_KEYS.LAST_ALARM_FIRED_AT,
+    prop: 'lastAlarmFiredAt',
+    defaultValue: null,
+  },
+  {
+    key: DRIVE_SYNC_STORAGE_KEYS.LAST_AUTO_SYNC_DECISION,
+    prop: 'lastAutoSyncDecision',
+    defaultValue: null,
+  },
+  {
+    key: DRIVE_SYNC_STORAGE_KEYS.LAST_AUTO_SYNC_SKIP_REASON,
+    prop: 'lastAutoSyncSkipReason',
+    defaultValue: null,
+  },
+  {
+    key: DRIVE_SYNC_STORAGE_KEYS.LAST_AUTO_SYNC_DECISION_AT,
+    prop: 'lastAutoSyncDecisionAt',
+    defaultValue: null,
+  },
+  {
+    key: DRIVE_SYNC_STORAGE_KEYS.LAST_AUTO_SYNC_RESULT,
+    prop: 'lastAutoSyncResult',
+    defaultValue: null,
+  },
 ];
 
 /**
@@ -751,12 +782,14 @@ export async function markDriveDirty() {
  * 與 markDriveDirty 並發時：兩者寫不同 storage key，無論交錯順序，
  * 最終 `DIRTY_REVISION > LAST_UPLOADED_REVISION` 的判斷都會收斂到正確結果。
  *
- * @param {{ snapshotHash?: string | null; frequency: 'off' | 'daily' | 'weekly' | 'monthly'; expectedDirtyRevision?: number }} options
+ * @param {{ snapshotHash?: string | null; frequency: 'off' | 'daily' | 'weekly' | 'monthly'; expectedDirtyRevision?: number; nextEligibleBaseAt?: string }} options
  * @returns {Promise<void>}
  */
 export async function clearDriveDirty(options) {
-  const nextEligibleAt =
-    options.frequency === 'off' ? null : computeNextEligibleAt(options.frequency);
+  let nextEligibleAt = null;
+  if (options.frequency !== 'off') {
+    nextEligibleAt = computeNextEligibleAt(options.frequency, options.nextEligibleBaseAt);
+  }
 
   const patch = {
     [DRIVE_SYNC_STORAGE_KEYS.LAST_SNAPSHOT_HASH]: options.snapshotHash ?? null,
@@ -774,10 +807,23 @@ export async function clearDriveDirty(options) {
  * 計算下次允許自動上傳的最早時間（基於頻率）。
  *
  * @param {'daily' | 'weekly' | 'monthly'} frequency
+ * @param {string} [baseAt]
  * @returns {string} ISO 8601 timestamp
  */
-export function computeNextEligibleAt(frequency) {
-  const now = new Date();
+export function computeNextEligibleAt(frequency, baseAt) {
+  const now = baseAt ? new Date(baseAt) : new Date();
+  if (!Number.isFinite(now.getTime())) {
+    throw new TypeError('computeNextEligibleAt received an invalid baseAt timestamp');
+  }
+  if (baseAt) {
+    let periodInDays = 30;
+    if (frequency === 'daily') {
+      periodInDays = 1;
+    } else if (frequency === 'weekly') {
+      periodInDays = 7;
+    }
+    return new Date(now.getTime() + periodInDays * 24 * 60 * 60 * 1000).toISOString();
+  }
   if (frequency === 'daily') {
     now.setDate(now.getDate() + 1);
   } else if (frequency === 'weekly') {
@@ -800,6 +846,7 @@ export function computeNextEligibleAt(frequency) {
  *   skipReason?: string;
  *   decisionAt?: string;
  *   alarmFiredAt?: string;
+ *   result?: 'pending' | 'success' | 'failure' | 'skipped';
  * }} options
  * @returns {Promise<void>}
  */
@@ -819,6 +866,13 @@ export async function writeDriveAutoSyncTelemetry(options) {
 
   if (options.alarmFiredAt !== undefined) {
     patch[DRIVE_SYNC_STORAGE_KEYS.LAST_ALARM_FIRED_AT] = options.alarmFiredAt;
+  }
+  if (options.result !== undefined) {
+    patch[DRIVE_SYNC_STORAGE_KEYS.LAST_AUTO_SYNC_RESULT] = options.result;
+  } else if (options.decision === 'skip') {
+    patch[DRIVE_SYNC_STORAGE_KEYS.LAST_AUTO_SYNC_RESULT] = 'skipped';
+  } else {
+    patch[DRIVE_SYNC_STORAGE_KEYS.LAST_AUTO_SYNC_RESULT] = 'pending';
   }
 
   await chrome.storage.local.set(patch);
