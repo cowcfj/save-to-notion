@@ -15,23 +15,22 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
-  test:
-    name: Test & Build
+  changes:
+    name: Detect Changes
     if: ${{ !startsWith(github.head_ref, 'release-please--') }}
     runs-on: ubuntu-latest
     permissions:
-      id-token: write
       contents: read
-
-    strategy:
-      matrix:
-        node-version: [26.x]
-
+    outputs:
+      test-changed: ${{ steps.changes.outputs.test-changed }}
+      bundle-changed: ${{ steps.changes.outputs.bundle-changed }}
+      ci-changed: ${{ steps.changes.outputs.ci-changed }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Detect source changes
         id: changes
@@ -44,7 +43,7 @@ jobs:
               - 'tests/**'
               - 'rollup/**'
               - 'vitest.config.mjs'
-              - 'tools/assert-native-esm-line-hits.mjs'
+              - 'tools/merge-vitest-coverage.mjs'
               - '.github/workflows/coverage-gate.yml'
               - 'package.json'
               - 'package-lock.json'
@@ -69,31 +68,9 @@ jobs:
             ci-changed:
               - '.github/workflows/ci.yml'
               - 'vitest.config.mjs'
-              - 'tools/assert-native-esm-line-hits.mjs'
+              - 'tools/merge-vitest-coverage.mjs'
               - 'sonar-project.properties'
               - 'codecov.yml'
-
-      - name: Report skipped heavy CI
-        if: steps.changes.outputs.test-changed != 'true' && steps.changes.outputs.bundle-changed != 'true' && steps.changes.outputs.ci-changed != 'true'
-        run: echo "::notice::Skipped Node install, tests, lint, and production build because no extension source/test/CI files changed."
-
-      - name: Setup Node.js ${{ matrix.node-version }}
-        if: steps.changes.outputs.test-changed == 'true' || steps.changes.outputs.bundle-changed == 'true' || steps.changes.outputs.ci-changed == 'true'
-        uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6
-        with:
-          node-version: ${{ matrix.node-version }}
-          cache: 'npm'
-
-      - name: Upgrade npm
-        if: steps.changes.outputs.test-changed == 'true' || steps.changes.outputs.bundle-changed == 'true' || steps.changes.outputs.ci-changed == 'true'
-        run: npm install -g npm@11.8.0 --ignore-scripts
-
-      - name: Install dependencies
-        if: steps.changes.outputs.test-changed == 'true' || steps.changes.outputs.bundle-changed == 'true' || steps.changes.outputs.ci-changed == 'true'
-        env:
-          PUPPETEER_SKIP_CHROMIUM_DOWNLOAD: 'true'
-          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
-        run: npm ci --ignore-scripts
 
       - name: Enforce minimatch security floor (ReDoS guard)
         if: steps.changes.outputs.test-changed == 'true' || steps.changes.outputs.bundle-changed == 'true' || steps.changes.outputs.ci-changed == 'true'
@@ -154,9 +131,44 @@ jobs:
           console.log('✅ minimatch 版本均符合安全下限。');
           NODE
 
+      - name: Report skipped heavy CI
+        if: steps.changes.outputs.test-changed != 'true' && steps.changes.outputs.bundle-changed != 'true' && steps.changes.outputs.ci-changed != 'true'
+        run: echo "::notice::Skipped Node install, tests, lint, and production build because no extension source/test/CI files changed."
+
+  vitest:
+    name: Vitest Changed Tests
+    needs: changes
+    if: needs.changes.outputs.test-changed == 'true' || needs.changes.outputs.ci-changed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node.js 26.x
+        uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6
+        with:
+          node-version: 26.x
+          cache: 'npm'
+
+      - name: Upgrade npm
+        run: |
+          if [ "$(npm --version)" != "11.8.0" ]; then
+            npm install -g npm@11.8.0 --ignore-scripts
+          fi
+
+      - name: Install dependencies
+        env:
+          PUPPETEER_SKIP_CHROMIUM_DOWNLOAD: 'true'
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+        run: npm ci --ignore-scripts
+
       - name: Node.js runtime check
         id: runtime
-        if: steps.changes.outputs.test-changed == 'true' || steps.changes.outputs.bundle-changed == 'true' || steps.changes.outputs.ci-changed == 'true'
         run: |
           NODE_VERSION="$(node -p 'process.versions.node')"
           NPM_VERSION="$(npm --version)"
@@ -168,12 +180,10 @@ jobs:
           echo "Vitest version: $(npx vitest --version)"
 
       - name: Lint (non-blocking)
-        if: steps.changes.outputs.test-changed == 'true' || steps.changes.outputs.bundle-changed == 'true' || steps.changes.outputs.ci-changed == 'true'
         run: npm run lint
         continue-on-error: true
 
       - name: Prepare build env for tests
-        if: steps.changes.outputs.test-changed == 'true' || steps.changes.outputs.ci-changed == 'true'
         run: |
           if [ ! -f "scripts/config/env/build.js" ] && [ -f "scripts/config/env/build.example.js" ]; then
             cp scripts/config/env/build.example.js scripts/config/env/build.js
@@ -181,7 +191,6 @@ jobs:
           fi
 
       - name: Cache Vitest transform output
-        if: steps.changes.outputs.test-changed == 'true' || steps.changes.outputs.ci-changed == 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .tmp/vitest-cache
@@ -189,20 +198,59 @@ jobs:
           restore-keys: ${{ runner.os }}-vitest-${{ steps.runtime.outputs.node-version }}-npm11.8.0-
 
       - name: Vitest changed tests
-        if: github.event_name == 'pull_request' && (steps.changes.outputs.test-changed == 'true' || steps.changes.outputs.ci-changed == 'true')
+        if: github.event_name == 'pull_request'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: npx vitest run --changed "$BASE_SHA" --passWithNoTests --maxWorkers=2
 
       - name: Vitest suite listing
-        if: github.event_name != 'pull_request' && (steps.changes.outputs.test-changed == 'true' || steps.changes.outputs.ci-changed == 'true')
+        if: github.event_name != 'pull_request'
         run: npx vitest list --filesOnly --config vitest.config.mjs
 
       # Extension E2E 僅於本 repo 本機執行，目前未納入 CI。
       # 未經目標 runner 實測前，不以 headless Service Worker 支援作為停用 CI E2E 的理由。
 
+      - name: Upload Test Artifacts (Action Report)
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: junit-report
+          path: junit.xml
+          if-no-files-found: ignore
+
+  build:
+    name: Production Build & Size Gate
+    needs: changes
+    if: needs.changes.outputs.bundle-changed == 'true' || needs.changes.outputs.ci-changed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node.js 26.x
+        uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6
+        with:
+          node-version: 26.x
+          cache: 'npm'
+
+      - name: Upgrade npm
+        run: |
+          if [ "$(npm --version)" != "11.8.0" ]; then
+            npm install -g npm@11.8.0 --ignore-scripts
+          fi
+
+      - name: Install dependencies
+        env:
+          PUPPETEER_SKIP_CHROMIUM_DOWNLOAD: 'true'
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+        run: npm ci --ignore-scripts
+
       - name: Verify Production Build
-        if: steps.changes.outputs.bundle-changed == 'true' || steps.changes.outputs.ci-changed == 'true'
         env:
           EXTENSION_API_KEY: ${{ secrets.EXTENSION_API_KEY }}
           EVENT_NAME: ${{ github.event_name }}
@@ -240,7 +288,6 @@ jobs:
           if [ "$EVENT_NAME" = "push" ] && [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
             echo "Performing post-merge delta size gate check against prior commit: $BEFORE_SHA"
             TMP_BASE=$(mktemp -d)
-            git fetch --no-tags --depth=1 origin "$BEFORE_SHA"
             git archive "$BEFORE_SHA" | tar -x -C "$TMP_BASE"
 
             (
@@ -266,7 +313,7 @@ jobs:
           fi
 
       - name: Upload Size Reports
-        if: always() && (steps.changes.outputs.bundle-changed == 'true' || steps.changes.outputs.ci-changed == 'true')
+        if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: size-reports
@@ -275,10 +322,23 @@ jobs:
             .tmp/size-report-delta.json
           if-no-files-found: ignore
 
-      - name: Upload Test Artifacts (Action Report)
-        if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: junit-report
-          path: junit.xml
-          if-no-files-found: ignore
+  test:
+    name: Test & Build
+    needs: [changes, vitest, build]
+    if: always() && !startsWith(github.head_ref, 'release-please--')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Verify required CI jobs
+        run: |
+          for result in \
+            "${{ needs.changes.result }}" \
+            "${{ needs.vitest.result }}" \
+            "${{ needs.build.result }}"; do
+            if [ "$result" != "success" ] && [ "$result" != "skipped" ]; then
+              echo "❌ Required CI job did not succeed (result=$result)" >&2
+              exit 1
+            fi
+          done
+          echo "✅ All applicable CI jobs succeeded."

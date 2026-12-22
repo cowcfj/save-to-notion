@@ -19,7 +19,7 @@ describe('single Vitest runner contract', () => {
     expect(packageJson.scripts.test).toBe('vitest run');
     expect(packageJson.scripts['test:watch']).toBe('vitest');
     expect(packageJson.scripts['test:quick']).toBe('vitest run --changed');
-    expect(packageJson.scripts['test:coverage']).toBe('npm run test:coverage:assert');
+    expect(packageJson.scripts['test:coverage']).toBe('vitest run --coverage');
     expect(packageJson.scripts['test:ci']).toBe('npm run test:coverage');
     expect(packageJson.scripts['test:vitest']).toBeUndefined();
   });

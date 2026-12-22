@@ -8,8 +8,9 @@
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:coverage": "npm run test:coverage:assert",
-    "test:coverage:assert": "vitest run --coverage && node tools/assert-native-esm-line-hits.mjs --summary-json coverage/native-esm/line-hit-summary.json --summary-md coverage/native-esm/line-hit-summary.md",
+    "test:coverage": "vitest run --coverage",
+    "test:coverage:shard": "vitest run --config vitest.shard.config.mjs --coverage --coverage.reporter=json",
+    "test:coverage:merge": "node tools/merge-vitest-coverage.mjs",
     "test:quick": "vitest run --changed",
     "test:ci": "npm run test:coverage",
     "test:e2e": "npm run build:prod && playwright test --project=chromium",
