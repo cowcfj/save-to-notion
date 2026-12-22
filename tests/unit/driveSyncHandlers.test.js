@@ -13,8 +13,8 @@ const driveClientMockModule = {
   updateDriveSyncRunMetadata: vi.fn(),
   setDriveFrequency: vi.fn(),
   clearDriveDirty: vi.fn(),
+  markDriveDirty: vi.fn(),
 };
-
 const driveSnapshotMockModule = {
   __esModule: true,
   buildUnifiedPageStateFromLocalStorage: vi.fn(),
@@ -66,6 +66,11 @@ describe('Drive Sync Handlers', () => {
       runtime: {
         sendMessage: mockSendMessage,
       },
+      storage: {
+        local: {
+          set: vi.fn().mockResolvedValue(undefined),
+        },
+      },
     };
     globalThis.Logger = {
       debug: vi.fn(),
@@ -94,6 +99,7 @@ describe('Drive Sync Handlers', () => {
     driveClient.clearDriveDirty.mockResolvedValue();
     driveClient.setDriveFrequency.mockResolvedValue();
     driveClient.ensureDriveSyncIdentity.mockResolvedValue('installation-123');
+    driveClient.markDriveDirty.mockResolvedValue();
     driveAlarmScheduler.setupDriveAlarm.mockResolvedValue();
     vi.spyOn(Logger, 'warn').mockImplementation(() => {});
     vi.spyOn(Logger, 'error').mockImplementation(() => {});
@@ -448,6 +454,51 @@ describe('Drive Sync Handlers', () => {
   describe('handler map boundaries', () => {
     it('should not expose DRIVE_SYNC_CONFLICT as a background request handler', () => {
       expect(handlers[RUNTIME_ACTIONS.DRIVE_SYNC_CONFLICT]).toBeUndefined();
+    });
+  });
+
+  describe('snapshot history restore', () => {
+    it('backs up dirty local state before applying the selected revision and keeps dirty', async () => {
+      driveClient.getDriveSyncMetadata.mockResolvedValue({
+        installationId: 'installation-123',
+        profileId: 'profile-123',
+        dirtyRevision: 8,
+        lastUploadedRevision: 7,
+      });
+
+      const result = await handlers[RUNTIME_ACTIONS.DRIVE_SYNC_HISTORY_RESTORE]({
+        versionId: 'revision-1',
+      });
+
+      expect(result).toMatchObject({ success: true, remainsDirty: true });
+      expect(driveClient.uploadDriveSnapshot).toHaveBeenCalled();
+      expect(driveClient.downloadDriveSnapshot).toHaveBeenCalledWith('revision-1');
+      expect(driveSnapshot.applyDriveSnapshotToLocalStorage).toHaveBeenCalled();
+      expect(driveClient.markDriveDirty).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not download or apply a revision when the dirty protection backup fails', async () => {
+      driveClient.getDriveSyncMetadata.mockResolvedValue({
+        dirtyRevision: 8,
+        lastUploadedRevision: 7,
+      });
+      driveClient.uploadDriveSnapshot.mockResolvedValue({
+        success: false,
+        errorCode: DRIVE_SYNC_ERROR_CODES.REMOTE_SNAPSHOT_NEWER,
+        error: 'remote newer',
+      });
+
+      const result = await handlers[RUNTIME_ACTIONS.DRIVE_SYNC_HISTORY_RESTORE]({
+        versionId: 'revision-1',
+      });
+
+      expect(result).toMatchObject({
+        success: false,
+        errorCode: DRIVE_SYNC_ERROR_CODES.REMOTE_SNAPSHOT_NEWER,
+      });
+      expect(driveClient.downloadDriveSnapshot).not.toHaveBeenCalledWith('revision-1');
+      expect(driveSnapshot.applyDriveSnapshotToLocalStorage).not.toHaveBeenCalled();
+      expect(driveClient.markDriveDirty).not.toHaveBeenCalled();
     });
   });
 

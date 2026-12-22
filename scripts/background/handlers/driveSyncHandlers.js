@@ -26,6 +26,7 @@ import {
   updateDriveSyncRunMetadata,
   setDriveFrequency,
   clearDriveDirty,
+  markDriveDirty,
 } from '../../auth/driveClient.js';
 import {
   buildUnifiedPageStateFromLocalStorage,
@@ -258,6 +259,56 @@ async function handleManualDownload() {
   }
 }
 
+async function protectDirtyLocalState(metadata) {
+  if ((metadata.dirtyRevision ?? 0) <= (metadata.lastUploadedRevision ?? 0)) {
+    return { success: true };
+  }
+  const backup = await handleManualUpload({ force: false });
+  if (backup.success) {
+    return { success: true };
+  }
+  return {
+    success: false,
+    errorCode: backup.errorCode ?? DRIVE_SYNC_ERROR_CODES.RESTORE_REQUIRES_BACKUP,
+    error: backup.message ?? backup.error ?? 'Local protection backup failed',
+  };
+}
+
+async function applyRestoredHistorySnapshot(versionId) {
+  const remoteSnapshot = await downloadDriveSnapshot(versionId);
+  const { writtenKeys, removedKeys } = await applyDriveSnapshotToLocalStorage(remoteSnapshot);
+  await markDriveDirty();
+  await chrome.storage.local.set({ driveSyncNeedsManualReview: false });
+  await broadcastDriveSyncUpdate(RUNTIME_ACTIONS.DRIVE_SYNC_STATUS_UPDATED);
+  return {
+    success: true,
+    writtenKeys: writtenKeys.length,
+    removedKeys: removedKeys.length,
+    remainsDirty: true,
+  };
+}
+
+async function handleHistoryRestore(request = {}) {
+  const versionId = request.versionId;
+  if (!versionId) {
+    return { success: false, errorCode: DRIVE_SYNC_ERROR_CODES.DRIVE_HISTORY_VERSION_NOT_FOUND };
+  }
+
+  try {
+    const protection = await protectDirtyLocalState(await getDriveSyncMetadata());
+    if (!protection.success) {
+      return protection;
+    }
+    return await applyRestoredHistorySnapshot(versionId);
+  } catch (error) {
+    return {
+      success: false,
+      errorCode: error?.code ?? DRIVE_SYNC_ERROR_CODES.DRIVE_HISTORY_UNAVAILABLE,
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
+}
+
 // =============================================================================
 // Handler：排程更新
 // =============================================================================
@@ -306,5 +357,6 @@ export function createDriveSyncHandlers() {
     [RUNTIME_ACTIONS.DRIVE_SYNC_MANUAL_UPLOAD]: handleManualUpload,
     [RUNTIME_ACTIONS.DRIVE_SYNC_MANUAL_DOWNLOAD]: handleManualDownload,
     [RUNTIME_ACTIONS.DRIVE_SYNC_SCHEDULE_UPDATED]: handleScheduleUpdated,
+    [RUNTIME_ACTIONS.DRIVE_SYNC_HISTORY_RESTORE]: handleHistoryRestore,
   };
 }

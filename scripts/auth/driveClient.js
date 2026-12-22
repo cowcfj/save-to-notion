@@ -451,7 +451,7 @@ function coalesce(source, ...keys) {
  * @returns {Promise<{ Authorization: string }>}
  * @throws {Error}
  */
-async function requireAccountAuthHeaders() {
+export async function requireAccountAuthHeaders() {
   const headers = await buildAccountAuthHeaders();
   if (typeof headers.Authorization !== 'string' || headers.Authorization.trim() === '') {
     throw new Error(BACKGROUND_MESSAGES.DRIVE_SYNC.TRANSIENT_AUTH_ERROR);
@@ -674,24 +674,28 @@ export async function uploadDriveSnapshot(snapshotPayload, force = false, option
  *
  * @returns {Promise<object>} 遠端 snapshot 原始內容（由 driveSnapshot.js 解析套用）
  * @throws {Error} 網路錯誤、404（無 snapshot）、或非 2xx 回應
+ * @param {string | null} [versionId] 指定歷史版本時使用的 opaque version id
  */
-export async function downloadDriveSnapshot() {
+export async function downloadDriveSnapshot(versionId = null) {
   const headers = await requireAccountAuthHeaders();
-  const url = `${BUILD_ENV.OAUTH_SERVER_URL}${ACCOUNT_API.DRIVE_SNAPSHOT}`;
+  const path = versionId
+    ? `${ACCOUNT_API.DRIVE_SNAPSHOTS}/${encodeURIComponent(versionId)}`
+    : ACCOUNT_API.DRIVE_SNAPSHOT;
+  const url = `${BUILD_ENV.OAUTH_SERVER_URL}${path}`;
 
   const res = await fetch(url, {
     method: 'GET',
     headers: { ...headers, 'Content-Type': 'application/json' },
   });
 
-  if (res.status === 404) {
+  if (!versionId && res.status === 404) {
     const err = new Error(DRIVE_SYNC_ERROR_CODES.NO_REMOTE_SNAPSHOT);
     err.code = DRIVE_SYNC_ERROR_CODES.NO_REMOTE_SNAPSHOT;
     throw err;
   }
 
   if (!res.ok) {
-    throw new Error(`GET /drive/snapshot failed: ${res.status}`);
+    throw new Error(`GET ${path} failed: ${res.status}`);
   }
 
   return res.json();

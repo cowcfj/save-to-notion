@@ -610,6 +610,52 @@
           "error": "string (optional)",
           "$comment_error": "失敗時的錯誤訊息（invalid frequency / alarm setup failure）"
         }
+      },
+      "DRIVE_SYNC_HISTORY_LIST": {
+        "description": "Options UI 要求 Background 列出雲端可驗證的歷史 snapshot revisions",
+        "direction": "options → background",
+        "payload": {
+          "limit": "number (optional, 1-50)",
+          "pageToken": "string | null (optional)"
+        },
+        "response": {
+          "success": "boolean",
+          "items": "array (optional)",
+          "next_page_token": "string | null (optional)",
+          "retention_limit": "number (optional, 1-10)",
+          "maintenance_pending": "boolean (optional)",
+          "errorCode": "string (optional)",
+          "error": "string (optional)"
+        }
+      },
+      "DRIVE_SYNC_HISTORY_RESTORE": {
+        "description": "還原指定歷史版本；本機 dirty 時 MUST 先成功上傳保護備份，還原後仍保持 dirty",
+        "direction": "options → background",
+        "payload": {
+          "versionId": "opaque string"
+        },
+        "response": {
+          "success": "boolean",
+          "writtenKeys": "number (optional)",
+          "removedKeys": "number (optional)",
+          "remainsDirty": "boolean (optional)",
+          "errorCode": "string (optional)",
+          "error": "string (optional)"
+        }
+      },
+      "DRIVE_SYNC_HISTORY_RETENTION_UPDATED": {
+        "description": "更新歷史備份保留份數，允許 1-10，預設 5",
+        "direction": "options → background",
+        "payload": {
+          "retentionLimit": "number (1-10)"
+        },
+        "response": {
+          "success": "boolean",
+          "retention_limit": "number (optional)",
+          "maintenance_pending": "boolean (optional)",
+          "errorCode": "string (optional)",
+          "error": "string (optional)"
+        }
       }
     }
   }

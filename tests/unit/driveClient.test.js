@@ -33,6 +33,8 @@ let fetchDriveConnectionStatus;
 let fetchDriveSnapshotStatus;
 let uploadDriveSnapshot;
 let downloadDriveSnapshot;
+let listDriveSnapshotHistory;
+let updateDriveSnapshotHistoryRetention;
 let disconnectDrive;
 let setLastKnownRemoteUpdatedAt;
 let accountSession;
@@ -57,6 +59,8 @@ beforeAll(async () => {
     disconnectDrive,
     setLastKnownRemoteUpdatedAt,
   } = await import('../../scripts/auth/driveClient.js'));
+  ({ listDriveSnapshotHistory, updateDriveSnapshotHistoryRetention } =
+    await import('../../scripts/auth/driveHistoryOptionsClient.js'));
   accountSession = await import('../../scripts/auth/accountSession.js');
   ({ DRIVE_SYNC_ERROR_CODES } =
     await import('../../scripts/config/extension/driveSyncErrorCodes.js'));
@@ -756,6 +760,53 @@ describe('Drive Client API', () => {
           message: DRIVE_SYNC_ERROR_CODES.NO_REMOTE_SNAPSHOT,
           code: DRIVE_SYNC_ERROR_CODES.NO_REMOTE_SNAPSHOT,
         });
+      });
+    });
+
+    describe('snapshot history APIs', () => {
+      it('lists history with pagination and returns the server retention metadata', async () => {
+        mockFetch.mockResolvedValue(
+          mockJsonResponse({
+            items: [],
+            next_page_token: 'next',
+            retention_limit: 7,
+            maintenance_pending: false,
+          })
+        );
+
+        await expect(
+          listDriveSnapshotHistory({ limit: 10, pageToken: 'page-1' })
+        ).resolves.toMatchObject({
+          next_page_token: 'next',
+        });
+        expect(mockFetch).toHaveBeenCalledWith(
+          expect.stringContaining('/v1/account/drive/snapshots?limit=10&pageToken=page-1'),
+          expect.objectContaining({ headers: { Authorization: 'Bearer test-token' } })
+        );
+        expect(mockStorageLocal.set).not.toHaveBeenCalled();
+      });
+
+      it('downloads a selected revision with an encoded opaque id', async () => {
+        mockFetch.mockResolvedValue(mockJsonResponse({ metadata: {}, payload: {} }));
+
+        await expect(downloadDriveSnapshot('revision/1')).resolves.toEqual({
+          metadata: {},
+          payload: {},
+        });
+        expect(mockFetch).toHaveBeenCalledWith(
+          'https://test-server.example.com/v1/account/drive/snapshots/revision%2F1',
+          expect.objectContaining({
+            method: 'GET',
+            headers: expect.objectContaining({ Authorization: 'Bearer test-token' }),
+          })
+        );
+      });
+
+      it.each([0, 11, 1.5])('rejects invalid retention limit %s', async retentionLimit => {
+        await expect(updateDriveSnapshotHistoryRetention(retentionLimit)).rejects.toThrow(
+          'Drive history retention must be between 1 and 10'
+        );
+        expect(mockFetch).not.toHaveBeenCalled();
       });
     });
 

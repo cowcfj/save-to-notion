@@ -19,7 +19,7 @@
     "refactor": {
       "must_check": [
         "relevant docs/specs/*",
-        "docs/guides/PROJECT_STRUCTURE.md when module boundaries or file organization change",
+        ".agents/skills/notion-chrome-architecture/SKILL.md when module boundaries or file organization change",
         "relevant workflow guides"
       ],
       "notes": "Behavior-preserving local cleanups may skip doc edits, but the final report must state why."

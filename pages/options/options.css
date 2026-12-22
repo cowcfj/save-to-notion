@@ -1807,6 +1807,65 @@ h4 .icon-svg {
   animation: spin 0.8s linear infinite;
 }
 
+.drive-history-section {
+  margin-top: var(--spacing-lg);
+  padding-top: var(--spacing-lg);
+  border-top: 1px solid var(--border-color);
+}
+
+.drive-history-header,
+.drive-history-retention,
+.drive-history-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-md);
+}
+
+.drive-history-header h4 {
+  margin: 0 0 var(--spacing-xs);
+}
+
+.drive-history-header p,
+.drive-history-status {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+
+.drive-history-retention {
+  justify-content: flex-start;
+  margin-top: var(--spacing-md);
+}
+
+.drive-history-retention select {
+  min-width: 96px;
+}
+
+.drive-history-list {
+  display: grid;
+  gap: var(--spacing-sm);
+  margin: var(--spacing-md) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.drive-history-item {
+  padding: var(--spacing-sm) 0;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.drive-history-details {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.drive-history-details span {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
 /* ============================================
    關於作者
    ============================================ */

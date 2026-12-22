@@ -674,6 +674,33 @@
                   <span class="button-text">中斷連接</span>
                 </button>
               </div>
+
+              <section id="drive-history-section" class="drive-history-section" aria-labelledby="drive-history-title">
+                <div class="drive-history-header">
+                  <div>
+                    <h4 id="drive-history-title">歷史備份</h4>
+                    <p>每日檢查與最近成功備份狀態不會在此區塊重複顯示。</p>
+                  </div>
+                  <button id="drive-history-refresh" type="button" class="btn-secondary">重新整理</button>
+                </div>
+                <label class="drive-history-retention">
+                  <span>保留備份數量</span>
+                  <select id="drive-history-retention">
+                    <option value="1">1 份</option>
+                    <option value="2">2 份</option>
+                    <option value="3">3 份</option>
+                    <option value="4">4 份</option>
+                    <option value="5" selected>5 份</option>
+                    <option value="6">6 份</option>
+                    <option value="7">7 份</option>
+                    <option value="8">8 份</option>
+                    <option value="9">9 份</option>
+                    <option value="10">10 份</option>
+                  </select>
+                </label>
+                <p id="drive-history-status" class="drive-history-status" role="status"></p>
+                <ul id="drive-history-list" class="drive-history-list"></ul>
+              </section>
             </div>
 
             <!-- 狀態三：衝突 — 遠端較新，需人工處理 -->
