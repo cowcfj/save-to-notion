@@ -73,10 +73,16 @@ const coverageExclude = [
   'scripts/**/*.spec.js',
 ];
 
+const parsedMaxWorkers = Number.parseInt(process.env.VITEST_MAX_WORKERS ?? '', 10);
+const maxWorkers = Number.isInteger(parsedMaxWorkers) && parsedMaxWorkers > 0 ? parsedMaxWorkers : 4;
+const coverageReporters = process.env.CI
+  ? ['text', 'json', 'lcov']
+  : ['text', 'json', 'lcov', 'html'];
+
 export default defineConfig({
   cacheDir: '.tmp/vitest-cache',
   test: {
-    maxWorkers: 4,
+    maxWorkers,
     testTimeout: 10000,
     restoreMocks: true,
     taskTitleValueFormatTruncate: 0,
@@ -99,7 +105,7 @@ export default defineConfig({
       provider: 'v8',
       include: ['scripts/**/*.js', 'pages/**/*.js'],
       exclude: coverageExclude,
-      reporter: ['text', 'json', 'lcov', 'html'],
+      reporter: coverageReporters,
       reportsDirectory: 'coverage/native-esm',
       thresholds: {
         branches: 70,

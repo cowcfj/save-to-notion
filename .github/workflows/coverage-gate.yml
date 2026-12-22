@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 env:
@@ -26,6 +26,7 @@ jobs:
       should-run: ${{ steps.decision.outputs.should-run }}
     steps:
       - name: 簽出 repository
+        if: github.event_name == 'pull_request'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 1
@@ -43,6 +44,7 @@ jobs:
               - 'tests/**'
               - 'vitest.config.mjs'
               - 'tools/assert-native-esm-line-hits.mjs'
+              - 'tools/merge-vitest-coverage.mjs'
               - 'package.json'
               - 'package-lock.json'
               - 'sonar-project.properties'
@@ -66,17 +68,19 @@ jobs:
           echo "should-run=$SHOULD_RUN" >> "$GITHUB_OUTPUT"
           echo "覆蓋率檢查需求：$SHOULD_RUN"
 
-  vitest-coverage:
-    name: Vitest Full Coverage
+  vitest-coverage-shard:
+    name: Vitest Coverage Shard ${{ matrix.shard }}
     needs: coverage-classifier
     if: needs.coverage-classifier.outputs.should-run == 'true'
     runs-on: ubuntu-latest
     environment:
       name: ${{ github.event_name == 'pull_request' && 'manual-heavy-gate' || 'coverage-auto' }}
     permissions:
-      id-token: write
       contents: read
-
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ['1/2', '2/2']
     steps:
       - name: 簽出 repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -91,7 +95,10 @@ jobs:
           cache: npm
 
       - name: 升級 npm
-        run: npm install -g npm@11.8.0 --ignore-scripts
+        run: |
+          if [ "$(npm --version)" != "11.8.0" ]; then
+            npm install -g npm@11.8.0 --ignore-scripts
+          fi
 
       - name: 確認正式 runtime
         id: runtime
@@ -124,8 +131,57 @@ jobs:
           key: ${{ runner.os }}-vitest-${{ steps.runtime.outputs.node-version }}-npm11.8.0-${{ hashFiles('vitest.config.mjs', 'package-lock.json') }}
           restore-keys: ${{ runner.os }}-vitest-${{ steps.runtime.outputs.node-version }}-npm11.8.0-
 
-      - name: 執行 V8 覆蓋率閘門
-        run: npm run test:ci
+      - name: 執行 V8 覆蓋率分片
+        run: npm run test:coverage:shard -- --shard=${{ matrix.shard }} --coverage.reportsDirectory=.tmp/coverage-shards/shard-${{ strategy.job-index }}
+
+      - name: 上傳覆蓋率分片產物
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: vitest-coverage-shard-${{ strategy.job-index }}
+          path: .tmp/coverage-shards/shard-${{ strategy.job-index }}/coverage-final.json
+          retention-days: 1
+
+  vitest-coverage:
+    name: Vitest Full Coverage
+    needs: [coverage-classifier, vitest-coverage-shard]
+    if: needs.coverage-classifier.outputs.should-run == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: 簽出 repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: 設定 Node.js
+        uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238
+        with:
+          node-version: 26.x
+          cache: npm
+
+      - name: 升級 npm
+        run: |
+          if [ "$(npm --version)" != "11.8.0" ]; then
+            npm install -g npm@11.8.0 --ignore-scripts
+          fi
+
+      - name: 安裝依賴
+        env:
+          PUPPETEER_SKIP_CHROMIUM_DOWNLOAD: 'true'
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+        run: npm ci --ignore-scripts
+
+      - name: 下載覆蓋率分片產物
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: vitest-coverage-shard-*
+          path: .tmp/coverage-shards
+
+      - name: 合併 V8 覆蓋率並執行閘門檢查
+        run: npm run test:coverage:merge
 
       - name: 驗證覆蓋率檔案
         id: validate-coverage

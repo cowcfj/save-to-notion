@@ -13,9 +13,10 @@ if (process.cwd() !== rootDirectory) {
 
 const { safeLoad } = createRequire(import.meta.url)('js-yaml');
 const workflow = safeLoad(fs.readFileSync('.github/workflows/ci.yml', 'utf8'));
-const testJob = workflow.jobs.test;
+const changesSteps = workflow.jobs.changes.steps;
+const testJob = workflow.jobs.vitest;
 const steps = testJob.steps;
-const pathFilters = safeLoad(steps.find(step => step.id === 'changes').with.filters);
+const pathFilters = safeLoad(changesSteps.find(step => step.id === 'changes').with.filters);
 
 describe('Vitest changed selection contract', () => {
   test('PR correctness uses one blocking Vitest changed selector', () => {
