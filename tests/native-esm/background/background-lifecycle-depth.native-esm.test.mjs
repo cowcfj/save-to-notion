@@ -14,6 +14,7 @@ import {
 
 const loggerMock = makeLoggerMock();
 const runAutoUploadMock = vi.fn(async () => undefined);
+const recoverPendingAutoSyncMock = vi.fn(async () => false);
 const setupDriveAlarmMock = vi.fn(async () => undefined);
 const markDriveDirtyMock = vi.fn(async () => undefined);
 const shouldShowUpdateNotificationMock = vi.fn(() => false);
@@ -36,6 +37,7 @@ registerBackgroundEntrypointMocks({
   logger: loggerMock,
   getActiveNotionToken: getActiveNotionTokenMock,
   getRunAutoUpload: () => runAutoUploadMock,
+  getRecoverPendingAutoSync: () => recoverPendingAutoSyncMock,
   getSetupDriveAlarm: () => setupDriveAlarmMock,
   getMarkDriveDirty: () => markDriveDirtyMock,
   createStorageService: () => ({
@@ -67,6 +69,11 @@ await vi.doMock('../../../scripts/auth/driveClient.js', () => ({
   clearDriveDirty: clearDriveDirtyMock,
 }));
 
+await vi.doMock('../../../scripts/background/handlers/driveAutoSync.js', () => ({
+  runAutoUpload: runAutoUploadMock,
+  recoverPendingAutoSync: recoverPendingAutoSyncMock,
+}));
+
 await vi.doMock('../../../scripts/sync/driveSnapshot.js', () => ({
   buildUnifiedPageStateFromLocalStorage: buildUnifiedPageStateFromLocalStorageMock,
   buildDriveSnapshot: buildDriveSnapshotMock,
@@ -91,6 +98,7 @@ const { createDriveSyncHandlers } =
 function resetDriveMocks() {
   for (const mock of [
     runAutoUploadMock,
+    recoverPendingAutoSyncMock,
     setupDriveAlarmMock,
     markDriveDirtyMock,
     uploadDriveSnapshotMock,
@@ -108,6 +116,7 @@ function resetDriveMocks() {
     mock.mockReset();
   }
   runAutoUploadMock.mockResolvedValue(undefined);
+  recoverPendingAutoSyncMock.mockResolvedValue(false);
   setupDriveAlarmMock.mockResolvedValue(undefined);
   markDriveDirtyMock.mockResolvedValue(undefined);
   storageUpdateHighlightsMock.mockReset().mockResolvedValue(undefined);
@@ -400,6 +409,20 @@ describe('background lifecycle native ESM depth coverage', () => {
     });
 
     expect(setupDriveAlarmMock).toHaveBeenCalledWith('daily', { initialDelayInMinutes: 0.5 });
+  });
+
+  test('recovers interrupted pending auto-sync on cold start and browser startup', async () => {
+    const chrome = makeDefaultChrome();
+    chrome.storage.local.get.mockResolvedValue({ driveSyncFrequency: 'off' });
+    globalThis.chrome = chrome;
+    globalThis.Logger = loggerMock;
+
+    await importBackgroundEntrypoint();
+    expect(recoverPendingAutoSyncMock).toHaveBeenCalledTimes(1);
+
+    const startupListener = chrome.runtime.onStartup.addListener.mock.calls[0][0];
+    await startupListener();
+    expect(recoverPendingAutoSyncMock).toHaveBeenCalledTimes(2);
   });
 
   test('rebuilds drifted alarms and swallows startup recovery errors', async () => {

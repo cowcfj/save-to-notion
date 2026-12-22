@@ -256,6 +256,7 @@ function setupCloudSyncDom() {
         <option value="weekly">Weekly</option>
         <option value="monthly">Every 30 days</option>
       </select>
+      <p id="drive-auto-sync-schedule-help"></p>
       <output id="drive-auto-sync-status" aria-live="polite">
         <span id="drive-auto-sync-status-text"></span>
       </output>

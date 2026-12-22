@@ -65,6 +65,7 @@ const DOM = {
   CONFLICT_REMOTE_TIME: '#drive-conflict-remote-time',
   // Phase B
   FREQUENCY_SELECT: '#drive-frequency-select',
+  AUTO_SYNC_SCHEDULE_HELP: '#drive-auto-sync-schedule-help',
   AUTO_SYNC_STATUS: '#drive-auto-sync-status',
   AUTO_SYNC_STATUS_TEXT: '#drive-auto-sync-status-text',
   AUTO_SYNC_LAST_CHECK: '#drive-auto-sync-last-check',
@@ -520,6 +521,17 @@ function _updateAutoSyncStatus(metadata) {
   if (frequencySelect && metadata.frequency) {
     frequencySelect.value = metadata.frequency;
   }
+  const scheduleHelp = el(DOM.AUTO_SYNC_SCHEDULE_HELP);
+  if (scheduleHelp) {
+    const scheduleHelpByFrequency = {
+      off: UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_DISABLED_HELP,
+      daily: UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_DAILY_SCHEDULE_HELP,
+      weekly: UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_WEEKLY_SCHEDULE_HELP,
+      monthly: UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_MONTHLY_SCHEDULE_HELP,
+    };
+    scheduleHelp.textContent =
+      scheduleHelpByFrequency[metadata.frequency] ?? UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_SCHEDULE_HELP;
+  }
 
   const statusDiv = el(DOM.AUTO_SYNC_STATUS);
   const statusText = el(DOM.AUTO_SYNC_STATUS_TEXT);
@@ -565,10 +577,7 @@ function resolveAutoSyncResultMessage(metadata) {
       `${UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_SKIPPED_PREFIX}${metadata.lastAutoSyncSkipReason ?? ''}`
     );
   }
-  if (metadata.lastAutoSyncDecisionAt) {
-    return UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_NOT_RUN;
-  }
-  return '';
+  return metadata.lastAutoSyncDecisionAt ? '' : UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_NOT_RUN;
 }
 
 /**

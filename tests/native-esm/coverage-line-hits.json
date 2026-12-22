@@ -276,8 +276,8 @@
   {
     "fileSuffix": "scripts/background/handlers/driveAutoSync.js",
     "lines": [
-      56, 112, 132, 193, 217, 237, 244, 288, 290, 297, 302, 322, 327, 392, 409, 410, 415, 417, 423,
-      429
+      56, 112, 132, 193, 217, 237, 244, 288, 290, 297, 302, 322, 327, 387, 392, 412, 429, 430, 436,
+      437, 442, 448, 458, 465, 472, 477, 482
     ],
     "rationale": "Second background breadth cohort must retain source-line hits for auto-sync eligibility, metadata-backed status broadcast, explicit login context, telemetry, snapshot upload, and dirty-revision clearing."
   },
@@ -542,13 +542,13 @@
   {
     "fileSuffix": "scripts/auth/driveClient.js",
     "lines": [
-      147, 150, 161, 244, 251, 254, 259, 269, 270, 279, 285, 300, 310, 319, 320, 330, 334, 335, 339,
-      340, 351, 355, 359, 369, 376, 379, 382, 391, 406, 431, 450, 465, 474, 483, 497, 499, 506, 517,
-      521, 523, 526, 544, 559, 561, 566, 568, 581, 583, 584, 585, 599, 601, 607, 621, 623, 638, 645,
-      651, 656, 660, 664, 674, 683, 693, 703, 707, 712, 722, 733, 742, 763, 764, 766, 784, 790, 799,
-      809, 814, 819, 824, 829, 849, 860, 869
+      147, 150, 161, 248, 251, 254, 259, 269, 270, 282, 285, 304, 310, 323, 324, 334, 335, 339, 340,
+      355, 359, 373, 376, 380, 382, 395, 410, 435, 454, 469, 474, 483, 501, 503, 506, 517, 521, 523,
+      527, 547, 563, 564, 566, 568, 585, 587, 588, 589, 603, 604, 607, 625, 627, 642, 645, 651, 656,
+      660, 664, 678, 683, 693, 707, 711, 726, 737, 742, 767, 768, 769, 788, 790, 799, 813, 814, 819,
+      824, 825, 829, 853, 860, 869, 871, 878
     ],
-    "rationale": "Auth native ESM cohort must retain source-line hits for Drive OAuth start, metadata reads/writes, identity generation, sync run metadata, connection and snapshot status fetches, upload conflict handling, download/disconnect calls, frequency scheduling, dirty revision tracking, and auto-sync telemetry."
+    "rationale": "Vitest V8 coverage must retain executed source-line anchors for the exercised Drive OAuth, metadata, identity, connection, snapshot, upload, download, frequency, dirty-revision, and auto-sync telemetry behavior."
   },
   {
     "fileSuffix": "scripts/auth/notionOAuthCompleter.js",

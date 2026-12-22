@@ -513,15 +513,112 @@ describe('runAutoUpload()', () => {
 
     await runAutoUpload({ alarmFiredAt: firstAlarmAt, isAccountLoggedIn: true });
 
-    metadata = baseMetadata({
-      frequency: 'daily',
-      dirtyRevision: 9,
-    });
+    metadata = { ...metadata, dirtyRevision: 9 };
     vi.setSystemTime(new Date(nextAlarmAt));
 
     await runAutoUpload({ alarmFiredAt: nextAlarmAt, isAccountLoggedIn: true });
 
     expect(driveClient.uploadDriveSnapshot).toHaveBeenCalledTimes(2);
+  });
+
+  it('recovers an interrupted pending upload without retrying it', async () => {
+    driveClient.getDriveSyncMetadata.mockResolvedValue(
+      baseMetadata({
+        lastAutoSyncDecision: 'run',
+        lastAutoSyncDecisionAt: '2026-12-22T22:30:23.795Z',
+        lastAutoSyncResult: 'pending',
+      })
+    );
+
+    const { recoverPendingAutoSync } =
+      await import('../../scripts/background/handlers/driveAutoSync.js');
+    await expect(recoverPendingAutoSync()).resolves.toBe(true);
+
+    expect(driveClient.writeDriveAutoSyncTelemetry).toHaveBeenCalledWith({
+      decision: 'run',
+      decisionAt: '2026-12-22T22:30:23.795Z',
+      result: 'failure',
+    });
+    expect(driveClient.uploadDriveSnapshot).not.toHaveBeenCalled();
+  });
+
+  it('waits for pending recovery before starting an alarm upload', async () => {
+    let finishMetadataRead;
+    driveClient.getDriveSyncMetadata
+      .mockImplementationOnce(
+        () =>
+          new Promise(resolve => {
+            finishMetadataRead = resolve;
+          })
+      )
+      .mockResolvedValue(baseMetadata());
+
+    const { recoverPendingAutoSync } =
+      await import('../../scripts/background/handlers/driveAutoSync.js');
+    const recovery = recoverPendingAutoSync();
+    const upload = runAutoUpload({ isAccountLoggedIn: true });
+    finishMetadataRead(
+      baseMetadata({
+        lastAutoSyncDecision: 'run',
+        lastAutoSyncDecisionAt: '2026-12-22T22:30:23.795Z',
+        lastAutoSyncResult: 'pending',
+      })
+    );
+
+    await expect(recovery).resolves.toBe(true);
+    await expect(upload).resolves.toBeUndefined();
+
+    expect(driveClient.writeDriveAutoSyncTelemetry).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ result: 'failure' })
+    );
+    expect(driveClient.writeDriveAutoSyncTelemetry).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ result: 'pending' })
+    );
+    expect(driveClient.uploadDriveSnapshot).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not recover an upload that is active in the current worker', async () => {
+    let finishUpload;
+    driveClient.uploadDriveSnapshot.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          finishUpload = resolve;
+        })
+    );
+    const upload = runAutoUpload({ isAccountLoggedIn: true });
+    await vi.waitFor(() => expect(finishUpload).toBeTypeOf('function'));
+
+    const { recoverPendingAutoSync } =
+      await import('../../scripts/background/handlers/driveAutoSync.js');
+    const recovery = recoverPendingAutoSync();
+    expect(runAutoUpload({ isAccountLoggedIn: true })).toBe(upload);
+    finishUpload({ success: true, updatedAt: '2026-12-22T22:30:23.795Z' });
+    await upload;
+    await expect(recovery).resolves.toBe(false);
+
+    expect(driveClient.uploadDriveSnapshot).toHaveBeenCalledTimes(1);
+    expect(driveClient.writeDriveAutoSyncTelemetry).not.toHaveBeenCalledWith(
+      expect.objectContaining({ result: 'failure' })
+    );
+  });
+
+  it('shares concurrent recoveries and propagates a failed telemetry write', async () => {
+    driveClient.getDriveSyncMetadata.mockResolvedValue(
+      baseMetadata({ lastAutoSyncResult: 'pending' })
+    );
+    driveClient.writeDriveAutoSyncTelemetry.mockRejectedValueOnce(new Error('storage unavailable'));
+    const { recoverPendingAutoSync } =
+      await import('../../scripts/background/handlers/driveAutoSync.js');
+    const recovery = recoverPendingAutoSync();
+    expect(recoverPendingAutoSync()).toBe(recovery);
+
+    await expect(recovery).rejects.toThrow('storage unavailable');
+    expect(mockSendMessage).not.toHaveBeenCalled();
+
+    driveClient.getDriveSyncMetadata.mockResolvedValue(baseMetadata());
+    await expect(recoverPendingAutoSync()).resolves.toBe(false);
   });
 
   it('records pending and final result for automatic upload', async () => {
