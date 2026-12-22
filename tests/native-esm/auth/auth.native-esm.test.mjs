@@ -672,5 +672,10 @@ describe('auth native ESM diagnostics', () => {
       decisionAt: '2026-12-22T22:30:23.795Z',
     });
     expect(storageData.driveSyncLastAutoSyncResult).toBe('success');
+    await driveClient.writeDriveAutoSyncTelemetry({
+      decision: 'skip',
+      skipReason: 'not_dirty',
+    });
+    expect(storageData.driveSyncLastAutoSyncResult).toBe('skipped');
   });
 });
