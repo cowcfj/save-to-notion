@@ -13,6 +13,14 @@ export function assertPathInsideRoot(targetPath, rootDir = projectRoot) {
   if (rel.startsWith('..') || path.isAbsolute(rel)) {
     throw new Error(`Path escapes project root: ${targetPath}`);
   }
+  if (fs.existsSync(resolvedTarget)) {
+    const canonicalRoot = fs.realpathSync.native(resolvedRoot);
+    const canonicalTarget = fs.realpathSync.native(resolvedTarget);
+    const canonicalRel = path.relative(canonicalRoot, canonicalTarget);
+    if (canonicalRel.startsWith('..') || path.isAbsolute(canonicalRel)) {
+      throw new Error(`Symlink escapes project root: ${targetPath}`);
+    }
+  }
   return resolvedTarget;
 }
 
@@ -51,6 +59,9 @@ export function mergeCoverageMaps(maps) {
       for (const [stmtId, count] of Object.entries(fileCov.s || {})) {
         if (!Object.hasOwn(target.s, stmtId)) {
           target.s[stmtId] = count;
+          if (fileCov.statementMap && Object.hasOwn(fileCov.statementMap, stmtId)) {
+            target.statementMap[stmtId] = structuredClone(fileCov.statementMap[stmtId]);
+          }
         } else {
           target.s[stmtId] += count;
         }
@@ -58,6 +69,9 @@ export function mergeCoverageMaps(maps) {
       for (const [fnId, count] of Object.entries(fileCov.f || {})) {
         if (!Object.hasOwn(target.f, fnId)) {
           target.f[fnId] = count;
+          if (fileCov.fnMap && Object.hasOwn(fileCov.fnMap, fnId)) {
+            target.fnMap[fnId] = structuredClone(fileCov.fnMap[fnId]);
+          }
         } else {
           target.f[fnId] += count;
         }
@@ -65,6 +79,9 @@ export function mergeCoverageMaps(maps) {
       for (const [branchId, counts] of Object.entries(fileCov.b || {})) {
         if (!Object.hasOwn(target.b, branchId) || !Array.isArray(target.b[branchId])) {
           target.b[branchId] = [...counts];
+          if (fileCov.branchMap && Object.hasOwn(fileCov.branchMap, branchId)) {
+            target.branchMap[branchId] = structuredClone(fileCov.branchMap[branchId]);
+          }
           continue;
         }
         target.b[branchId] = target.b[branchId].map((val, idx) => val + (counts[idx] || 0));
