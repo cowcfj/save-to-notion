@@ -1,6 +1,7 @@
 /** @vitest-environment node */
 
 import {
+  assertPathInsideRoot,
   checkThresholds,
   formatLcov,
   mergeCoverageMaps,
@@ -65,19 +66,36 @@ describe('merge-vitest-coverage', () => {
     expect(lcov).toContain('end_of_record');
   });
 
-  test('reports threshold failures when metrics are below target', () => {
-    const merged = mergeCoverageMaps([{ '/repo/scripts/example.js': sampleFileA }]);
+  test('reports global and per-glob threshold failures when metrics are below target', () => {
+    const merged = mergeCoverageMaps([{ '/repo/scripts/background/example.js': { ...sampleFileA, path: '/repo/scripts/background/example.js' } }]);
     const summary = summarizeCoverage(merged);
-    const failures = checkThresholds(summary, {
-      lines: 80,
-      statements: 80,
-      functions: 80,
-      branches: 70,
-    });
+    const failures = checkThresholds(
+      summary,
+      {
+        lines: 80,
+        statements: 80,
+        functions: 80,
+        branches: 70,
+        'scripts/background/**/*.js': {
+          lines: 85,
+          statements: 85,
+          functions: 85,
+          branches: 75,
+        },
+      },
+      merged,
+      '/repo'
+    );
 
-    expect(failures).toHaveLength(3);
-    expect(failures.join('\n')).toContain('lines:');
-    expect(failures.join('\n')).toContain('statements:');
-    expect(failures.join('\n')).toContain('branches:');
+    expect(failures.join('\n')).toContain('global lines:');
+    expect(failures.join('\n')).toContain('scripts/background/**/*.js lines:');
+    expect(failures.join('\n')).toContain('scripts/background/**/*.js branches:');
+  });
+
+  test('rejects paths escaping project root', () => {
+    expect(() => assertPathInsideRoot('../outside', '/repo')).toThrow(/escapes project root/);
+    expect(assertPathInsideRoot('.tmp/coverage-shards', '/repo')).toBe(
+      '/repo/.tmp/coverage-shards'
+    );
   });
 });

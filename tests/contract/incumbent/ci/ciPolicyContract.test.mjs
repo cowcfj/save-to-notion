@@ -100,7 +100,9 @@ describe('CI policy contract', () => {
     expect(source).toContain('name: Vitest Full Coverage');
     expect(shardJob.environment.name).toContain('manual-heavy-gate');
     expect(shardJob.strategy.matrix.shard).toEqual(['1/2', '2/2']);
-    expect(runs(shardJob)).toContain('npm run test:coverage:shard');
+    expect(runs(shardJob)).toContain(
+      'npm run test:coverage:shard -- --shard=${{ matrix.shard }} --coverage.reportsDirectory=.tmp/coverage-shards/shard-${{ strategy.job-index }}'
+    );
     expect(runSteps.filter(step => step.run === 'npm run test:coverage:merge')).toHaveLength(1);
     expect(runSteps.filter(step => step.uses?.startsWith('codecov/'))).toHaveLength(1);
     expect(runs(mergeJob)).toContain('npm run test:coverage:merge');
@@ -176,7 +178,12 @@ describe('CI policy contract', () => {
       expect(smoke.if).toBe("github.event_name != 'pull_request'");
       expect(smoke.run).toBe('npx vitest list --filesOnly --config vitest.config.mjs');
       expect(gateJob.name).toBe('Test & Build');
-      expect(gateJob.needs).toEqual(['changes', 'lint', 'vitest', 'build']);
+      expect(gateJob.needs).toEqual(['changes', 'vitest', 'build']);
+      expect(gateJob.if).toContain('always()');
+      expect(runs(gateJob)).toContain('needs.changes.result');
+      expect(runs(gateJob)).toContain('needs.vitest.result');
+      expect(runs(gateJob)).toContain('needs.build.result');
+      expect(runs(gateJob)).toContain('exit 1');
     });
 
     test('runner and policy inputs outside the import graph force a full rerun', () => {

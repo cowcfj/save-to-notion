@@ -143,12 +143,18 @@ jobs:
   vitest-coverage:
     name: Vitest Full Coverage
     needs: [coverage-classifier, vitest-coverage-shard]
-    if: needs.coverage-classifier.outputs.should-run == 'true'
+    if: always() && needs.coverage-classifier.outputs.should-run == 'true'
     runs-on: ubuntu-latest
     permissions:
       id-token: write
       contents: read
     steps:
+      - name: 確認所有覆蓋率分片皆成功
+        if: needs.vitest-coverage-shard.result != 'success'
+        run: |
+          echo "❌ Vitest coverage shard job did not succeed (result=${{ needs.vitest-coverage-shard.result }})" >&2
+          exit 1
+
       - name: 簽出 repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:

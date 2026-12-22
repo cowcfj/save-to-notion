@@ -78,6 +78,33 @@ const maxWorkers = Number.isInteger(parsedMaxWorkers) && parsedMaxWorkers > 0 ? 
 const coverageReporters = process.env.CI
   ? ['text', 'json', 'lcov']
   : ['text', 'json', 'lcov', 'html'];
+const isCoverageShard = process.env.VITEST_COVERAGE_SHARD === 'true';
+const coverageThresholds = isCoverageShard
+  ? undefined
+  : {
+      branches: 70,
+      functions: 80,
+      lines: 80,
+      statements: 80,
+      'scripts/background/**/*.js': {
+        branches: 75,
+        functions: 85,
+        lines: 85,
+        statements: 85,
+      },
+      'scripts/sync/**/*.js': {
+        branches: 75,
+        functions: 85,
+        lines: 85,
+        statements: 85,
+      },
+      'scripts/content/**/*.js': {
+        branches: 75,
+        functions: 85,
+        lines: 85,
+        statements: 85,
+      },
+    };
 
 export default defineConfig({
   cacheDir: '.tmp/vitest-cache',
@@ -107,30 +134,7 @@ export default defineConfig({
       exclude: coverageExclude,
       reporter: coverageReporters,
       reportsDirectory: 'coverage/native-esm',
-      thresholds: {
-        branches: 70,
-        functions: 80,
-        lines: 80,
-        statements: 80,
-        'scripts/background/**/*.js': {
-          branches: 75,
-          functions: 85,
-          lines: 85,
-          statements: 85,
-        },
-        'scripts/sync/**/*.js': {
-          branches: 75,
-          functions: 85,
-          lines: 85,
-          statements: 85,
-        },
-        'scripts/content/**/*.js': {
-          branches: 75,
-          functions: 85,
-          lines: 85,
-          statements: 85,
-        },
-      },
+      thresholds: coverageThresholds,
     },
     projects: [
       {

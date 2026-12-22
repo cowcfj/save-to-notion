@@ -9,7 +9,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "test:coverage:shard": "vitest run --coverage --coverage.thresholds.lines=0 --coverage.thresholds.statements=0 --coverage.thresholds.functions=0 --coverage.thresholds.branches=0 --coverage.reporter=json",
+    "test:coverage:shard": "VITEST_COVERAGE_SHARD=true vitest run --coverage --coverage.reporter=json",
     "test:coverage:merge": "node tools/merge-vitest-coverage.mjs",
     "test:quick": "vitest run --changed",
     "test:ci": "npm run test:coverage",

@@ -4,6 +4,17 @@ import { fileURLToPath } from 'node:url';
 import vitestConfig from '../vitest.config.mjs';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const METRICS = ['lines', 'statements', 'functions', 'branches'];
+
+export function assertPathInsideRoot(targetPath, rootDir = projectRoot) {
+  const resolvedRoot = path.resolve(rootDir);
+  const resolvedTarget = path.resolve(resolvedRoot, targetPath);
+  const rel = path.relative(resolvedRoot, resolvedTarget);
+  if (rel.startsWith('..') || path.isAbsolute(rel)) {
+    throw new Error(`Path escapes project root: ${targetPath}`);
+  }
+  return resolvedTarget;
+}
 
 function collectCoverageJsonFiles(dirPath, results = []) {
   if (!fs.existsSync(dirPath)) {
@@ -23,24 +34,36 @@ function collectCoverageJsonFiles(dirPath, results = []) {
 }
 
 export function mergeCoverageMaps(maps) {
-  const merged = {};
+  const merged = Object.create(null);
 
   for (const map of maps) {
-    for (const [fileKey, fileCov] of Object.entries(map || {})) {
-      if (!merged[fileKey]) {
+    if (!map || typeof map !== 'object') continue;
+    for (const [fileKey, fileCov] of Object.entries(map)) {
+      if (fileKey === '__proto__' || fileKey === 'constructor' || fileKey === 'prototype') {
+        continue;
+      }
+      if (!Object.hasOwn(merged, fileKey)) {
         merged[fileKey] = structuredClone(fileCov);
         continue;
       }
 
       const target = merged[fileKey];
       for (const [stmtId, count] of Object.entries(fileCov.s || {})) {
-        target.s[stmtId] = (target.s[stmtId] || 0) + count;
+        if (!Object.hasOwn(target.s, stmtId)) {
+          target.s[stmtId] = count;
+        } else {
+          target.s[stmtId] += count;
+        }
       }
       for (const [fnId, count] of Object.entries(fileCov.f || {})) {
-        target.f[fnId] = (target.f[fnId] || 0) + count;
+        if (!Object.hasOwn(target.f, fnId)) {
+          target.f[fnId] = count;
+        } else {
+          target.f[fnId] += count;
+        }
       }
       for (const [branchId, counts] of Object.entries(fileCov.b || {})) {
-        if (!Array.isArray(target.b[branchId])) {
+        if (!Object.hasOwn(target.b, branchId) || !Array.isArray(target.b[branchId])) {
           target.b[branchId] = [...counts];
           continue;
         }
@@ -49,7 +72,7 @@ export function mergeCoverageMaps(maps) {
     }
   }
 
-  return merged;
+  return Object.assign({}, merged);
 }
 
 function getLineHits(fileCov) {
@@ -62,7 +85,7 @@ function getLineHits(fileCov) {
     if (!Number.isInteger(line) || line <= 0) {
       continue;
     }
-    const count = stmtCounts[stmtId] || 0;
+    const count = Object.hasOwn(stmtCounts, stmtId) ? stmtCounts[stmtId] : 0;
     const prev = lineHits.get(line) ?? 0;
     lineHits.set(line, Math.max(prev, count));
   }
@@ -109,17 +132,19 @@ export function summarizeCoverage(mergedMap) {
   };
 }
 
+function toPosixRelativePath(rawPath, rootDir = projectRoot) {
+  return path.isAbsolute(rawPath)
+    ? path.relative(rootDir, rawPath).split(path.sep).join('/')
+    : rawPath.split(path.sep).join('/');
+}
+
 export function formatLcov(mergedMap, rootDir = projectRoot) {
   const records = [];
   const sortedKeys = Object.keys(mergedMap).sort((a, b) => a.localeCompare(b));
 
   for (const fileKey of sortedKeys) {
     const fileCov = mergedMap[fileKey];
-    const rawPath = fileCov.path || fileKey;
-    const relativePath = path.isAbsolute(rawPath)
-      ? path.relative(rootDir, rawPath).split(path.sep).join('/')
-      : rawPath.split(path.sep).join('/');
-
+    const relativePath = toPosixRelativePath(fileCov.path || fileKey, rootDir);
     const lines = ['TN:', `SF:${relativePath}`];
 
     const fnMap = fileCov.fnMap || {};
@@ -135,7 +160,7 @@ export function formatLcov(mergedMap, rootDir = projectRoot) {
     for (const fnId of fnIds) {
       const fn = fnMap[fnId];
       const name = fn?.name || `(anonymous_${fnId})`;
-      const count = fnCounts[fnId] || 0;
+      const count = Object.hasOwn(fnCounts, fnId) ? fnCounts[fnId] : 0;
       if (count > 0) fnHit += 1;
       lines.push(`FNDA:${count},${name}`);
     }
@@ -156,7 +181,7 @@ export function formatLcov(mergedMap, rootDir = projectRoot) {
     let brHit = 0;
     for (const [branchId, branch] of Object.entries(branchMap)) {
       const line = branch?.loc?.start?.line ?? branch?.line ?? 1;
-      const counts = branchCounts[branchId] || [];
+      const counts = Object.hasOwn(branchCounts, branchId) ? branchCounts[branchId] : [];
       counts.forEach((count, idx) => {
         brFound += 1;
         if (count > 0) brHit += 1;
@@ -170,16 +195,47 @@ export function formatLcov(mergedMap, rootDir = projectRoot) {
   return `${records.join('\n')}\n`;
 }
 
-export function checkThresholds(summary, thresholds) {
+function matchesGlob(relativePath, globPattern) {
+  return path.posix.matchesGlob(relativePath, globPattern);
+}
+
+export function checkThresholds(summary, thresholds, mergedMap = null, rootDir = projectRoot) {
   const failures = [];
-  for (const metric of ['lines', 'statements', 'functions', 'branches']) {
-    const required = thresholds?.[metric];
+  if (!thresholds || typeof thresholds !== 'object') {
+    return failures;
+  }
+
+  for (const metric of METRICS) {
+    const required = thresholds[metric];
     if (typeof required !== 'number') continue;
     const actual = summary[metric].pct;
     if (actual < required) {
-      failures.push(`${metric}: ${actual.toFixed(2)}% < ${required}%`);
+      failures.push(`global ${metric}: ${actual.toFixed(2)}% < ${required}%`);
     }
   }
+
+  if (!mergedMap) {
+    return failures;
+  }
+
+  for (const [key, rule] of Object.entries(thresholds)) {
+    if (METRICS.includes(key) || !rule || typeof rule !== 'object') continue;
+    const matchedEntries = Object.entries(mergedMap).filter(([fileKey, fileCov]) =>
+      matchesGlob(toPosixRelativePath(fileCov.path || fileKey, rootDir), key)
+    );
+    const subsetMap = Object.fromEntries(matchedEntries);
+    const subsetSummary = summarizeCoverage(subsetMap);
+
+    for (const metric of METRICS) {
+      const required = rule[metric];
+      if (typeof required !== 'number') continue;
+      const actual = subsetSummary[metric].pct;
+      if (actual < required) {
+        failures.push(`${key} ${metric}: ${actual.toFixed(2)}% < ${required}%`);
+      }
+    }
+  }
+
   return failures;
 }
 
@@ -208,8 +264,8 @@ function parseArgs(argv) {
 
 function main() {
   const options = parseArgs(process.argv.slice(2));
-  const inputRoot = path.resolve(projectRoot, options.inputDir);
-  const outputRoot = path.resolve(projectRoot, options.outputDir);
+  const inputRoot = assertPathInsideRoot(options.inputDir, projectRoot);
+  const outputRoot = assertPathInsideRoot(options.outputDir, projectRoot);
   const files = collectCoverageJsonFiles(inputRoot);
 
   if (files.length === 0) {
@@ -235,7 +291,7 @@ function main() {
 
   if (!options.skipThresholds) {
     const thresholds = vitestConfig?.test?.coverage?.thresholds || {};
-    const failures = checkThresholds(summary, thresholds);
+    const failures = checkThresholds(summary, thresholds, merged, projectRoot);
     if (failures.length > 0) {
       throw new Error(`Coverage thresholds not met:\n- ${failures.join('\n- ')}`);
     }

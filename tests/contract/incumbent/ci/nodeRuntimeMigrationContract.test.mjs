@@ -34,7 +34,6 @@ const pinnedActions = {
 describe('Node 26 migration Phase B', () => {
   test('final profile promotes every formal runner job and removes the candidate', () => {
     for (const job of [
-      ci.jobs.lint,
       ci.jobs.vitest,
       ci.jobs.build,
       coverage.jobs['vitest-coverage-shard'],
@@ -104,7 +103,6 @@ describe('Node 26 migration Phase B', () => {
 
   test('formal jobs retain the pinned npm install and complete package gates', () => {
     for (const job of [
-      ci.jobs.lint,
       ci.jobs.vitest,
       ci.jobs.build,
       coverage.jobs['vitest-coverage-shard'],
@@ -126,7 +124,7 @@ describe('Node 26 migration Phase B', () => {
       expect(buildSource).toContain(command);
     }
     expect(
-      ci.jobs.lint.steps.find(step => step.name === 'Lint (non-blocking)')['continue-on-error']
+      ci.jobs.vitest.steps.find(step => step.name === 'Lint (non-blocking)')['continue-on-error']
     ).toBe(true);
   });
 
@@ -140,7 +138,7 @@ describe('Node 26 migration Phase B', () => {
       "needs.coverage-classifier.outputs.should-run == 'true'"
     );
     expect(coverage.jobs['vitest-coverage'].if).toBe(
-      "needs.coverage-classifier.outputs.should-run == 'true'"
+      "always() && needs.coverage-classifier.outputs.should-run == 'true'"
     );
     expect(actionRefs(ci.jobs.changes)).toEqual([
       pinnedActions.checkout,

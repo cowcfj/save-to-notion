@@ -29,7 +29,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
-          fetch-depth: 1
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Detect source changes
@@ -72,79 +72,8 @@ jobs:
               - 'sonar-project.properties'
               - 'codecov.yml'
 
-      - name: Report skipped heavy CI
-        if: steps.changes.outputs.test-changed != 'true' && steps.changes.outputs.bundle-changed != 'true' && steps.changes.outputs.ci-changed != 'true'
-        run: echo "::notice::Skipped Node install, tests, lint, and production build because no extension source/test/CI files changed."
-
-  lint:
-    name: Lint
-    needs: changes
-    if: needs.changes.outputs.test-changed == 'true' || needs.changes.outputs.bundle-changed == 'true' || needs.changes.outputs.ci-changed == 'true'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
-        with:
-          fetch-depth: 1
-          persist-credentials: false
-
-      - name: Setup Node.js 26.x
-        uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6
-        with:
-          node-version: 26.x
-          cache: 'npm'
-
-      - name: Upgrade npm
-        run: |
-          if [ "$(npm --version)" != "11.8.0" ]; then
-            npm install -g npm@11.8.0 --ignore-scripts
-          fi
-
-      - name: Install dependencies
-        env:
-          PUPPETEER_SKIP_CHROMIUM_DOWNLOAD: 'true'
-          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
-        run: npm ci --ignore-scripts
-
-      - name: Lint (non-blocking)
-        run: npm run lint
-        continue-on-error: true
-
-  vitest:
-    name: Vitest Changed Tests
-    needs: changes
-    if: needs.changes.outputs.test-changed == 'true' || needs.changes.outputs.ci-changed == 'true'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Setup Node.js 26.x
-        uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6
-        with:
-          node-version: 26.x
-          cache: 'npm'
-
-      - name: Upgrade npm
-        run: |
-          if [ "$(npm --version)" != "11.8.0" ]; then
-            npm install -g npm@11.8.0 --ignore-scripts
-          fi
-
-      - name: Install dependencies
-        env:
-          PUPPETEER_SKIP_CHROMIUM_DOWNLOAD: 'true'
-          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
-        run: npm ci --ignore-scripts
-
       - name: Enforce minimatch security floor (ReDoS guard)
+        if: steps.changes.outputs.test-changed == 'true' || steps.changes.outputs.bundle-changed == 'true' || steps.changes.outputs.ci-changed == 'true'
         run: |
           node <<'NODE'
           const fs = require('fs');
@@ -202,6 +131,42 @@ jobs:
           console.log('✅ minimatch 版本均符合安全下限。');
           NODE
 
+      - name: Report skipped heavy CI
+        if: steps.changes.outputs.test-changed != 'true' && steps.changes.outputs.bundle-changed != 'true' && steps.changes.outputs.ci-changed != 'true'
+        run: echo "::notice::Skipped Node install, tests, lint, and production build because no extension source/test/CI files changed."
+
+  vitest:
+    name: Vitest Changed Tests
+    needs: changes
+    if: needs.changes.outputs.test-changed == 'true' || needs.changes.outputs.ci-changed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node.js 26.x
+        uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6
+        with:
+          node-version: 26.x
+          cache: 'npm'
+
+      - name: Upgrade npm
+        run: |
+          if [ "$(npm --version)" != "11.8.0" ]; then
+            npm install -g npm@11.8.0 --ignore-scripts
+          fi
+
+      - name: Install dependencies
+        env:
+          PUPPETEER_SKIP_CHROMIUM_DOWNLOAD: 'true'
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+        run: npm ci --ignore-scripts
+
       - name: Node.js runtime check
         id: runtime
         run: |
@@ -213,6 +178,10 @@ jobs:
           echo "Node.js version: $NODE_VERSION"
           echo "npm version: $NPM_VERSION"
           echo "Vitest version: $(npx vitest --version)"
+
+      - name: Lint (non-blocking)
+        run: npm run lint
+        continue-on-error: true
 
       - name: Prepare build env for tests
         run: |
@@ -260,7 +229,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
-          fetch-depth: 1
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Setup Node.js 26.x
@@ -319,7 +288,6 @@ jobs:
           if [ "$EVENT_NAME" = "push" ] && [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
             echo "Performing post-merge delta size gate check against prior commit: $BEFORE_SHA"
             TMP_BASE=$(mktemp -d)
-            git fetch --no-tags --depth=1 origin "$BEFORE_SHA"
             git archive "$BEFORE_SHA" | tar -x -C "$TMP_BASE"
 
             (
@@ -356,7 +324,7 @@ jobs:
 
   test:
     name: Test & Build
-    needs: [changes, lint, vitest, build]
+    needs: [changes, vitest, build]
     if: always() && !startsWith(github.head_ref, 'release-please--')
     runs-on: ubuntu-latest
     permissions:
@@ -366,7 +334,6 @@ jobs:
         run: |
           for result in \
             "${{ needs.changes.result }}" \
-            "${{ needs.lint.result }}" \
             "${{ needs.vitest.result }}" \
             "${{ needs.build.result }}"; do
             if [ "$result" != "success" ] && [ "$result" != "skipped" ]; then
