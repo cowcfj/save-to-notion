@@ -57,6 +57,7 @@ beforeAll(async () => {
 
 describe('Drive Sync Handlers', () => {
   let handlers;
+  let historyRestoreHandler;
   let driveWriteCoordinator;
   let validSender;
   let mockSendMessage;
@@ -127,6 +128,8 @@ describe('Drive Sync Handlers', () => {
     driveWriteCoordinator = new DriveWriteCoordinator();
     validSender = { id: 'extension-id' };
     handlers = createDriveSyncHandlers({ driveWriteCoordinator });
+    historyRestoreHandler = handlers[RUNTIME_ACTIONS.DRIVE_SYNC_HISTORY_RESTORE];
+    expect(typeof historyRestoreHandler).toBe('function');
   });
 
   function expectDriveSyncStatusUpdateBroadcast() {
@@ -497,7 +500,7 @@ describe('Drive Sync Handlers', () => {
           lastUploadedRevision: 8,
         });
 
-      const restoreHandler = handlers[RUNTIME_ACTIONS.DRIVE_SYNC_HISTORY_RESTORE];
+      const restoreHandler = historyRestoreHandler;
       const result = await restoreHandler({ versionId: 'revision-1' }, validSender);
 
       expect(result).toMatchObject({ success: true, remainsDirty: true });
@@ -527,7 +530,7 @@ describe('Drive Sync Handlers', () => {
         error: 'remote newer',
       });
 
-      const result = await handlers[RUNTIME_ACTIONS.DRIVE_SYNC_HISTORY_RESTORE](
+      const result = await historyRestoreHandler(
         {
           versionId: 'revision-1',
         },
@@ -544,7 +547,7 @@ describe('Drive Sync Handlers', () => {
     });
 
     it('rejects non-extension-page senders and invalid version ids', async () => {
-      const restoreHandler = handlers[RUNTIME_ACTIONS.DRIVE_SYNC_HISTORY_RESTORE];
+      const restoreHandler = historyRestoreHandler;
       const rejected = await restoreHandler(
         { versionId: 'revision-1' },
         { id: 'other-extension', tab: { id: 1 }, url: 'https://example.com/' }
@@ -564,10 +567,7 @@ describe('Drive Sync Handlers', () => {
       driveClient.downloadDriveSnapshot.mockResolvedValue({ payload: {} });
       driveClient.markDriveDirty.mockRejectedValue(new Error('storage unavailable'));
 
-      const result = await handlers[RUNTIME_ACTIONS.DRIVE_SYNC_HISTORY_RESTORE](
-        { versionId: 'revision-1' },
-        validSender
-      );
+      const result = await historyRestoreHandler({ versionId: 'revision-1' }, validSender);
 
       expect(result.success).toBe(false);
       expect(driveSnapshot.applyDriveSnapshotToLocalStorage).not.toHaveBeenCalled();
@@ -585,10 +585,7 @@ describe('Drive Sync Handlers', () => {
         })
       );
 
-      const restore = handlers[RUNTIME_ACTIONS.DRIVE_SYNC_HISTORY_RESTORE](
-        { versionId: 'revision-1' },
-        validSender
-      );
+      const restore = historyRestoreHandler({ versionId: 'revision-1' }, validSender);
       await Promise.resolve();
       let writeFinished = false;
       const write = driveWriteCoordinator.runExclusive(async () => {

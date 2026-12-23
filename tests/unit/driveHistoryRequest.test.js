@@ -9,7 +9,8 @@ const session = { buildAccountAuthHeaders: vi.fn() };
 vi.doMock('../../scripts/config/env/index.js', () => env);
 vi.doMock('../../scripts/auth/accountSession.js', () => session);
 
-const { requestDriveHistory } = await import('../../scripts/auth/driveHistoryRequest.js');
+const { DRIVE_HISTORY_ENDPOINTS, requestDriveHistory } =
+  await import('../../scripts/auth/driveHistoryRequest.js');
 
 describe('requestDriveHistory', () => {
   beforeEach(() => {
@@ -17,33 +18,27 @@ describe('requestDriveHistory', () => {
     session.buildAccountAuthHeaders.mockResolvedValue({ Authorization: 'Bearer token' });
   });
 
-  it.each([
-    'https://attacker.test/v1/account/drive/snapshots',
-    '//attacker.test/v1/account/drive/snapshots',
-    '/v1/account/drive/snapshots/extra',
-    '/v1/account/drive/snapshots?redirect=https://attacker.test',
-  ])('rejects unexpected path %s before fetching', async path => {
-    await expect(requestDriveHistory(path, undefined, 'history')).rejects.toThrow(
-      'Invalid Drive history path'
-    );
+  it('rejects an endpoint outside the fixed history endpoint set before fetching', async () => {
+    await expect(
+      requestDriveHistory('https://attacker.test', undefined, 'history')
+    ).rejects.toThrow('Invalid Drive history endpoint');
     expect(fetch).not.toHaveBeenCalled();
   });
 
   it('rejects an empty authorization header', async () => {
     session.buildAccountAuthHeaders.mockResolvedValue({ Authorization: '  ' });
     await expect(
-      requestDriveHistory('/v1/account/drive/snapshots', undefined, 'history')
+      requestDriveHistory(DRIVE_HISTORY_ENDPOINTS.SNAPSHOTS, undefined, 'history')
     ).rejects.toThrow('臨時登入失效');
   });
 
   it('preserves a configured base path and returns successful JSON', async () => {
     fetch.mockResolvedValue({ ok: true, json: async () => ({ items: [] }) });
     await expect(
-      requestDriveHistory(
-        '/v1/account/drive/snapshots?limit=10&pageToken=next',
-        undefined,
-        'history'
-      )
+      requestDriveHistory(DRIVE_HISTORY_ENDPOINTS.SNAPSHOTS, undefined, 'history', {
+        limit: 10,
+        pageToken: 'next',
+      })
     ).resolves.toEqual({ items: [] });
     expect(fetch).toHaveBeenCalledWith(
       'https://worker.test/proxy/v1/account/drive/snapshots?limit=10&pageToken=next',
@@ -59,7 +54,7 @@ describe('requestDriveHistory', () => {
       },
     });
     await expect(
-      requestDriveHistory('/v1/account/drive/snapshots', undefined, 'history')
+      requestDriveHistory(DRIVE_HISTORY_ENDPOINTS.SNAPSHOTS, undefined, 'history')
     ).rejects.toMatchObject({ code: 'UNKNOWN' });
 
     fetch.mockResolvedValueOnce({
@@ -68,7 +63,7 @@ describe('requestDriveHistory', () => {
       json: async () => ({ error_code: 'DRIVE_HISTORY_VERSION_NOT_FOUND' }),
     });
     await expect(
-      requestDriveHistory('/v1/account/drive/snapshots', undefined, 'history')
+      requestDriveHistory(DRIVE_HISTORY_ENDPOINTS.SNAPSHOTS, undefined, 'history')
     ).rejects.toMatchObject({ status: 404, code: 'DRIVE_HISTORY_VERSION_NOT_FOUND' });
   });
 });

@@ -5,21 +5,14 @@ import { buildAccountAuthHeaders } from './accountSession.js';
 /* eslint-disable complexity */
 const SNAPSHOTS_PATH = '/v1/account/drive/snapshots';
 const HISTORY_SETTINGS_PATH = '/v1/account/drive/snapshot/history-settings';
-const ALLOWED_HISTORY_PATHS = new Set([SNAPSHOTS_PATH, HISTORY_SETTINGS_PATH]);
-const INVALID_PATH_ERROR = 'Invalid Drive history path';
+export const DRIVE_HISTORY_ENDPOINTS = Object.freeze({
+  SNAPSHOTS: 'snapshots',
+  RETENTION: 'retention',
+});
+const INVALID_ENDPOINT_ERROR = 'Invalid Drive history endpoint';
 
-function resolveHistoryUrl(path) {
+function resolveHistoryUrl(endpoint, query = {}) {
   const base = new URL(BUILD_ENV.OAUTH_SERVER_URL);
-  if (
-    typeof path !== 'string' ||
-    !path.startsWith('/') ||
-    path.startsWith('//') ||
-    path.includes('#')
-  ) {
-    throw new Error(INVALID_PATH_ERROR);
-  }
-
-  const requestUrl = new URL(path, base.origin);
   let basePath = base.pathname;
   while (basePath.length > 1 && basePath.endsWith('/')) {
     basePath = basePath.slice(0, -1);
@@ -27,36 +20,33 @@ function resolveHistoryUrl(path) {
   if (basePath === '/') {
     basePath = '';
   }
-  const expectedPath = `${basePath}${requestUrl.pathname}`;
-  const allowedQueryKeys = new Set(['limit', 'pageToken']);
-  let hasUnsupportedQueryKey = false;
-  for (const key of requestUrl.searchParams.keys()) {
-    if (!allowedQueryKeys.has(key)) {
-      hasUnsupportedQueryKey = true;
-      break;
+  let endpointPath;
+  if (endpoint === DRIVE_HISTORY_ENDPOINTS.SNAPSHOTS) {
+    endpointPath = SNAPSHOTS_PATH;
+  } else if (endpoint === DRIVE_HISTORY_ENDPOINTS.RETENTION) {
+    endpointPath = HISTORY_SETTINGS_PATH;
+  }
+  if (
+    !endpointPath ||
+    (endpoint !== DRIVE_HISTORY_ENDPOINTS.SNAPSHOTS && Object.keys(query).length > 0)
+  ) {
+    throw new Error(INVALID_ENDPOINT_ERROR);
+  }
+
+  const target = new URL(`${basePath}${endpointPath}`, base.origin);
+  if (endpoint === DRIVE_HISTORY_ENDPOINTS.SNAPSHOTS) {
+    if (query.limit !== undefined) {
+      target.searchParams.set('limit', String(query.limit));
     }
-  }
-  if (
-    !ALLOWED_HISTORY_PATHS.has(requestUrl.pathname) ||
-    requestUrl.origin !== base.origin ||
-    hasUnsupportedQueryKey ||
-    (requestUrl.search && requestUrl.pathname !== SNAPSHOTS_PATH)
-  ) {
-    throw new Error(INVALID_PATH_ERROR);
-  }
-  const target = new URL(`${expectedPath}${requestUrl.search}`, base.origin);
-  if (
-    target.origin !== base.origin ||
-    target.pathname !== expectedPath ||
-    !ALLOWED_HISTORY_PATHS.has(requestUrl.pathname)
-  ) {
-    throw new Error(INVALID_PATH_ERROR);
+    if (query.pageToken) {
+      target.searchParams.set('pageToken', query.pageToken);
+    }
   }
   return target.toString();
 }
 
-export async function requestDriveHistory(path, options, context) {
-  const url = resolveHistoryUrl(path);
+export async function requestDriveHistory(endpoint, options, context, query) {
+  const url = resolveHistoryUrl(endpoint, query);
   const authHeaders = await buildAccountAuthHeaders();
   if (typeof authHeaders.Authorization !== 'string' || authHeaders.Authorization.trim() === '') {
     throw new Error('臨時登入失效');
