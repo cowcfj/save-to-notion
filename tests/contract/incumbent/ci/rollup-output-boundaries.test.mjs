@@ -49,6 +49,17 @@ test.each([
   expect(config.plugins).toContain('assert-single-iife-bundle');
 });
 
+test('production migration IIFE preserves its named global export contract', () => {
+  const migration = configs.find(
+    entry => entry.input === 'scripts/legacy/MigrationExecutor.js'
+  );
+  expect(migration.output).toMatchObject({
+    name: 'MigrationExecutor',
+    exports: 'named',
+  });
+  expect(migration.plugins).toContain('terser');
+});
+
 const context = {
   parse: parseAst,
   error(message) {

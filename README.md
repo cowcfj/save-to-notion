@@ -325,11 +325,11 @@ flowchart LR
 | ----------------------- | -------------------------------------------------------------------------- |
 | `npm test`              | 執行 Vitest 完整測試套件                                                   |
 | `npm run test:quick`    | 依本地變更選取相關 Vitest 測試                                             |
-| `npm run test:coverage` | 以 Vitest V8 provider 產生正式覆蓋率並驗證指定行是否命中                   |
+| `npm run test:coverage` | 以 Vitest V8 provider 產生正式覆蓋率並套用全域與核心目錄 per-glob 門檻     |
 | `npm run test:e2e`      | 先執行生產建置，再用 [Playwright](playwright.config.js) 執行 Chromium 測試 |
 | `npm run lint`          | 執行 ESLint 檢查                                                           |
 
-PR 需要跑測試時，[CI 工作流程](.github/workflows/ci.yml) 會依變更選取相關 Vitest 測試。[Coverage Gate](.github/workflows/coverage-gate.yml) 使用 `npm run test:ci`，與本地 `npm run test:coverage` 執行相同的 V8 覆蓋率及指定行檢查。驗證通過後，CI 會將 `coverage/native-esm/lcov.info` 上傳至 Codecov。
+PR 需要跑測試時，[CI 工作流程](.github/workflows/ci.yml) 會依變更平行執行 Vitest 測試與生產建置檢查。[Coverage Gate](.github/workflows/coverage-gate.yml) 透過 `npm run test:coverage:shard` 分片平行收集 V8 覆蓋率，再以 `npm run test:coverage:merge` 合併並套用與本地 `npm run test:coverage` 相同的全域（80% / 70%）與核心目錄 per-glob（85% / 75%）門檻。驗證通過後，CI 會將 `coverage/native-esm/lcov.info` 上傳至 Codecov。
 
 ### 🔌 自訂 Notion OAuth (適用於二次開發)
 

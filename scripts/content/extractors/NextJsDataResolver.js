@@ -1,5 +1,10 @@
 import Logger from '../../utils/Logger.js';
 import { NEXTJS_CONFIG } from '../../config/shared/content.js';
+import { normalizeYahooBodyBlocks } from './blocks/YahooBodyBlocksConverter.js';
+
+const YAHOO_BODY_BLOCKS_SEARCH_MAX_DEPTH = 12;
+const YAHOO_BODY_BLOCKS_SEARCH_MAX_NODES = 2048;
+const YAHOO_ARTICLE_PATH_SUFFIX = ['pageData', 'pageState', 'article', 'data'];
 
 /**
  * 搜尋文章候選；只有已解析的 JSON 來源可明確啟用早停。
@@ -21,8 +26,84 @@ export function findArticleData(data, options = {}) {
     return result;
   }
 
+  const yahooArticle = findYahooBodyBlocksArticle(data);
+  if (yahooArticle) {
+    Logger.log('NextJsExtractor: 使用深層 Yahoo bodyBlocks');
+    return yahooArticle;
+  }
+
   Logger.log('NextJsExtractor: 使用啟發式搜索');
   return heuristicSearch(data);
+}
+
+function findYahooBodyBlocksArticle(root) {
+  const state = {
+    bestShortCandidate: null,
+    nodesVisited: 0,
+    visited: new WeakSet(),
+  };
+  const fullCandidate = searchYahooBodyBlocks(root, 0, [], state);
+  return fullCandidate || state.bestShortCandidate;
+}
+
+function searchYahooBodyBlocks(root, depth, path, state) {
+  if (shouldStopYahooSearch(root, depth, state)) {
+    return null;
+  }
+
+  state.visited.add(root);
+  state.nodesVisited += 1;
+
+  const candidate = getYahooBodyBlocksCandidate(root, path, state);
+  if (candidate) {
+    return candidate;
+  }
+
+  return searchYahooBodyBlocksChildren(root, depth, path, state);
+}
+
+function shouldStopYahooSearch(root, depth, state) {
+  return (
+    depth > YAHOO_BODY_BLOCKS_SEARCH_MAX_DEPTH ||
+    state.nodesVisited >= YAHOO_BODY_BLOCKS_SEARCH_MAX_NODES ||
+    !isObjectLike(root) ||
+    state.visited.has(root)
+  );
+}
+
+function getYahooBodyBlocksCandidate(root, path, state) {
+  if (!isYahooArticleDataPath(path)) {
+    return null;
+  }
+
+  const normalizedBlocks = normalizeYahooBodyBlocks(root.bodyBlocks);
+  if (normalizedBlocks.length >= NEXTJS_CONFIG.MIN_VALID_BLOCKS) {
+    return root;
+  }
+  if (normalizedBlocks.length > 0 && !state.bestShortCandidate) {
+    state.bestShortCandidate = root;
+  }
+  return null;
+}
+
+function searchYahooBodyBlocksChildren(root, depth, path, state) {
+  for (const [key, value] of Object.entries(root)) {
+    if (shouldSkipKey(key)) {
+      continue;
+    }
+
+    const result = searchYahooBodyBlocks(value, depth + 1, [...path, key], state);
+    if (result) {
+      return result;
+    }
+  }
+  return null;
+}
+
+function isYahooArticleDataPath(path) {
+  return YAHOO_ARTICLE_PATH_SUFFIX.every(
+    (segment, index) => path[path.length - YAHOO_ARTICLE_PATH_SUFFIX.length + index] === segment
+  );
 }
 
 function resultHasUsableContent(result) {

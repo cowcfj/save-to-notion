@@ -32,6 +32,10 @@ import {
   setDriveConnection,
   startDriveOAuthFlow,
 } from '../../scripts/auth/driveClient.js';
+import {
+  listDriveSnapshotHistory,
+  updateDriveSnapshotHistoryRetention,
+} from '../../scripts/auth/driveHistoryOptionsClient.js';
 import Logger from '../../scripts/utils/Logger.js';
 import { ErrorHandler } from '../../scripts/utils/ErrorHandler.js';
 import { sanitizeApiError } from '../../scripts/utils/ApiErrorSanitizer.js';
@@ -65,8 +69,15 @@ const DOM = {
   CONFLICT_REMOTE_TIME: '#drive-conflict-remote-time',
   // Phase B
   FREQUENCY_SELECT: '#drive-frequency-select',
+  AUTO_SYNC_SCHEDULE_HELP: '#drive-auto-sync-schedule-help',
   AUTO_SYNC_STATUS: '#drive-auto-sync-status',
   AUTO_SYNC_STATUS_TEXT: '#drive-auto-sync-status-text',
+  AUTO_SYNC_LAST_CHECK: '#drive-auto-sync-last-check',
+  HISTORY_SECTION: '#drive-history-section',
+  HISTORY_RETENTION: '#drive-history-retention',
+  HISTORY_STATUS: '#drive-history-status',
+  HISTORY_LIST: '#drive-history-list',
+  HISTORY_REFRESH: '#drive-history-refresh',
   // 帳號隔離
   SOURCE_WARNING: '#drive-source-warning',
   // Buttons
@@ -78,6 +89,143 @@ const DOM = {
   BTN_CONFLICT_DOWNLOAD: '#drive-conflict-download-button',
   BTN_CONFLICT_FORCE_UPLOAD: '#drive-conflict-force-upload-button',
 };
+
+function formatHistorySize(sizeBytes) {
+  if (!Number.isFinite(sizeBytes) || sizeBytes < 0) {
+    return '大小未知';
+  }
+  if (sizeBytes < 1024) {
+    return `${sizeBytes} B`;
+  }
+  if (sizeBytes < 1024 * 1024) {
+    return `${(sizeBytes / 1024).toFixed(1)} KB`;
+  }
+  return `${(sizeBytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function renderHistoryStatus(status, page) {
+  if (page.maintenance_pending) {
+    status.textContent = '雲端保留數量調整仍在處理，部分舊版本可能稍後才會刪除。';
+  } else if (!page.items?.length) {
+    status.textContent = '目前沒有可還原的歷史版本。';
+  } else {
+    status.textContent = '';
+  }
+}
+
+function createHistoryItem(item) {
+  const row = document.createElement('li');
+  row.className = 'drive-history-item';
+  const details = document.createElement('div');
+  details.className = 'drive-history-details';
+  const time = document.createElement('strong');
+  time.textContent = formatTimestamp(item.created_at);
+  const meta = document.createElement('span');
+  meta.textContent = `${formatHistorySize(item.size_bytes)} · ${item.source_installation_id ?? '來源未知'}`;
+  details.append(time, meta);
+  const restore = document.createElement('button');
+  restore.type = 'button';
+  restore.className = 'btn-secondary';
+  restore.textContent = '還原';
+  restore.dataset.versionId = item.version_id;
+  row.append(details, restore);
+  return row;
+}
+
+function renderDriveHistory(page) {
+  const list = el(DOM.HISTORY_LIST);
+  const status = el(DOM.HISTORY_STATUS);
+  const retention = el(DOM.HISTORY_RETENTION);
+  if (!list || !status || !retention) {
+    return;
+  }
+
+  retention.value = String(page.retention_limit ?? 5);
+  lastLoadedHistoryRetention = retention.value;
+  list.replaceChildren();
+  renderHistoryStatus(status, page);
+  const items = page.items ?? [];
+  items.map(item => createHistoryItem(item)).forEach(item => list.append(item));
+}
+
+function setHistoryBusy(isBusy) {
+  const controls = [
+    el(DOM.HISTORY_REFRESH),
+    el(DOM.HISTORY_RETENTION),
+    ...Array.from(document.querySelectorAll(`${DOM.HISTORY_LIST} button[data-version-id]`)),
+  ].filter(Boolean);
+  controls.forEach(control => {
+    control.disabled = isBusy;
+  });
+}
+
+let lastLoadedHistoryRetention = '5';
+let historyOperationCount = 0;
+
+async function runHistoryOperation(operation) {
+  historyOperationCount += 1;
+  setHistoryBusy(true);
+  try {
+    return await operation();
+  } finally {
+    historyOperationCount -= 1;
+    setHistoryBusy(historyOperationCount > 0);
+  }
+}
+
+async function loadDriveHistory() {
+  const status = el(DOM.HISTORY_STATUS);
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 10_000);
+  if (status) {
+    status.textContent = '正在載入歷史版本...';
+  }
+  try {
+    renderDriveHistory(await listDriveSnapshotHistory({ limit: 10, signal: controller.signal }));
+  } catch (error) {
+    if (status) {
+      status.textContent = `無法載入歷史版本：${getUserFriendlyErrorMessage(error, 'drive_history_list')}`;
+    }
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+async function restoreDriveHistoryVersion(versionId) {
+  const confirmed = await confirmDialog({
+    title: '還原歷史備份？',
+    message:
+      '如果本機有未同步變更，系統會先成功備份本機，再還原所選版本。還原後本機會保持待同步，下一次上傳時才會更新雲端最新 snapshot。',
+    confirmLabel: '先備份本機並還原',
+    cancelLabel: '取消',
+    danger: true,
+  });
+  if (!confirmed) {
+    return;
+  }
+
+  await runHistoryOperation(async () => {
+    showLoading('正在備份本機並還原歷史版本...');
+    try {
+      const response = await chrome.runtime.sendMessage({
+        action: RUNTIME_ACTIONS.DRIVE_SYNC_HISTORY_RESTORE,
+        versionId,
+      });
+      if (!response?.success) {
+        throw new Error(response?.error ?? response?.errorCode ?? '歷史版本還原失敗');
+      }
+      showSyncStatus('歷史版本已還原到本機；本機變更會在下一次上傳時同步。', 'success');
+      await loadDriveHistory();
+    } catch (error) {
+      showSyncStatus(
+        `歷史版本還原失敗：${getUserFriendlyErrorMessage(error, 'drive_history_restore')}`,
+        'error'
+      );
+    } finally {
+      hideLoading();
+    }
+  });
+}
 
 // =============================================================================
 // 工具函數
@@ -508,6 +656,10 @@ function _updateConflictRemoteTime(metadata) {
  * @param {{
  *   frequency?: 'off' | 'daily' | 'weekly' | 'monthly';
  *   needsManualReview?: boolean;
+ *   lastAutoSyncDecision?: 'run' | 'skip' | null;
+ *   lastAutoSyncSkipReason?: string | null;
+ *   lastAutoSyncDecisionAt?: string | null;
+ *   lastAutoSyncResult?: 'pending' | 'success' | 'failure' | 'skipped' | null;
  * }} metadata
  */
 function _updateAutoSyncStatus(metadata) {
@@ -515,19 +667,63 @@ function _updateAutoSyncStatus(metadata) {
   if (frequencySelect && metadata.frequency) {
     frequencySelect.value = metadata.frequency;
   }
+  const scheduleHelp = el(DOM.AUTO_SYNC_SCHEDULE_HELP);
+  if (scheduleHelp) {
+    const scheduleHelpByFrequency = {
+      off: UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_DISABLED_HELP,
+      daily: UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_DAILY_SCHEDULE_HELP,
+      weekly: UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_WEEKLY_SCHEDULE_HELP,
+      monthly: UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_MONTHLY_SCHEDULE_HELP,
+    };
+    scheduleHelp.textContent =
+      scheduleHelpByFrequency[metadata.frequency] ?? UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_SCHEDULE_HELP;
+  }
 
   const statusDiv = el(DOM.AUTO_SYNC_STATUS);
   const statusText = el(DOM.AUTO_SYNC_STATUS_TEXT);
+  const lastCheck = el(DOM.AUTO_SYNC_LAST_CHECK);
+
+  if (lastCheck) {
+    lastCheck.textContent = metadata.lastAutoSyncDecisionAt
+      ? `${UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_LAST_CHECK_PREFIX}${formatTimestamp(metadata.lastAutoSyncDecisionAt)}`
+      : '';
+  }
 
   if (!statusDiv || !statusText) {
     return;
   }
 
-  const isFrequencyActive = Boolean(metadata.frequency) && metadata.frequency !== 'off';
-  const shouldShowReview = isFrequencyActive && Boolean(metadata.needsManualReview);
+  const resultMessage = resolveAutoSyncResultMessage(metadata);
+  statusDiv.classList.toggle('hidden', !resultMessage);
+  statusText.textContent = resultMessage;
+}
 
-  statusDiv.classList.toggle('hidden', !shouldShowReview);
-  statusText.textContent = shouldShowReview ? UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_NEEDS_REVIEW : '';
+function resolveAutoSyncResultMessage(metadata) {
+  const resultMessages = {
+    pending: UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_PENDING,
+    failure: UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_FAILED,
+    success: UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_SUCCESS,
+  };
+
+  if (metadata.frequency === 'off') {
+    return '';
+  }
+  if (metadata.needsManualReview) {
+    return UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_NEEDS_REVIEW;
+  }
+  if (resultMessages[metadata.lastAutoSyncResult]) {
+    return resultMessages[metadata.lastAutoSyncResult];
+  }
+  if (metadata.lastAutoSyncDecision === 'skip') {
+    const skipMessages = {
+      not_dirty: UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_NOT_DIRTY,
+    };
+    return (
+      skipMessages[metadata.lastAutoSyncSkipReason] ??
+      `${UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_SKIPPED_PREFIX}${metadata.lastAutoSyncSkipReason ?? ''}`
+    );
+  }
+  return metadata.lastAutoSyncDecisionAt ? '' : UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_NOT_RUN;
 }
 
 /**
@@ -587,7 +783,7 @@ function _resolveCloudSyncPanelState(metadata, transientAuthError) {
 }
 
 /**
- * @param {{ connectionEmail?: string | null; lastSuccessfulUploadAt?: string | null; lastErrorCode?: string | null; lastErrorAt?: string | null; needsManualReview?: boolean; frequency?: string; installationId?: string | null }} metadata
+ * @param {{ connectionEmail?: string | null; lastSuccessfulUploadAt?: string | null; lastErrorCode?: string | null; lastErrorAt?: string | null; needsManualReview?: boolean; frequency?: string; installationId?: string | null; lastAutoSyncDecision?: 'run' | 'skip' | null; lastAutoSyncSkipReason?: string | null; lastAutoSyncDecisionAt?: string | null; lastAutoSyncResult?: 'pending' | 'success' | 'failure' | 'skipped' | null }} metadata
  * @param {{ snapshotStatus?: { sourceInstallationId?: string | null } | null }} options
  * @param {'connected' | 'conflict'} panelState
  */
@@ -603,7 +799,7 @@ function _renderConnectedCloudSyncDetails(metadata, options, panelState) {
 /**
  * 根據 metadata 渲染 Cloud Sync card
  *
- * @param {{ connectionEmail?: string | null; lastSuccessfulUploadAt?: string | null; lastErrorCode?: string | null; lastErrorAt?: string | null; needsManualReview?: boolean; frequency?: string; installationId?: string | null }} metadata
+ * @param {{ connectionEmail?: string | null; lastSuccessfulUploadAt?: string | null; lastErrorCode?: string | null; lastErrorAt?: string | null; needsManualReview?: boolean; frequency?: string; installationId?: string | null; lastAutoSyncDecision?: 'run' | 'skip' | null; lastAutoSyncSkipReason?: string | null; lastAutoSyncDecisionAt?: string | null; lastAutoSyncResult?: 'pending' | 'success' | 'failure' | 'skipped' | null }} metadata
  * @param {{ snapshotStatus?: { sourceInstallationId?: string | null } | null }} [options]
  */
 export function renderCloudSyncCard(metadata, options = {}) {
@@ -1107,6 +1303,55 @@ function bindCloudSyncButtons() {
     },
     { signal }
   );
+
+  bindDriveHistoryControls(signal);
+}
+
+function bindDriveHistoryControls(signal) {
+  el(DOM.HISTORY_REFRESH)?.addEventListener(
+    'click',
+    () => runHistoryOperation(loadDriveHistory).catch(() => {}),
+    { signal }
+  );
+  el(DOM.HISTORY_RETENTION)?.addEventListener(
+    'change',
+    event => {
+      const retentionLimit = Number(event.target.value);
+      runHistoryOperation(async () => {
+        try {
+          const response = await updateDriveSnapshotHistoryRetention(retentionLimit);
+          if (!response?.success) {
+            throw new Error(response?.error ?? response?.errorCode ?? '歷史備份保留數量更新失敗');
+          }
+          showSyncStatus('歷史備份保留數量已更新。', 'success');
+          await loadDriveHistory();
+        } catch (error) {
+          await loadDriveHistory();
+          const retention = el(DOM.HISTORY_RETENTION);
+          if (retention) {
+            retention.value = lastLoadedHistoryRetention;
+          }
+          showSyncStatus(
+            `保留數量更新失敗：${getUserFriendlyErrorMessage(error, 'drive_history_retention')}`,
+            'error'
+          );
+        }
+      }).catch(() => {});
+    },
+    { signal }
+  );
+  el(DOM.HISTORY_LIST)?.addEventListener(
+    'click',
+    event => {
+      const button = event.target.closest('button[data-version-id]');
+      if (button?.dataset.versionId) {
+        runHistoryOperation(() => restoreDriveHistoryVersion(button.dataset.versionId)).catch(
+          () => {}
+        );
+      }
+    },
+    { signal }
+  );
 }
 
 /**
@@ -1165,9 +1410,11 @@ export async function initCloudSyncController(isLoggedIn, options = {}) {
     // 讀取 Drive metadata 並渲染
     const metadata = await getDriveSyncMetadata();
     renderCloudSyncCard(metadata, { transientAuthError });
-
     // 綁定按鈕事件（冪等，重複呼叫會先 abort 先前的 listener）
     bindCloudSyncButtons();
+    if (metadata.connectionEmail) {
+      runHistoryOperation(loadDriveHistory).catch(() => {});
+    }
   } finally {
     hideLoading();
     if (transientAuthError) {
@@ -1188,4 +1435,7 @@ export async function refreshCloudSyncCard(options = {}) {
   }
   const metadata = await getDriveSyncMetadata();
   renderCloudSyncCard(metadata, { transientAuthError });
+  if (metadata.connectionEmail) {
+    runHistoryOperation(loadDriveHistory).catch(() => {});
+  }
 }

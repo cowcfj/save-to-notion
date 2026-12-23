@@ -54,7 +54,7 @@
         "PII (email)"
       ],
       "allowed": ["必要的 ID", "脫敏後的錯誤訊息"],
-      "reference": "docs/guides/SECURITY_BEST_PRACTICES.md"
+      "reference": ".agents/.shared/knowledge/security_rules.json"
     },
     "design_decisions": {
       "no_timestamp": "單用戶場景 + Chrome DevTools 內建時間戳，FIFO LogBuffer 隱含時間順序",

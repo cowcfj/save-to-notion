@@ -185,6 +185,39 @@ describe('Phase B — driveClient helpers', () => {
       expect(call[DRIVE_SYNC_STORAGE_KEYS.NEXT_ELIGIBLE_AT]).toBe('2026-04-27T10:00:00.000Z');
     });
 
+    it('以 alarm 排程時間計算 nextEligibleAt，避免上傳耗時推遲下次週期', async () => {
+      await clearDriveDirty({
+        snapshotHash: 'scheduled',
+        frequency: 'daily',
+        expectedDirtyRevision: 4,
+        nextEligibleBaseAt: '2026-12-21T22:30:23.795Z',
+      });
+
+      expect(mockStorageLocal.set).toHaveBeenCalledWith(
+        expect.objectContaining({
+          [DRIVE_SYNC_STORAGE_KEYS.NEXT_ELIGIBLE_AT]: '2026-12-22T22:30:23.795Z',
+        })
+      );
+    });
+
+    it.each([
+      ['daily', '2026-12-22T22:30:23.795Z'],
+      ['weekly', '2026-12-28T22:30:23.795Z'],
+      ['monthly', '2027-01-20T22:30:23.795Z'],
+    ])('%s alarm 依既有頻率計算下次時間', async (frequency, expected) => {
+      await clearDriveDirty({
+        snapshotHash: 'scheduled',
+        frequency,
+        nextEligibleBaseAt: '2026-12-21T22:30:23.795Z',
+      });
+
+      expect(mockStorageLocal.set).toHaveBeenCalledWith(
+        expect.objectContaining({
+          [DRIVE_SYNC_STORAGE_KEYS.NEXT_ELIGIBLE_AT]: expected,
+        })
+      );
+    });
+
     it('frequency = off 時 nextEligibleAt 寫 null', async () => {
       await clearDriveDirty({ snapshotHash: null, frequency: 'off' });
       const call = mockStorageLocal.set.mock.calls[0][0];
@@ -225,6 +258,21 @@ describe('Phase B — driveClient helpers', () => {
       expect(Object.keys(call)).not.toContain('driveSyncDirty');
     });
 
+    it('接受排程基準時間，讓自動 alarm 週期不受 upload duration 影響', async () => {
+      await clearDriveDirty({
+        snapshotHash: 'scheduled',
+        frequency: 'daily',
+        expectedDirtyRevision: 4,
+        nextEligibleBaseAt: '2026-12-21T22:30:23.795Z',
+      });
+
+      expect(mockStorageLocal.set).toHaveBeenCalledWith(
+        expect.objectContaining({
+          [DRIVE_SYNC_STORAGE_KEYS.NEXT_ELIGIBLE_AT]: '2026-12-22T22:30:23.795Z',
+        })
+      );
+    });
+
     it('race scenario: markDriveDirty 與 clearDriveDirty 寫不同 key，不會互相覆蓋', async () => {
       await markDriveDirty();
       await clearDriveDirty({
@@ -257,6 +305,7 @@ describe('Phase B — driveClient helpers', () => {
         [DRIVE_SYNC_STORAGE_KEYS.LAST_AUTO_SYNC_DECISION]: 'run',
         [DRIVE_SYNC_STORAGE_KEYS.LAST_AUTO_SYNC_DECISION_AT]: '2026-04-20T10:00:00.000Z',
         [DRIVE_SYNC_STORAGE_KEYS.LAST_AUTO_SYNC_SKIP_REASON]: null,
+        [DRIVE_SYNC_STORAGE_KEYS.LAST_AUTO_SYNC_RESULT]: 'pending',
       });
     });
 
@@ -273,6 +322,7 @@ describe('Phase B — driveClient helpers', () => {
         [DRIVE_SYNC_STORAGE_KEYS.LAST_AUTO_SYNC_DECISION_AT]: '2026-04-20T10:01:00.000Z',
         [DRIVE_SYNC_STORAGE_KEYS.LAST_AUTO_SYNC_SKIP_REASON]: 'not_dirty',
         [DRIVE_SYNC_STORAGE_KEYS.LAST_ALARM_FIRED_AT]: '2026-04-20T10:00:30.000Z',
+        [DRIVE_SYNC_STORAGE_KEYS.LAST_AUTO_SYNC_RESULT]: 'skipped',
       });
     });
   });

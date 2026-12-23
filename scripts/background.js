@@ -22,6 +22,7 @@ import {
 } from './background/services/InjectionService.js';
 import { PageContentService } from './background/services/PageContentService.js';
 import { TabService } from './background/services/TabService.js';
+import { DriveWriteCoordinator } from './background/services/DriveWriteCoordinator.js';
 import { MigrationService } from './background/services/MigrationService.js';
 import {
   AccountGatedDestinationEntitlementProvider,
@@ -45,7 +46,7 @@ import {
   FREQUENCY_PERIOD_MINUTES,
   setupDriveAlarm,
 } from './background/handlers/driveAlarmScheduler.js';
-import { runAutoUpload } from './background/handlers/driveAutoSync.js';
+import { recoverPendingAutoSync, runAutoUpload } from './background/handlers/driveAutoSync.js';
 import {
   DRIVE_SYNC_FREQUENCIES,
   DRIVE_SYNC_STORAGE_KEYS,
@@ -65,6 +66,7 @@ const pageContentService = new PageContentService({
   injectionService,
   logger: Logger,
 });
+const driveWriteCoordinator = new DriveWriteCoordinator();
 const storageService = new StorageService({ logger: Logger });
 const migrationScanner = new StorageMigrationScanner({ logger: Logger });
 const notionService = new NotionService({ logger: Logger });
@@ -85,19 +87,20 @@ function wrapWithDriveDirtyTracking(service, methodNames) {
     }
     const original = service[methodName].bind(service);
     service[methodName] = async function (...arguments_) {
-      const result = await original(...arguments_);
-      try {
-        await markDriveDirty();
-      } catch (error) {
-        // 記錄但不 rethrow：drive dirty tracking 失敗不應阻斷主寫入流程；
-        // 下次任何 canonical write 都會重新嘗試 mark dirty。
-        Logger.warn('[Background] markDriveDirty failed during wrapper forward', {
-          action: 'drive_dirty_tracking',
-          methodName,
-          reason: error instanceof Error ? error.message : String(error),
-        });
-      }
-      return result;
+      return driveWriteCoordinator.runExclusive(async () => {
+        const result = await original(...arguments_);
+        driveWriteCoordinator.noteWrite();
+        try {
+          await markDriveDirty();
+        } catch (error) {
+          Logger.warn('[Background] markDriveDirty failed during wrapper forward', {
+            action: 'drive_dirty_tracking',
+            methodName,
+            reason: error instanceof Error ? error.message : String(error),
+          });
+        }
+        return result;
+      });
     };
   }
 }
@@ -106,6 +109,8 @@ wrapWithDriveDirtyTracking(storageService, [
   'updateHighlights',
   'savePageDataAndHighlights',
   'setSavedPageData',
+  'setUrlAlias',
+  'removeSavedPageData',
   'clearPageState',
   'clearNotionState',
 ]);
@@ -134,6 +139,8 @@ const tabService = new TabService({
   clearNotionStateWithRetry: (url, options) =>
     storageService.clearNotionStateWithRetry(url, options),
   setSavedPageData: (url, data) => storageService.setSavedPageData(url, data),
+  driveWriteCoordinator,
+  onPageStateWrite: () => driveWriteCoordinator.noteWrite(),
 });
 
 const migrationService = new MigrationService(storageService, tabService, injectionService);
@@ -165,7 +172,7 @@ const actionHandlers = {
   ...createLogHandlers(),
   ...createNotionHandlers({ notionService }),
   ...createSidepanelHandlers(),
-  ...createDriveSyncHandlers(),
+  ...createDriveSyncHandlers({ driveWriteCoordinator }),
 };
 
 messageHandler.registerAll(actionHandlers);
@@ -278,13 +285,27 @@ async function ensureDriveAutoSyncAlarm() {
   }
 }
 
+async function recoverPendingDriveAutoSync() {
+  try {
+    await recoverPendingAutoSync();
+  } catch (error) {
+    Logger.warn('[Background] recover pending Drive auto sync failed', {
+      action: 'auto_sync_pending_recovery',
+      reason: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
 // Service worker 冷啟動時檢查一次；onStartup 則覆蓋瀏覽器重啟場景。
 // 不使用 top-level await：部分 CommonJS 相容測試透過 require 載入 background.js 時
 // 無法解析 top-level await；ensureDriveAutoSyncAlarm 內部已吞掉所有錯誤。
 // eslint-disable-next-line unicorn/prefer-top-level-await
 ensureDriveAutoSyncAlarm();
+// eslint-disable-next-line unicorn/prefer-top-level-await
+recoverPendingDriveAutoSync();
 chrome.runtime.onStartup?.addListener(() => {
   ensureDriveAutoSyncAlarm();
+  recoverPendingDriveAutoSync();
 });
 
 // ==========================================

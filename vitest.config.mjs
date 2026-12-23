@@ -68,16 +68,45 @@ const coverageExclude = [
   'scripts/highlighter/ui/ToolbarUI.js',
   'scripts/highlighter/ui/styles/toolbarStyles.js',
   'scripts/highlighter/ui/components/ColorPicker.js',
-  'scripts/highlighter/ui/components/MiniIcon.js',
   'scripts/highlighter/ui/components/ToolbarContainer.js',
   'scripts/**/*.test.js',
   'scripts/**/*.spec.js',
 ];
 
+const parsedMaxWorkers = Number.parseInt(process.env.VITEST_MAX_WORKERS ?? '', 10);
+const maxWorkers = Number.isInteger(parsedMaxWorkers) && parsedMaxWorkers > 0 ? parsedMaxWorkers : 4;
+const coverageReporters = process.env.CI
+  ? ['text', 'json', 'lcov']
+  : ['text', 'json', 'lcov', 'html'];
+const coverageThresholds = {
+  branches: 70,
+  functions: 80,
+  lines: 80,
+  statements: 80,
+  'scripts/background/**/*.js': {
+    branches: 75,
+    functions: 85,
+    lines: 85,
+    statements: 85,
+  },
+  'scripts/sync/**/*.js': {
+    branches: 75,
+    functions: 85,
+    lines: 85,
+    statements: 85,
+  },
+  'scripts/content/**/*.js': {
+    branches: 75,
+    functions: 85,
+    lines: 85,
+    statements: 85,
+  },
+};
+
 export default defineConfig({
   cacheDir: '.tmp/vitest-cache',
   test: {
-    maxWorkers: 4,
+    maxWorkers,
     testTimeout: 10000,
     restoreMocks: true,
     taskTitleValueFormatTruncate: 0,
@@ -86,7 +115,7 @@ export default defineConfig({
       '**/tests/vitest.setup.*',
       '**/scripts/background.js',
       '**/scripts/config/env/**',
-      '**/tools/assert-native-esm-line-hits*.mjs',
+      '**/tools/merge-vitest-coverage.mjs',
       '**/rollup/**',
       '**/.github/workflows/{ci,coverage-gate,release-please}.yml',
       '**/package.json',
@@ -100,14 +129,9 @@ export default defineConfig({
       provider: 'v8',
       include: ['scripts/**/*.js', 'pages/**/*.js'],
       exclude: coverageExclude,
-      reporter: ['text', 'json', 'lcov', 'html'],
+      reporter: coverageReporters,
       reportsDirectory: 'coverage/native-esm',
-      thresholds: {
-        branches: 70,
-        functions: 80,
-        lines: 80,
-        statements: 80,
-      },
+      thresholds: coverageThresholds,
     },
     projects: [
       {

@@ -24,4 +24,8 @@ export const ACCOUNT_API = Object.freeze({
   DRIVE_SNAPSHOT_STATUS: '/v1/account/drive/snapshot/status',
   /** Google Drive Snapshot (GET/PUT) */
   DRIVE_SNAPSHOT: '/v1/account/drive/snapshot',
+  /** Google Drive historical snapshot revisions */
+  DRIVE_SNAPSHOTS: '/v1/account/drive/snapshots',
+  /** Google Drive snapshot history retention */
+  DRIVE_SNAPSHOT_HISTORY_SETTINGS: '/v1/account/drive/snapshot/history-settings',
 });

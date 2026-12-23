@@ -320,6 +320,8 @@ function registerBackgroundEntrypointMocks(options = {}, mockApi = vi) {
   }));
   mockApi.doMock('../../../scripts/background/handlers/driveAutoSync.js', () => ({
     runAutoUpload: (...args) => (options.getRunAutoUpload?.() ?? (async () => undefined))(...args),
+    recoverPendingAutoSync: (...args) =>
+      (options.getRecoverPendingAutoSync?.() ?? (async () => false))(...args),
   }));
   mockApi.doMock('../../../scripts/background/handlers/driveAlarmScheduler.js', () => ({
     DRIVE_AUTO_SYNC_ALARM: 'drive-auto-sync',

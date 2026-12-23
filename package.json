@@ -1,16 +1,16 @@
 {
   "name": "notion-smart-clipper",
-  "version": "2.83.0",
+  "version": "2.83.1",
   "description": "智能網頁擷取工具，支持網站 Icon、封面圖提取、增強的圖片提取、模板自定義、多顏色標註功能，一鍵保存到 Notion。",
-  "main": "index.js",
   "directories": {
     "test": "tests"
   },
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:coverage": "npm run test:coverage:assert",
-    "test:coverage:assert": "vitest run --coverage && node tools/assert-native-esm-line-hits.mjs --summary-json coverage/native-esm/line-hit-summary.json --summary-md coverage/native-esm/line-hit-summary.md",
+    "test:coverage": "vitest run --coverage",
+    "test:coverage:shard": "vitest run --config vitest.shard.config.mjs --coverage --coverage.reporter=json",
+    "test:coverage:merge": "node tools/merge-vitest-coverage.mjs",
     "test:quick": "vitest run --changed",
     "test:ci": "npm run test:coverage",
     "test:e2e": "npm run build:prod && playwright test --project=chromium",

@@ -113,8 +113,16 @@ describe('V8 coverage and Sonar scope contract', () => {
   test('Vitest V8 config selects the exact production source set and thresholds', () => {
     expect(coverage.provider).toBe('v8');
     expect(coverage.include).toEqual(['scripts/**/*.js', 'pages/**/*.js']);
-    expect(coveredProductionFiles()).toHaveLength(187);
-    expect(coverage.thresholds).toEqual({ branches: 70, functions: 80, lines: 80, statements: 80 });
+    expect(coveredProductionFiles()).toHaveLength(191);
+    expect(coverage.thresholds).toEqual({
+      branches: 70,
+      functions: 80,
+      lines: 80,
+      statements: 80,
+      'scripts/background/**/*.js': { branches: 75, functions: 85, lines: 85, statements: 85 },
+      'scripts/sync/**/*.js': { branches: 75, functions: 85, lines: 85, statements: 85 },
+      'scripts/content/**/*.js': { branches: 75, functions: 85, lines: 85, statements: 85 },
+    });
     expect(coverage.reporter).toEqual(expect.arrayContaining(['text', 'json', 'lcov']));
     expect(coverage.reportsDirectory).toBe('coverage/native-esm');
   });
@@ -139,7 +147,6 @@ describe('V8 coverage and Sonar scope contract', () => {
         'scripts/highlighter/ui/ToolbarUI.js',
         'scripts/highlighter/ui/styles/toolbarStyles.js',
         'scripts/highlighter/ui/components/ColorPicker.js',
-        'scripts/highlighter/ui/components/MiniIcon.js',
         'scripts/highlighter/ui/components/ToolbarContainer.js',
         'scripts/**/*.test.js',
         'scripts/**/*.spec.js',

@@ -1,6 +1,6 @@
 {
   "description": "Project-specific code review red lines and enforcement guidance.",
-  "source_of_truth": "docs/guides/CODE_REVIEW_GUIDE.md",
+  "source_of_truth": ".agents/.shared/knowledge/review_red_lines.json",
   "red_lines": [
     {
       "id": "log_security_leak",

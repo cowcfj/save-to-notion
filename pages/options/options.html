@@ -630,9 +630,14 @@
               </div>
               <!-- Phase B: 自動同步頻率選擇器 -->
               <div id="drive-frequency-row" class="drive-frequency-row">
-                <label for="drive-frequency-select" class="drive-frequency-label"
-                  >自動備份頻率 <span class="badge-beta">測試版</span></label
-                >
+                <div class="drive-frequency-copy">
+                  <label for="drive-frequency-select" class="drive-frequency-label"
+                    >自動備份頻率 <span class="badge-beta">測試版</span></label
+                  >
+                  <p id="drive-auto-sync-schedule-help" class="drive-auto-sync-schedule-help">
+                    依所選頻率檢查，有變更才備份
+                  </p>
+                </div>
                 <select
                   id="drive-frequency-select"
                   class="form-select-enhanced drive-frequency-select"
@@ -644,9 +649,10 @@
                 </select>
               </div>
               <!-- Phase B: 自動同步狀態 -->
-              <output class="drive-auto-sync-status hidden">
+              <output id="drive-auto-sync-status" class="drive-auto-sync-status hidden">
                 <span id="drive-auto-sync-status-text"></span>
               </output>
+              <p id="drive-auto-sync-last-check" class="drive-auto-sync-last-check"></p>
               <!-- 操作按鈕 -->
               <div class="button-group">
                 <button id="drive-upload-button" type="button" class="btn-secondary">
@@ -668,6 +674,33 @@
                   <span class="button-text">中斷連接</span>
                 </button>
               </div>
+
+              <section id="drive-history-section" class="drive-history-section" aria-labelledby="drive-history-title">
+                <div class="drive-history-header">
+                  <div>
+                    <h4 id="drive-history-title">歷史備份</h4>
+                    <p>每日檢查與最近成功備份狀態不會在此區塊重複顯示。</p>
+                  </div>
+                  <button id="drive-history-refresh" type="button" class="btn-secondary">重新整理</button>
+                </div>
+                <label class="drive-history-retention">
+                  <span>保留備份數量</span>
+                  <select id="drive-history-retention">
+                    <option value="1">1 份</option>
+                    <option value="2">2 份</option>
+                    <option value="3">3 份</option>
+                    <option value="4">4 份</option>
+                    <option value="5" selected>5 份</option>
+                    <option value="6">6 份</option>
+                    <option value="7">7 份</option>
+                    <option value="8">8 份</option>
+                    <option value="9">9 份</option>
+                    <option value="10">10 份</option>
+                  </select>
+                </label>
+                <p id="drive-history-status" class="drive-history-status" role="status"></p>
+                <ul id="drive-history-list" class="drive-history-list"></ul>
+              </section>
             </div>
 
             <!-- 狀態三：衝突 — 遠端較新，需人工處理 -->

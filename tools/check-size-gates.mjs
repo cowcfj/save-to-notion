@@ -10,10 +10,10 @@ const BUDGETS = Object.freeze({
       label: 'content.bundle.js',
       type: 'file',
       relPath: 'dist/content.bundle.js',
-      // 2026-06-06 content extraction refactor plus OPTIONS copy moved the content
-      // baseline to ~296.6KB. Keep ~3.4KB headroom while delta gate still guards
-      // single-PR growth.
-      hardLimit: 300_000,
+      // 2026-12-21 Yahoo bodyBlocks structured extraction moved the content
+      // baseline to ~300.9KB. Keep ~2.1KB headroom while delta gate still
+      // guards single-PR growth.
+      hardLimit: 303_000,
       deltaLimit: 30_000,
     },
     {
@@ -23,8 +23,9 @@ const BUDGETS = Object.freeze({
       relPath: 'dist/scripts/background.js',
       // 基準隨 refactor / feature 自然成長：2026-04-25 設 230400 時 background 為
       // 191KB，至 2026-07-09 background handler complexity hardening 後約
-      // 246.8KB。hard cap 保留小幅餘量；delta gate 仍守住單次膨脹。
-      hardLimit: 250_000,
+      // 246.8KB；2026-12-23 Drive write coordination 後為 252.1KB。
+      // hard cap 保留小幅餘量；delta gate 仍守住單次膨脹。
+      hardLimit: 253_000,
       deltaLimit: 8_192,
     },
     {

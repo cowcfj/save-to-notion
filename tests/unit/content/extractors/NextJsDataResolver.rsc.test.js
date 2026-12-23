@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 import * as NextJsDataResolver from '../../../../scripts/content/extractors/NextJsDataResolver.js';
 import { NEXTJS_CONFIG } from '../../../../scripts/config/shared/content.js';
 import Logger from '../../../../scripts/utils/Logger.js';
+import yahooBodyBlocksFixture from '../../../fixtures/json/nextjs-rsc-yahoo-body-blocks.json';
 
 describe('NextJsDataResolver candidate search modes', () => {
   it.each([true, false, undefined])(
@@ -182,6 +183,212 @@ describe('NextJsDataResolver candidate search modes', () => {
     const data = { props: { pageProps: { pageData: article } } };
 
     expect(NextJsDataResolver.findArticleData(data, null)).toBe(article);
+  });
+});
+
+describe('NextJsDataResolver Yahoo bodyBlocks candidates', () => {
+  const buildAppRouterFragments = () => {
+    const rscItems = Array.from({ length: 21 }, (_, index) => ({ noise: index }));
+    rscItems[0] = {
+      module: {
+        article: {
+          data: {
+            bodyBlocks: [
+              {
+                type: 'paragraph',
+                content: [{ type: 'text', text: 'MODULE_DECOY_SENTINEL one.' }],
+              },
+              {
+                type: 'paragraph',
+                content: [{ type: 'text', text: 'MODULE_DECOY_SENTINEL two.' }],
+              },
+              {
+                type: 'paragraph',
+                content: [{ type: 'text', text: 'MODULE_DECOY_SENTINEL three.' }],
+              },
+            ],
+          },
+        },
+      },
+    };
+    rscItems[20] = {
+      children: [null, null, null, yahooBodyBlocksFixture.articleData],
+    };
+    const fragment = {
+      _rscItems: rscItems,
+      ...yahooBodyBlocksFixture.recommendationData,
+    };
+    const scriptContent = `self.__next_f.push(${JSON.stringify([
+      1,
+      `1:${JSON.stringify(fragment)}\n`,
+    ])})`;
+    return NextJsDataResolver.parseAppRouterScript(scriptContent);
+  };
+
+  it.each([true, false])('finds nested Yahoo article data with earlyStop=%s', earlyStop => {
+    const appRouterFragments = buildAppRouterFragments();
+
+    const result = NextJsDataResolver.findArticleData({ appRouterFragments }, { earlyStop });
+
+    expect(result).toEqual(
+      expect.objectContaining({
+        contentMeta: { title: 'Yahoo bodyBlocks fixture' },
+        bodyBlocks: expect.any(Array),
+      })
+    );
+    expect(result.bodyBlocks).toHaveLength(4);
+    expect(JSON.stringify(result.bodyBlocks)).not.toContain('RECOMMENDATION_ONLY_SENTINEL');
+    expect(JSON.stringify(result.bodyBlocks)).not.toContain('MODULE_DECOY_SENTINEL');
+  });
+
+  it('does not search beyond the Yahoo bodyBlocks depth limit', () => {
+    let nested = {
+      pageData: {
+        pageState: {
+          article: {
+            data: {
+              bodyBlocks:
+                yahooBodyBlocksFixture.articleData.pageData.pageState.article.data.bodyBlocks,
+            },
+          },
+        },
+      },
+    };
+    for (let depth = 0; depth < 7; depth += 1) {
+      nested = { nested };
+    }
+
+    expect(
+      NextJsDataResolver.findArticleData({ appRouterFragments: [nested] }, { earlyStop: true })
+    ).toBeNull();
+  });
+
+  it('finds a valid Yahoo bodyBlocks owner at the depth limit', () => {
+    let nested = {
+      pageData: {
+        pageState: {
+          article: {
+            data: {
+              bodyBlocks:
+                yahooBodyBlocksFixture.articleData.pageData.pageState.article.data.bodyBlocks,
+            },
+          },
+        },
+      },
+    };
+    for (let depth = 0; depth < 6; depth += 1) {
+      nested = { nested };
+    }
+
+    expect(NextJsDataResolver.findArticleData({ appRouterFragments: [nested] })).toEqual(
+      expect.objectContaining({
+        bodyBlocks: expect.any(Array),
+      })
+    );
+  });
+
+  it('does not search excluded recommendation subtrees', () => {
+    const data = {
+      appRouterFragments: [
+        {
+          recommendedContentsResp: {
+            pageData: {
+              pageState: {
+                article: {
+                  data: yahooBodyBlocksFixture.articleData.pageData.pageState.article.data,
+                },
+              },
+            },
+          },
+        },
+      ],
+    };
+
+    expect(NextJsDataResolver.findArticleData(data, { earlyStop: true })).toBeNull();
+  });
+
+  it('does not recurse indefinitely through cyclic RSC objects', () => {
+    const cyclic = {};
+    cyclic.self = cyclic;
+
+    expect(NextJsDataResolver.findArticleData({ appRouterFragments: [cyclic] })).toBeNull();
+  });
+
+  it('ignores bodyBlocks on generic known candidate paths', () => {
+    const decoyKnownPath = {
+      props: {
+        pageProps: {
+          pageData: {
+            bodyBlocks: [
+              { type: 'paragraph', content: [{ type: 'text', text: 'KNOWN_PATH_DECOY one.' }] },
+              { type: 'paragraph', content: [{ type: 'text', text: 'KNOWN_PATH_DECOY two.' }] },
+              { type: 'paragraph', content: [{ type: 'text', text: 'KNOWN_PATH_DECOY three.' }] },
+            ],
+          },
+        },
+      },
+    };
+
+    expect(
+      NextJsDataResolver.findArticleData(
+        { appRouterFragments: [decoyKnownPath, yahooBodyBlocksFixture.articleData] },
+        { earlyStop: true }
+      )
+    ).toBe(yahooBodyBlocksFixture.articleData.pageData.pageState.article.data);
+  });
+
+  it('prefers scoped Yahoo article data before an earlier generic heuristic decoy', () => {
+    const heuristicDecoy = {
+      widget: {
+        title: 'Heuristic decoy',
+        paragraphs: ['Decoy paragraph'],
+      },
+    };
+
+    expect(
+      NextJsDataResolver.findArticleData({
+        appRouterFragments: [heuristicDecoy, yahooBodyBlocksFixture.articleData],
+      })
+    ).toBe(yahooBodyBlocksFixture.articleData.pageData.pageState.article.data);
+  });
+
+  it('prefers a complete Yahoo bodyBlocks candidate over an earlier short candidate', () => {
+    const shortCandidate = {
+      pageData: {
+        pageState: {
+          article: {
+            data: {
+              bodyBlocks:
+                yahooBodyBlocksFixture.articleData.pageData.pageState.article.data.bodyBlocks.slice(
+                  0,
+                  1
+                ),
+            },
+          },
+        },
+      },
+    };
+    const fullCandidate = yahooBodyBlocksFixture.articleData;
+
+    expect(
+      NextJsDataResolver.findArticleData({
+        appRouterFragments: [shortCandidate, fullCandidate],
+      })
+    ).toBe(fullCandidate.pageData.pageState.article.data);
+  });
+
+  it.each([
+    ['empty array', []],
+    ['malformed entries', [null, 'bad-block', {}]],
+    ['unsupported block types', [{ type: 'recommendation', text: 'Not article content' }]],
+  ])('does not recognize %s as article content', (_label, bodyBlocks) => {
+    const fragment = {
+      pageData: { pageState: { article: { data: { bodyBlocks } } } },
+    };
+    const data = { appRouterFragments: [fragment] };
+
+    expect(NextJsDataResolver.findArticleData(data, { earlyStop: true })).toBeNull();
+    expect(NextJsDataResolver.findArticleData(data)).toBeNull();
   });
 });
 

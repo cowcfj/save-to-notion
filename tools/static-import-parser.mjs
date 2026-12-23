@@ -165,11 +165,6 @@ function startsStaticImportDeclaration(statement) {
   return importIndex < statement.length && isStaticImportAt(statement, importIndex);
 }
 
-export function startsStaticDeclaration(line) {
-  const codeIndex = firstCodeIndex(line);
-  return codeIndex < line.length && isStaticDeclarationAt(line, codeIndex);
-}
-
 function scanStaticDeclarationCode(statement) {
   let openBraces = 0;
   let closeBraces = 0;

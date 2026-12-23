@@ -610,6 +610,21 @@
           "error": "string (optional)",
           "$comment_error": "失敗時的錯誤訊息（invalid frequency / alarm setup failure）"
         }
+      },
+      "DRIVE_SYNC_HISTORY_RESTORE": {
+        "description": "還原指定歷史版本；本機 dirty 時 MUST 先成功上傳保護備份，還原後仍保持 dirty",
+        "direction": "options → background",
+        "payload": {
+          "versionId": "opaque string"
+        },
+        "response": {
+          "success": "boolean",
+          "writtenKeys": "number (optional)",
+          "removedKeys": "number (optional)",
+          "remainsDirty": "boolean (optional)",
+          "errorCode": "string (optional)",
+          "error": "string (optional)"
+        }
       }
     }
   }

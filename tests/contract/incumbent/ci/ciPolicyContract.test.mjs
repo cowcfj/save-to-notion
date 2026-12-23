@@ -90,17 +90,22 @@ describe('CI policy contract', () => {
     expect(workflowSource).not.toContain('googleapis/release-please-action@5c625bfb');
   });
 
-  test('Coverage Gate keeps one official V8 run and Codecov unit upload', () => {
+  test('Coverage Gate keeps sharded V8 execution and one official Codecov unit upload', () => {
     const workflow = parseWorkflow('coverage-gate.yml');
     const source = readWorkflow('coverage-gate.yml');
-    const job = workflow.jobs['vitest-coverage'];
+    const shardJob = workflow.jobs['vitest-coverage-shard'];
+    const mergeJob = workflow.jobs['vitest-coverage'];
     const runSteps = Object.values(workflow.jobs).flatMap(candidate => candidate.steps);
     expect(source).toContain('name: Coverage Gate');
     expect(source).toContain('name: Vitest Full Coverage');
-    expect(job.environment.name).toContain('manual-heavy-gate');
-    expect(runSteps.filter(step => step.run === 'npm run test:ci')).toHaveLength(1);
+    expect(shardJob.environment.name).toContain('manual-heavy-gate');
+    expect(shardJob.strategy.matrix.shard).toEqual(['1/2', '2/2']);
+    expect(runs(shardJob)).toContain(
+      'npm run test:coverage:shard -- --shard=${{ matrix.shard }} --coverage.reportsDirectory=.tmp/coverage-shards/shard-${{ strategy.job-index }}'
+    );
+    expect(runSteps.filter(step => step.run === 'npm run test:coverage:merge')).toHaveLength(1);
     expect(runSteps.filter(step => step.uses?.startsWith('codecov/'))).toHaveLength(1);
-    expect(runs(job)).toContain('npm run test:ci');
+    expect(runs(mergeJob)).toContain('npm run test:coverage:merge');
     expect(source).toContain('path: .tmp/vitest-cache');
     expect(source).toContain('coverage/native-esm/lcov.info');
     expect(source).toContain('flags: unit');
@@ -117,7 +122,7 @@ describe('CI policy contract', () => {
     expect(filters['coverage-relevant']).toEqual(
       expect.arrayContaining([
         'vitest.config.mjs',
-        'tools/assert-native-esm-line-hits.mjs',
+        'tools/merge-vitest-coverage.mjs',
         '.github/workflows/coverage-gate.yml',
         'package.json',
       ])
@@ -126,8 +131,11 @@ describe('CI policy contract', () => {
 
   describe('Vitest CI routing', () => {
     const workflow = parseWorkflow('ci.yml');
-    const steps = workflow.jobs.test.steps;
-    const filters = safeLoad(steps.find(step => step.id === 'changes').with.filters);
+    const changesSteps = workflow.jobs.changes.steps;
+    const vitestJob = workflow.jobs.vitest;
+    const vitestSteps = vitestJob.steps;
+    const gateJob = workflow.jobs.test;
+    const filters = safeLoad(changesSteps.find(step => step.id === 'changes').with.filters);
 
     test('source, test, runner, coverage, and CI policy inputs activate tests', () => {
       expect(filters['test-changed']).toEqual(
@@ -137,7 +145,7 @@ describe('CI policy contract', () => {
           'tests/**',
           'rollup/**',
           'vitest.config.mjs',
-          'tools/assert-native-esm-line-hits.mjs',
+          'tools/merge-vitest-coverage.mjs',
           'package.json',
           'package-lock.json',
           '.github/workflows/ci.yml',
@@ -145,16 +153,17 @@ describe('CI policy contract', () => {
         ])
       );
       expect(filters['ci-changed']).toEqual(
-        expect.arrayContaining(['vitest.config.mjs', 'tools/assert-native-esm-line-hits.mjs'])
+        expect.arrayContaining(['vitest.config.mjs', 'tools/merge-vitest-coverage.mjs'])
       );
     });
 
-    test('PRs run changed Vitest tests once; non-PR runs list suites', () => {
-      const triggers =
-        "steps.changes.outputs.test-changed == 'true' || steps.changes.outputs.ci-changed == 'true'";
-      const checkout = steps.find(step => step.name === 'Checkout repository');
+    test('PRs run changed Vitest tests once; non-PR runs list suites; Test & Build aggregates', () => {
+      expect(vitestJob.if).toBe(
+        "needs.changes.outputs.test-changed == 'true' || needs.changes.outputs.ci-changed == 'true'"
+      );
+      const checkout = vitestSteps.find(step => step.name === 'Checkout repository');
       expect(checkout.with['fetch-depth']).toBe(0);
-      const commands = steps.filter(step =>
+      const commands = vitestSteps.filter(step =>
         /vitest run --changed|vitest list/u.test(step.run ?? '')
       );
       expect(commands.map(step => step.name)).toEqual([
@@ -162,12 +171,19 @@ describe('CI policy contract', () => {
         'Vitest suite listing',
       ]);
       const [pr, smoke] = commands;
-      expect(pr.if).toBe(`github.event_name == 'pull_request' && (${triggers})`);
+      expect(pr.if).toBe("github.event_name == 'pull_request'");
       expect(pr.env.BASE_SHA).toBe('${{ github.event.pull_request.base.sha }}');
       expect(pr.run).toBe('npx vitest run --changed "$BASE_SHA" --passWithNoTests --maxWorkers=2');
       expect(pr['continue-on-error']).toBeUndefined();
-      expect(smoke.if).toBe(`github.event_name != 'pull_request' && (${triggers})`);
+      expect(smoke.if).toBe("github.event_name != 'pull_request'");
       expect(smoke.run).toBe('npx vitest list --filesOnly --config vitest.config.mjs');
+      expect(gateJob.name).toBe('Test & Build');
+      expect(gateJob.needs).toEqual(['changes', 'vitest', 'build']);
+      expect(gateJob.if).toContain('always()');
+      expect(runs(gateJob)).toContain('needs.changes.result');
+      expect(runs(gateJob)).toContain('needs.vitest.result');
+      expect(runs(gateJob)).toContain('needs.build.result');
+      expect(runs(gateJob)).toContain('exit 1');
     });
 
     test('runner and policy inputs outside the import graph force a full rerun', () => {
@@ -176,7 +192,7 @@ describe('CI policy contract', () => {
           '**/rollup/**',
           '**/.github/workflows/{ci,coverage-gate,release-please}.yml',
           '**/package.json',
-          '**/tools/assert-native-esm-line-hits*.mjs',
+          '**/tools/merge-vitest-coverage.mjs',
         ])
       );
     });

@@ -199,6 +199,71 @@ describe('ReadabilityAdapter - 額外函數測試', () => {
       expect(div.style.display).toBe('');
     });
 
+    test('只記錄文字超過門檻且確實隱藏的元素', async () => {
+      document.body.innerHTML = `
+        <details id="details"><summary>Summary</summary>Content</details>
+        <div id="hidden" hidden>${'a'.repeat(21)}</div>
+        <div id="short-hidden" hidden>12345678901234567890</div>
+        <div id="visible" style="display: block">${'b'.repeat(21)}</div>
+      `;
+
+      const expanded = await expandCollapsibleElements(0);
+
+      expect(expanded.map(element => element.id)).toEqual(['details', 'hidden']);
+      expect(document.querySelector('#short-hidden').hasAttribute('hidden')).toBe(true);
+      expect(document.querySelector('#visible').style.display).toBe('block');
+    });
+
+    test('隱藏元素處理失敗時應記錄警告並繼續處理後續元素', async () => {
+      document.body.innerHTML = `
+        <div id="broken" hidden>${'a'.repeat(21)}</div>
+        <div id="valid" hidden>${'b'.repeat(21)}</div>
+      `;
+      const broken = document.querySelector('#broken');
+      vi.spyOn(broken, 'removeAttribute').mockImplementation(() => {
+        throw new Error('Remove hidden failed');
+      });
+
+      const expanded = await expandCollapsibleElements(0);
+
+      expect(expanded).toEqual([document.querySelector('#valid')]);
+      expect(document.querySelector('#valid').hasAttribute('hidden')).toBe(false);
+      expect(Logger.warn).toHaveBeenCalledWith(
+        '展開隱藏元素失敗',
+        expect.objectContaining({
+          action: 'expandCollapsibleElements',
+          error: 'Remove hidden failed',
+        })
+      );
+    });
+
+    test('安全查詢失敗時保留先前成功展開的元素', async () => {
+      document.body.innerHTML = `
+        <details id="details"><summary>Summary</summary>Content</details>
+        <div hidden>${'a'.repeat(21)}</div>
+      `;
+      const originalQuerySelectorAll = document.querySelectorAll.bind(document);
+      vi.spyOn(document, 'querySelectorAll').mockImplementation(selector => {
+        if (selector === '[style*="display" i], [hidden]') {
+          throw new Error('Hidden selector failed');
+        }
+        return originalQuerySelectorAll(selector);
+      });
+
+      const expanded = await expandCollapsibleElements(0);
+
+      expect(expanded).toEqual([document.querySelector('#details')]);
+      expect(document.querySelector('#details').hasAttribute('open')).toBe(true);
+      expect(Logger.warn).toHaveBeenCalledWith(
+        '查詢選擇器失敗',
+        expect.objectContaining({
+          action: 'safeQueryElements',
+          selector: '[style*="display" i], [hidden]',
+          error: 'Hidden selector failed',
+        })
+      );
+    });
+
     test('當發生錯誤時應該返回空數組', async () => {
       const result = await withFailingDocumentQuerySelectorAll(() => expandCollapsibleElements(50));
 

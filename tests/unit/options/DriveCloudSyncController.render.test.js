@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 
+import { readFileSync } from 'node:fs';
 import { UI_MESSAGES } from '../../../scripts/config/shared/messages.js';
 import Logger from '../../../scripts/utils/Logger.js';
 import { DRIVE_SYNC_ERROR_CODES } from '../../../scripts/config/extension/driveSyncErrorCodes.js';
@@ -16,6 +17,17 @@ import {
 let setCloudSyncCardVisibility;
 let renderCloudSyncCard;
 let initCloudSyncController;
+
+function expectedTimestamp(isoString) {
+  const formatted = new Intl.DateTimeFormat('zh-TW', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(isoString));
+  return `${formatted}（${new Intl.DateTimeFormat().resolvedOptions().timeZone}）`;
+}
 
 describe('DriveCloudSyncController', () => {
   beforeAll(async () => {
@@ -327,7 +339,48 @@ describe('DriveCloudSyncController', () => {
       );
     });
 
-    it('hides auto sync status container when frequency is active but no review is needed', () => {
+    it('顯示最近自動檢查時間及沒有變更的正常略過結果', () => {
+      renderCloudSyncCard({
+        connectionEmail: 'test@notion.so',
+        frequency: 'daily',
+        lastAutoSyncDecision: 'skip',
+        lastAutoSyncSkipReason: 'not_dirty',
+        lastAutoSyncDecisionAt: '2026-12-21T22:30:24.000Z',
+        lastSuccessfulUploadAt: '2026-12-18T14:38:08.081Z',
+      });
+
+      expect(document.querySelector('#drive-auto-sync-status').classList.contains('hidden')).toBe(
+        false
+      );
+      expect(document.querySelector('#drive-auto-sync-status-text').textContent).toContain(
+        UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_NOT_DIRTY
+      );
+      expect(document.querySelector('#drive-auto-sync-last-check').textContent).toBe(
+        `${UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_LAST_CHECK_PREFIX}${expectedTimestamp('2026-12-21T22:30:24.000Z')}`
+      );
+      expect(document.querySelector('#drive-last-upload-text').textContent).toBe(
+        `${UI_MESSAGES.CLOUD_SYNC.LAST_UPLOAD_PREFIX}${expectedTimestamp('2026-12-18T14:38:08.081Z')}`
+      );
+    });
+
+    it('以最終自動備份結果優先顯示失敗，並使用排程檢查時間', () => {
+      renderCloudSyncCard({
+        connectionEmail: 'test@notion.so',
+        frequency: 'daily',
+        lastAutoSyncDecision: 'run',
+        lastAutoSyncResult: 'failure',
+        lastAutoSyncDecisionAt: '2026-12-22T22:30:24.000Z',
+      });
+
+      expect(document.querySelector('#drive-auto-sync-status-text').textContent).toContain(
+        UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_FAILED
+      );
+      expect(document.querySelector('#drive-auto-sync-last-check').textContent).toBe(
+        `${UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_LAST_CHECK_PREFIX}${expectedTimestamp('2026-12-22T22:30:24.000Z')}`
+      );
+    });
+
+    it('shows the latest result when frequency is active and hides it when disabled', () => {
       // 先觸發 needsManualReview=true 使 container 顯示
       renderCloudSyncCard({
         connectionEmail: 'test@notion.so',
@@ -338,16 +391,78 @@ describe('DriveCloudSyncController', () => {
         false
       );
 
-      // 再切換到 needsManualReview=false：container 必須被隱藏，避免 margin-bottom 佔用空白
+      // Keep the latest successful result visible when manual review is no longer needed.
       renderCloudSyncCard({
         connectionEmail: 'test@notion.so',
         frequency: 'weekly',
         needsManualReview: false,
+        lastAutoSyncDecision: 'run',
+        lastAutoSyncDecisionAt: '2026-12-21T22:30:24.000Z',
+        lastAutoSyncResult: 'success',
       });
       expect(document.querySelector('#drive-auto-sync-status').classList.contains('hidden')).toBe(
-        true
+        false
       );
+      expect(document.querySelector('#drive-auto-sync-status-text').textContent).toBe(
+        UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_SUCCESS
+      );
+    });
+
+    it('shows not-run only when no decision timestamp exists', () => {
+      renderCloudSyncCard({
+        connectionEmail: 'test@notion.so',
+        frequency: 'daily',
+      });
+      expect(document.querySelector('#drive-auto-sync-status-text').textContent).toBe(
+        UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_NOT_RUN
+      );
+
+      renderCloudSyncCard({
+        connectionEmail: 'test@notion.so',
+        frequency: 'daily',
+        lastAutoSyncDecision: 'run',
+        lastAutoSyncDecisionAt: '2026-12-21T22:30:24.000Z',
+      });
       expect(document.querySelector('#drive-auto-sync-status-text').textContent).toBe('');
+    });
+
+    it('renders auto-sync status using the production Options markup', () => {
+      const productionDocument = new DOMParser().parseFromString(
+        readFileSync('pages/options/options.html', 'utf8'),
+        'text/html'
+      );
+      document.body.replaceChildren(...productionDocument.body.childNodes);
+      renderCloudSyncCard({
+        connectionEmail: 'test@notion.so',
+        frequency: 'daily',
+        lastAutoSyncDecision: 'skip',
+        lastAutoSyncSkipReason: 'not_dirty',
+        lastAutoSyncDecisionAt: '2026-12-22T22:30:24.000Z',
+      });
+      expect(document.querySelector('#drive-auto-sync-status').classList.contains('hidden')).toBe(
+        false
+      );
+      expect(document.querySelector('#drive-auto-sync-status-text').textContent).toBe(
+        UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_NOT_DIRTY
+      );
+      expect(document.querySelector('#drive-auto-sync-schedule-help').textContent).toBe(
+        UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_DAILY_SCHEDULE_HELP
+      );
+      expect(document.querySelector('#drive-auto-sync-last-check').textContent).toBe(
+        `${UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_LAST_CHECK_PREFIX}${expectedTimestamp('2026-12-22T22:30:24.000Z')}`
+      );
+    });
+
+    it.each([
+      ['off', UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_DISABLED_HELP],
+      ['weekly', UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_WEEKLY_SCHEDULE_HELP],
+      ['monthly', UI_MESSAGES.CLOUD_SYNC.AUTO_SYNC_MONTHLY_SCHEDULE_HELP],
+    ])('describes the selected %s check frequency', (frequency, expectedHelp) => {
+      renderCloudSyncCard({ connectionEmail: 'test@notion.so', frequency });
+
+      expect(document.querySelector('#drive-auto-sync-schedule-help').textContent).toBe(
+        expectedHelp
+      );
     });
   });
 
