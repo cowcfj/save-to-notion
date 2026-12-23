@@ -19,6 +19,8 @@ import {
   teardownCloudSyncTestEnvironment,
   restoreDriveClientStorageDefaults,
   getConfirmDialogMock,
+  mockListDriveSnapshotHistory,
+  mockUpdateDriveSnapshotHistoryRetention,
 } from './DriveCloudSyncController.shared.js';
 
 const UNKNOWN_USER_FACING_ERROR_MESSAGE = '發生未知錯誤，請稍後再試';
@@ -26,6 +28,7 @@ const BACKGROUND_NO_RESPONSE_USER_FACING_MESSAGE = '背景無回應';
 
 let initCloudSyncController;
 let renderCloudSyncCard;
+let refreshCloudSyncCard;
 let driveClient;
 
 describe('DriveCloudSyncController', () => {
@@ -37,6 +40,7 @@ describe('DriveCloudSyncController', () => {
     const controllerModule = await import('../../../pages/options/DriveCloudSyncController.js');
     initCloudSyncController = controllerModule.initCloudSyncController;
     renderCloudSyncCard = controllerModule.renderCloudSyncCard;
+    refreshCloudSyncCard = controllerModule.refreshCloudSyncCard;
     driveClient = await import('../../../scripts/auth/driveClient.js');
   });
 
@@ -47,6 +51,121 @@ describe('DriveCloudSyncController', () => {
   afterEach(teardownCloudSyncTestEnvironment);
 
   describe('initCloudSyncController', () => {
+    it('binds existing controls without waiting for a pending history request', async () => {
+      mockListDriveSnapshotHistory.mockReturnValue(new Promise(() => {}));
+
+      await initCloudSyncController(true);
+
+      document.querySelector('#drive-upload-button').click();
+      await flushAsyncWork();
+      expect(mockSendMessage).toHaveBeenCalledWith({
+        action: RUNTIME_ACTIONS.DRIVE_SYNC_MANUAL_UPLOAD,
+        force: false,
+      });
+    });
+
+    it('does not send restore when confirmation is cancelled', async () => {
+      await initCloudSyncController(true);
+      getConfirmDialogMock().mockResolvedValueOnce(false);
+      const restoreButton = document.createElement('button');
+      restoreButton.dataset.versionId = 'revision-1';
+      document.querySelector('#drive-history-list').append(restoreButton);
+
+      restoreButton.click();
+      await flushAsyncWork();
+
+      expect(mockSendMessage).not.toHaveBeenCalledWith(
+        expect.objectContaining({ action: RUNTIME_ACTIONS.DRIVE_SYNC_HISTORY_RESTORE })
+      );
+    });
+
+    it('disables all history controls while restore is pending and restores them afterward', async () => {
+      await initCloudSyncController(true);
+      let finishRestore;
+      mockSendMessage.mockReturnValueOnce(
+        new Promise(resolve => {
+          finishRestore = resolve;
+        })
+      );
+      const restoreButton = document.createElement('button');
+      restoreButton.dataset.versionId = 'revision-1';
+      document.querySelector('#drive-history-list').append(restoreButton);
+
+      restoreButton.click();
+      await flushAsyncWork();
+
+      expect(document.querySelector('#drive-history-refresh').disabled).toBe(true);
+      expect(document.querySelector('#drive-history-retention').disabled).toBe(true);
+      expect(restoreButton.disabled).toBe(true);
+
+      finishRestore({ success: true });
+      await flushAsyncWork();
+
+      expect(document.querySelector('#drive-history-refresh').disabled).toBe(false);
+      expect(document.querySelector('#drive-history-retention').disabled).toBe(false);
+      expect(restoreButton.disabled).toBe(true);
+    });
+
+    it('shows background restore failures and keeps history controls enabled', async () => {
+      await initCloudSyncController(true);
+      mockSendMessage.mockResolvedValueOnce({ success: false, errorCode: 'RESTORE_FAILED' });
+      const restoreButton = document.createElement('button');
+      restoreButton.dataset.versionId = 'revision-1';
+      document.querySelector('#drive-history-list').append(restoreButton);
+
+      restoreButton.click();
+      await flushAsyncWork();
+
+      expect(document.querySelector('#drive-sync-status').textContent).toContain(
+        '歷史版本還原失敗'
+      );
+      expect(document.querySelector('#drive-history-refresh').disabled).toBe(false);
+    });
+
+    it('shows an error when the initial history API request fails', async () => {
+      driveClient.getDriveSyncMetadata.mockResolvedValueOnce({ connectionEmail: 'connected' });
+      let rejectHistoryRequest;
+      mockListDriveSnapshotHistory.mockReturnValueOnce(
+        new Promise((resolve, reject) => {
+          rejectHistoryRequest = reject;
+        })
+      );
+
+      await initCloudSyncController(true);
+      await flushAsyncWork();
+      rejectHistoryRequest(new Error('history unavailable'));
+      await flushAsyncWork();
+
+      expect(document.querySelector('#drive-history-status').textContent).toContain(
+        '無法載入歷史版本'
+      );
+      expect(document.querySelector('#drive-upload-button').disabled).toBe(false);
+    });
+
+    it('restores the last server retention value when retention update fails', async () => {
+      await initCloudSyncController(true);
+      mockListDriveSnapshotHistory.mockResolvedValueOnce({ items: [], retention_limit: 5 });
+      document.querySelector('#drive-history-retention').value = '7';
+      mockUpdateDriveSnapshotHistoryRetention.mockRejectedValueOnce(new Error('request failed'));
+
+      document
+        .querySelector('#drive-history-retention')
+        .dispatchEvent(new Event('change', { bubbles: true }));
+      await flushAsyncWork();
+
+      expect(document.querySelector('#drive-history-retention').value).toBe('5');
+      expect(mockUpdateDriveSnapshotHistoryRetention).toHaveBeenCalledWith(7);
+    });
+
+    it('passes an abort signal to history loading', async () => {
+      driveClient.getDriveSyncMetadata.mockResolvedValueOnce({ connectionEmail: 'connected' });
+      await refreshCloudSyncCard();
+      expect(mockListDriveSnapshotHistory).toHaveBeenCalledWith({
+        limit: 10,
+        signal: expect.any(AbortSignal),
+      });
+    });
+
     it('sets up all button listeners correctly', async () => {
       await initCloudSyncController(true);
 

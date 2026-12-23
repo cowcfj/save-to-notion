@@ -13,6 +13,7 @@ import {
   mockLogger,
   resetTabServiceTestState,
 } from './tabServiceTestHarness.js';
+import { DriveWriteCoordinator } from '../../../../scripts/background/services/DriveWriteCoordinator.js';
 
 describe('TabService constructor', () => {
   let TabService = null;
@@ -46,6 +47,69 @@ describe('TabService constructor', () => {
     it('should accept custom options', () => {
       expect(service.logger).toBe(mockLogger);
       expect(service.injectionService).toBe(mockInjectionService);
+    });
+
+    it('serializes direct URL alias writes with Drive restore operations', async () => {
+      const coordinator = new DriveWriteCoordinator();
+      const stableLegacyKey = 'highlights_https://stable.example/page';
+      chrome.storage.local.get.mockResolvedValue({ [stableLegacyKey]: [] });
+      const tabService = createTabService({
+        driveWriteCoordinator: coordinator,
+        onPageStateWrite: () => coordinator.noteWrite(),
+      });
+      let releaseRestore;
+      const restore = coordinator.runExclusive(
+        () =>
+          new Promise(resolve => {
+            releaseRestore = resolve;
+          })
+      );
+      await Promise.resolve();
+
+      const aliasWrite = tabService._persistUrlAliasIfNeeded(
+        true,
+        'https://example.com/page',
+        'https://stable.example/page'
+      );
+      await Promise.resolve();
+      expect(chrome.storage.local.set).not.toHaveBeenCalled();
+
+      releaseRestore();
+      await restore;
+      await aliasWrite;
+      expect(chrome.storage.local.set).toHaveBeenCalledWith({
+        'url_alias:https://example.com/page': 'https://stable.example/page',
+      });
+      expect(coordinator.getRevision()).toBe(1);
+    });
+
+    it('serializes migrated highlight writes with Drive restore operations', async () => {
+      const coordinator = new DriveWriteCoordinator();
+      const injectHighlightRestore = vi.fn().mockResolvedValue(undefined);
+      const tabService = createTabService({
+        driveWriteCoordinator: coordinator,
+        onPageStateWrite: () => coordinator.noteWrite(),
+        injectionService: { ...mockInjectionService, injectHighlightRestore },
+      });
+      let releaseRestore;
+      const restore = coordinator.runExclusive(
+        () =>
+          new Promise(resolve => {
+            releaseRestore = resolve;
+          })
+      );
+      await Promise.resolve();
+
+      const migrationWrite = tabService._persistMigratedHighlights(7, 'highlights_test', []);
+      await Promise.resolve();
+      expect(chrome.storage.local.set).not.toHaveBeenCalled();
+
+      releaseRestore();
+      await restore;
+      await migrationWrite;
+      expect(chrome.storage.local.set).toHaveBeenCalledWith({ highlights_test: [] });
+      expect(injectHighlightRestore).toHaveBeenCalledWith(7);
+      expect(coordinator.getRevision()).toBe(1);
     });
 
     it('should forward options in fallback clearNotionStateWithRetry', async () => {

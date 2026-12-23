@@ -141,23 +141,53 @@ function renderDriveHistory(page) {
   }
 
   retention.value = String(page.retention_limit ?? 5);
+  lastLoadedHistoryRetention = retention.value;
   list.replaceChildren();
   renderHistoryStatus(status, page);
   const items = page.items ?? [];
   items.map(item => createHistoryItem(item)).forEach(item => list.append(item));
 }
 
+function setHistoryBusy(isBusy) {
+  const controls = [
+    el(DOM.HISTORY_REFRESH),
+    el(DOM.HISTORY_RETENTION),
+    ...Array.from(document.querySelectorAll(`${DOM.HISTORY_LIST} button[data-version-id]`)),
+  ].filter(Boolean);
+  controls.forEach(control => {
+    control.disabled = isBusy;
+  });
+}
+
+let lastLoadedHistoryRetention = '5';
+let historyOperationCount = 0;
+
+async function runHistoryOperation(operation) {
+  historyOperationCount += 1;
+  setHistoryBusy(true);
+  try {
+    return await operation();
+  } finally {
+    historyOperationCount -= 1;
+    setHistoryBusy(historyOperationCount > 0);
+  }
+}
+
 async function loadDriveHistory() {
   const status = el(DOM.HISTORY_STATUS);
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 10_000);
   if (status) {
     status.textContent = '正在載入歷史版本...';
   }
   try {
-    renderDriveHistory(await listDriveSnapshotHistory({ limit: 10 }));
+    renderDriveHistory(await listDriveSnapshotHistory({ limit: 10, signal: controller.signal }));
   } catch (error) {
     if (status) {
       status.textContent = `無法載入歷史版本：${getUserFriendlyErrorMessage(error, 'drive_history_list')}`;
     }
+  } finally {
+    clearTimeout(timeoutId);
   }
 }
 
@@ -174,25 +204,27 @@ async function restoreDriveHistoryVersion(versionId) {
     return;
   }
 
-  showLoading('正在備份本機並還原歷史版本...');
-  try {
-    const response = await chrome.runtime.sendMessage({
-      action: RUNTIME_ACTIONS.DRIVE_SYNC_HISTORY_RESTORE,
-      versionId,
-    });
-    if (!response?.success) {
-      throw new Error(response?.error ?? response?.errorCode ?? '歷史版本還原失敗');
+  await runHistoryOperation(async () => {
+    showLoading('正在備份本機並還原歷史版本...');
+    try {
+      const response = await chrome.runtime.sendMessage({
+        action: RUNTIME_ACTIONS.DRIVE_SYNC_HISTORY_RESTORE,
+        versionId,
+      });
+      if (!response?.success) {
+        throw new Error(response?.error ?? response?.errorCode ?? '歷史版本還原失敗');
+      }
+      showSyncStatus('歷史版本已還原到本機；本機變更會在下一次上傳時同步。', 'success');
+      await loadDriveHistory();
+    } catch (error) {
+      showSyncStatus(
+        `歷史版本還原失敗：${getUserFriendlyErrorMessage(error, 'drive_history_restore')}`,
+        'error'
+      );
+    } finally {
+      hideLoading();
     }
-    showSyncStatus('歷史版本已還原到本機；本機變更會在下一次上傳時同步。', 'success');
-    await loadDriveHistory();
-  } catch (error) {
-    showSyncStatus(
-      `歷史版本還原失敗：${getUserFriendlyErrorMessage(error, 'drive_history_restore')}`,
-      'error'
-    );
-  } finally {
-    hideLoading();
-  }
+  });
 }
 
 // =============================================================================
@@ -1276,24 +1308,35 @@ function bindCloudSyncButtons() {
 }
 
 function bindDriveHistoryControls(signal) {
-  el(DOM.HISTORY_REFRESH)?.addEventListener('click', () => loadDriveHistory().catch(() => {}), {
-    signal,
-  });
+  el(DOM.HISTORY_REFRESH)?.addEventListener(
+    'click',
+    () => runHistoryOperation(loadDriveHistory).catch(() => {}),
+    { signal }
+  );
   el(DOM.HISTORY_RETENTION)?.addEventListener(
     'change',
     event => {
       const retentionLimit = Number(event.target.value);
-      updateDriveSnapshotHistoryRetention(retentionLimit)
-        .then(response => {
+      runHistoryOperation(async () => {
+        try {
+          const response = await updateDriveSnapshotHistoryRetention(retentionLimit);
+          if (!response?.success) {
+            throw new Error(response?.error ?? response?.errorCode ?? '歷史備份保留數量更新失敗');
+          }
           showSyncStatus('歷史備份保留數量已更新。', 'success');
-          return renderDriveHistory(response);
-        })
-        .catch(error => {
+          await loadDriveHistory();
+        } catch (error) {
+          await loadDriveHistory();
+          const retention = el(DOM.HISTORY_RETENTION);
+          if (retention) {
+            retention.value = lastLoadedHistoryRetention;
+          }
           showSyncStatus(
             `保留數量更新失敗：${getUserFriendlyErrorMessage(error, 'drive_history_retention')}`,
             'error'
           );
-        });
+        }
+      }).catch(() => {});
     },
     { signal }
   );
@@ -1302,7 +1345,9 @@ function bindDriveHistoryControls(signal) {
     event => {
       const button = event.target.closest('button[data-version-id]');
       if (button?.dataset.versionId) {
-        restoreDriveHistoryVersion(button.dataset.versionId).catch(() => {});
+        runHistoryOperation(() => restoreDriveHistoryVersion(button.dataset.versionId)).catch(
+          () => {}
+        );
       }
     },
     { signal }
@@ -1365,12 +1410,11 @@ export async function initCloudSyncController(isLoggedIn, options = {}) {
     // 讀取 Drive metadata 並渲染
     const metadata = await getDriveSyncMetadata();
     renderCloudSyncCard(metadata, { transientAuthError });
-    if (metadata.connectionEmail) {
-      await loadDriveHistory();
-    }
-
     // 綁定按鈕事件（冪等，重複呼叫會先 abort 先前的 listener）
     bindCloudSyncButtons();
+    if (metadata.connectionEmail) {
+      runHistoryOperation(loadDriveHistory).catch(() => {});
+    }
   } finally {
     hideLoading();
     if (transientAuthError) {
@@ -1392,6 +1436,6 @@ export async function refreshCloudSyncCard(options = {}) {
   const metadata = await getDriveSyncMetadata();
   renderCloudSyncCard(metadata, { transientAuthError });
   if (metadata.connectionEmail) {
-    await loadDriveHistory();
+    runHistoryOperation(loadDriveHistory).catch(() => {});
   }
 }

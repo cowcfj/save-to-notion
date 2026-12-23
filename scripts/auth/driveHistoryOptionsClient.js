@@ -1,14 +1,14 @@
 import { ACCOUNT_API } from '../config/extension/accountApi.js';
 import { requestDriveHistory } from './driveHistoryRequest.js';
 
-export async function listDriveSnapshotHistory({ limit = 10, pageToken = null } = {}) {
+export async function listDriveSnapshotHistory({ limit = 10, pageToken = null, signal } = {}) {
   const query = new URLSearchParams({ limit: String(limit) });
   if (pageToken) {
     query.set('pageToken', pageToken);
   }
   return requestDriveHistory(
     `${ACCOUNT_API.DRIVE_SNAPSHOTS}?${query.toString()}`,
-    undefined,
+    signal ? { signal } : undefined,
     'GET /drive/snapshots'
   );
 }

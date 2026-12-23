@@ -1829,7 +1829,7 @@ h4 .icon-svg {
 .drive-history-header p,
 .drive-history-status {
   margin: 0;
-  color: var(--color-text-secondary);
+  color: var(--text-secondary);
   font-size: 13px;
 }
 
@@ -1862,7 +1862,7 @@ h4 .icon-svg {
 }
 
 .drive-history-details span {
-  color: var(--color-text-secondary);
+  color: var(--text-secondary);
   font-size: 12px;
 }
 

@@ -5,6 +5,15 @@
 import { vi } from 'vitest';
 
 export const mockConfirmDialog = vi.fn(() => Promise.resolve(true));
+export const mockListDriveSnapshotHistory = vi.fn().mockResolvedValue({
+  items: [],
+  retention_limit: 5,
+  maintenance_pending: false,
+});
+export const mockUpdateDriveSnapshotHistoryRetention = vi.fn().mockResolvedValue({
+  success: true,
+  retention_limit: 5,
+});
 
 const DRIVE_SYNC_STORAGE_KEYS = {
   CONNECTION_EMAIL: 'driveSyncConnectionEmail',
@@ -161,6 +170,10 @@ vi.doMock('../../../pages/options/confirmDialog.js', () => ({
 }));
 
 vi.doMock('../../../scripts/auth/driveClient.js', () => mockDriveClientModule);
+vi.doMock('../../../scripts/auth/driveHistoryOptionsClient.js', () => ({
+  listDriveSnapshotHistory: mockListDriveSnapshotHistory,
+  updateDriveSnapshotHistoryRetention: mockUpdateDriveSnapshotHistoryRetention,
+}));
 
 export const getConfirmDialogMock = () => mockConfirmDialog;
 
@@ -261,6 +274,16 @@ function setupCloudSyncDom() {
         <span id="drive-auto-sync-status-text"></span>
       </output>
       <p id="drive-auto-sync-last-check"></p>
+      <section id="drive-history-section">
+        <button id="drive-history-refresh" type="button"></button>
+        <select id="drive-history-retention">
+          <option value="3">3</option>
+          <option value="5">5</option>
+          <option value="7">7</option>
+        </select>
+        <p id="drive-history-status"></p>
+        <ul id="drive-history-list"></ul>
+      </section>
 
       <button id="drive-connect-button"></button>
       <button id="drive-login-prompt-button"></button>
@@ -302,6 +325,15 @@ function setupConfirmDialogMock() {
   }
   confirmDialogMock.mockReset();
   confirmDialogMock.mockResolvedValue(true);
+  mockListDriveSnapshotHistory.mockReset().mockResolvedValue({
+    items: [],
+    retention_limit: 5,
+    maintenance_pending: false,
+  });
+  mockUpdateDriveSnapshotHistoryRetention.mockReset().mockResolvedValue({
+    success: true,
+    retention_limit: 5,
+  });
 }
 
 function spyOnDriveClientDefaults() {

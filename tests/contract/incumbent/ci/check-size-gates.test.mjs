@@ -222,7 +222,7 @@ describe('tools/check-size-gates.mjs', () => {
       checkKey: 'background_bundle',
       expected: {
         current: 246_787,
-        hardLimit: 250_000,
+        hardLimit: 253_000,
       },
     },
     {

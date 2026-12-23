@@ -688,9 +688,12 @@ export async function downloadDriveSnapshot(versionId = null) {
     headers: { ...headers, 'Content-Type': 'application/json' },
   });
 
-  if (!versionId && res.status === 404) {
-    const err = new Error(DRIVE_SYNC_ERROR_CODES.NO_REMOTE_SNAPSHOT);
-    err.code = DRIVE_SYNC_ERROR_CODES.NO_REMOTE_SNAPSHOT;
+  if (res.status === 404) {
+    const errorCode = versionId
+      ? DRIVE_SYNC_ERROR_CODES.DRIVE_HISTORY_VERSION_NOT_FOUND
+      : DRIVE_SYNC_ERROR_CODES.NO_REMOTE_SNAPSHOT;
+    const err = new Error(errorCode);
+    err.code = errorCode;
     throw err;
   }
 

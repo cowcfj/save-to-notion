@@ -777,6 +777,8 @@ describe('Drive Client API', () => {
         await expect(
           listDriveSnapshotHistory({ limit: 10, pageToken: 'page-1' })
         ).resolves.toMatchObject({
+          retention_limit: 7,
+          maintenance_pending: false,
           next_page_token: 'next',
         });
         expect(mockFetch).toHaveBeenCalledWith(
@@ -802,11 +804,39 @@ describe('Drive Client API', () => {
         );
       });
 
+      it('maps a missing selected revision to the history not-found code', async () => {
+        mockFetch.mockResolvedValue({ ok: false, status: 404 });
+
+        await expect(downloadDriveSnapshot('revision-removed')).rejects.toMatchObject({
+          code: DRIVE_SYNC_ERROR_CODES.DRIVE_HISTORY_VERSION_NOT_FOUND,
+        });
+      });
+
       it.each([0, 11, 1.5])('rejects invalid retention limit %s', async retentionLimit => {
         await expect(updateDriveSnapshotHistoryRetention(retentionLimit)).rejects.toThrow(
           'Drive history retention must be between 1 and 10'
         );
         expect(mockFetch).not.toHaveBeenCalled();
+      });
+
+      it('sends a valid retention update request', async () => {
+        mockFetch.mockResolvedValue(mockJsonResponse({ success: true, retention_limit: 5 }));
+
+        await expect(updateDriveSnapshotHistoryRetention(5)).resolves.toMatchObject({
+          success: true,
+          retention_limit: 5,
+        });
+        expect(mockFetch).toHaveBeenCalledWith(
+          'https://test-server.example.com/v1/account/drive/snapshot/history-settings',
+          expect.objectContaining({
+            method: 'PUT',
+            headers: expect.objectContaining({
+              Authorization: 'Bearer test-token',
+              'Content-Type': 'application/json',
+            }),
+            body: JSON.stringify({ retention_limit: 5 }),
+          })
+        );
       });
     });
 

@@ -8,9 +8,6 @@ export function createTerserPlugin({
   mangleReserved,
 } = {}) {
   const compress = { drop_debugger: dropDebugger };
-  if (pureFuncs?.includes('console.info') && pureFuncs?.includes('console.debug')) {
-    compress.unsafe = true;
-  }
   if (dropConsole) compress.drop_console = true;
   if (passes) compress.passes = passes;
   if (pureFuncs) compress.pure_funcs = pureFuncs;
