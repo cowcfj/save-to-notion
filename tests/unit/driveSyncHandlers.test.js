@@ -3,6 +3,7 @@
  */
 
 import { vi } from 'vitest';
+import { DriveWriteCoordinator } from '../../scripts/background/services/DriveWriteCoordinator.js';
 
 const driveClientMockModule = {
   __esModule: true,
@@ -13,8 +14,8 @@ const driveClientMockModule = {
   updateDriveSyncRunMetadata: vi.fn(),
   setDriveFrequency: vi.fn(),
   clearDriveDirty: vi.fn(),
+  markDriveDirty: vi.fn(),
 };
-
 const driveSnapshotMockModule = {
   __esModule: true,
   buildUnifiedPageStateFromLocalStorage: vi.fn(),
@@ -56,6 +57,9 @@ beforeAll(async () => {
 
 describe('Drive Sync Handlers', () => {
   let handlers;
+  let historyRestoreHandler;
+  let driveWriteCoordinator;
+  let validSender;
   let mockSendMessage;
 
   beforeEach(() => {
@@ -64,7 +68,13 @@ describe('Drive Sync Handlers', () => {
     mockSendMessage = vi.fn().mockResolvedValue({});
     globalThis.chrome = {
       runtime: {
+        id: 'extension-id',
         sendMessage: mockSendMessage,
+      },
+      storage: {
+        local: {
+          set: vi.fn().mockResolvedValue(undefined),
+        },
       },
     };
     globalThis.Logger = {
@@ -94,6 +104,7 @@ describe('Drive Sync Handlers', () => {
     driveClient.clearDriveDirty.mockResolvedValue();
     driveClient.setDriveFrequency.mockResolvedValue();
     driveClient.ensureDriveSyncIdentity.mockResolvedValue('installation-123');
+    driveClient.markDriveDirty.mockResolvedValue();
     driveAlarmScheduler.setupDriveAlarm.mockResolvedValue();
     vi.spyOn(Logger, 'warn').mockImplementation(() => {});
     vi.spyOn(Logger, 'error').mockImplementation(() => {});
@@ -114,7 +125,11 @@ describe('Drive Sync Handlers', () => {
       removedKeys: ['c'],
     });
 
-    handlers = createDriveSyncHandlers();
+    driveWriteCoordinator = new DriveWriteCoordinator();
+    validSender = { id: 'extension-id' };
+    handlers = createDriveSyncHandlers({ driveWriteCoordinator });
+    historyRestoreHandler = handlers[RUNTIME_ACTIONS.DRIVE_SYNC_HISTORY_RESTORE];
+    expect(typeof historyRestoreHandler).toBe('function');
   });
 
   function expectDriveSyncStatusUpdateBroadcast() {
@@ -448,6 +463,144 @@ describe('Drive Sync Handlers', () => {
   describe('handler map boundaries', () => {
     it('should not expose DRIVE_SYNC_CONFLICT as a background request handler', () => {
       expect(handlers[RUNTIME_ACTIONS.DRIVE_SYNC_CONFLICT]).toBeUndefined();
+    });
+  });
+
+  describe('snapshot history restore', () => {
+    it('backs up dirty local state before applying the selected revision and keeps dirty', async () => {
+      driveClient.getDriveSyncMetadata.mockResolvedValue({
+        installationId: 'installation-123',
+        profileId: 'profile-123',
+        dirtyRevision: 8,
+        lastUploadedRevision: 7,
+      });
+      driveClient.getDriveSyncMetadata
+        .mockResolvedValueOnce({
+          installationId: 'installation-123',
+          profileId: 'profile-123',
+          dirtyRevision: 8,
+          lastUploadedRevision: 7,
+        })
+        .mockResolvedValueOnce({
+          installationId: 'installation-123',
+          profileId: 'profile-123',
+          dirtyRevision: 8,
+          lastUploadedRevision: 7,
+        })
+        .mockResolvedValueOnce({
+          installationId: 'installation-123',
+          profileId: 'profile-123',
+          dirtyRevision: 8,
+          lastUploadedRevision: 8,
+        })
+        .mockResolvedValueOnce({
+          installationId: 'installation-123',
+          profileId: 'profile-123',
+          dirtyRevision: 8,
+          lastUploadedRevision: 8,
+        });
+
+      const restoreHandler = historyRestoreHandler;
+      const result = await restoreHandler({ versionId: 'revision-1' }, validSender);
+
+      expect(result).toMatchObject({ success: true, remainsDirty: true });
+      expect(driveClient.uploadDriveSnapshot).toHaveBeenCalled();
+      expect(driveClient.downloadDriveSnapshot).toHaveBeenCalledWith('revision-1');
+      expect(driveSnapshot.applyDriveSnapshotToLocalStorage).toHaveBeenCalled();
+      expect(driveClient.markDriveDirty).toHaveBeenCalledTimes(1);
+      expect(chrome.storage.local.set).toHaveBeenCalledWith({
+        driveSyncNeedsManualReview: false,
+      });
+      expect(driveSnapshot.applyDriveSnapshotToLocalStorage).toHaveBeenCalledAfter(
+        driveClient.markDriveDirty
+      );
+      expect(chrome.storage.local.set).toHaveBeenCalledWith({
+        driveSyncNeedsManualReview: false,
+      });
+    });
+
+    it('does not download or apply a revision when the dirty protection backup fails', async () => {
+      driveClient.getDriveSyncMetadata.mockResolvedValue({
+        dirtyRevision: 8,
+        lastUploadedRevision: 7,
+      });
+      driveClient.uploadDriveSnapshot.mockResolvedValue({
+        success: false,
+        errorCode: DRIVE_SYNC_ERROR_CODES.REMOTE_SNAPSHOT_NEWER,
+        error: 'remote newer',
+      });
+
+      const result = await historyRestoreHandler(
+        {
+          versionId: 'revision-1',
+        },
+        validSender
+      );
+
+      expect(result).toMatchObject({
+        success: false,
+        errorCode: DRIVE_SYNC_ERROR_CODES.REMOTE_SNAPSHOT_NEWER,
+      });
+      expect(driveClient.downloadDriveSnapshot).not.toHaveBeenCalledWith('revision-1');
+      expect(driveSnapshot.applyDriveSnapshotToLocalStorage).not.toHaveBeenCalled();
+      expect(driveClient.markDriveDirty).not.toHaveBeenCalled();
+    });
+
+    it('rejects non-extension-page senders and invalid version ids', async () => {
+      const restoreHandler = historyRestoreHandler;
+      const rejected = await restoreHandler(
+        { versionId: 'revision-1' },
+        { id: 'other-extension', tab: { id: 1 }, url: 'https://example.com/' }
+      );
+      const invalidVersion = await restoreHandler({ versionId: '  ' }, validSender);
+
+      expect(rejected.success).toBe(false);
+      expect(invalidVersion.errorCode).toBe(DRIVE_SYNC_ERROR_CODES.DRIVE_HISTORY_VERSION_NOT_FOUND);
+      expect(driveClient.getDriveSyncMetadata).not.toHaveBeenCalled();
+    });
+
+    it('does not apply the snapshot when dirty marking fails', async () => {
+      driveClient.getDriveSyncMetadata.mockResolvedValue({
+        dirtyRevision: 0,
+        lastUploadedRevision: 0,
+      });
+      driveClient.downloadDriveSnapshot.mockResolvedValue({ payload: {} });
+      driveClient.markDriveDirty.mockRejectedValue(new Error('storage unavailable'));
+
+      const result = await historyRestoreHandler({ versionId: 'revision-1' }, validSender);
+
+      expect(result.success).toBe(false);
+      expect(driveSnapshot.applyDriveSnapshotToLocalStorage).not.toHaveBeenCalled();
+    });
+
+    it('serializes local writes until history download and restore finish', async () => {
+      let finishDownload;
+      driveClient.getDriveSyncMetadata.mockResolvedValue({
+        dirtyRevision: 0,
+        lastUploadedRevision: 0,
+      });
+      driveClient.downloadDriveSnapshot.mockReturnValue(
+        new Promise(resolve => {
+          finishDownload = resolve;
+        })
+      );
+
+      const restore = historyRestoreHandler({ versionId: 'revision-1' }, validSender);
+      await Promise.resolve();
+      let writeFinished = false;
+      const write = driveWriteCoordinator.runExclusive(async () => {
+        driveWriteCoordinator.noteWrite();
+        writeFinished = true;
+        return 'write';
+      });
+      await Promise.resolve();
+      expect(writeFinished).toBe(false);
+
+      finishDownload({ payload: {} });
+      await expect(restore).resolves.toMatchObject({ success: true, remainsDirty: true });
+      await expect(write).resolves.toBe('write');
+      expect(driveSnapshot.applyDriveSnapshotToLocalStorage).toHaveBeenCalledTimes(1);
+      expect(writeFinished).toBe(true);
     });
   });
 

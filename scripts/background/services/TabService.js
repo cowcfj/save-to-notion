@@ -285,6 +285,8 @@ class TabService {
     this.clearNotionStateWithRetry =
       deps.clearNotionStateWithRetry ?? createDefaultClearNotionStateWithRetry(this);
     this.setSavedPageData = deps.setSavedPageData;
+    this.driveWriteCoordinator = deps.driveWriteCoordinator;
+    this.onPageStateWrite = deps.onPageStateWrite;
 
     // 連續不存在保護：短時間窗內連續兩次 false 才清理。
     // Map metadata 讓暫時性 false negative 過期後重新視為第一次失敗。
@@ -493,7 +495,15 @@ class TabService {
       }
 
       const aliasKey = `${URL_ALIAS_PREFIX}${this.normalizeUrl(originalUrl)}`;
-      await chrome.storage.local.set({ [aliasKey]: normUrl });
+      const writeAlias = () => chrome.storage.local.set({ [aliasKey]: normUrl });
+      if (this.driveWriteCoordinator) {
+        await this.driveWriteCoordinator.runExclusive(async () => {
+          await writeAlias();
+          this.onPageStateWrite?.();
+        });
+      } else {
+        await writeAlias();
+      }
     } catch (error) {
       this.logger.warn?.('[TabService] url_alias 寫入或檢查失敗，將繼續後續狀態更新', {
         action: 'updateTabStatus',
@@ -1138,7 +1148,15 @@ class TabService {
       count: data.length,
     });
 
-    await chrome.storage.local.set({ [storageKey]: data });
+    const writeHighlights = () => chrome.storage.local.set({ [storageKey]: data });
+    if (this.driveWriteCoordinator) {
+      await this.driveWriteCoordinator.runExclusive(async () => {
+        await writeHighlights();
+        this.onPageStateWrite?.();
+      });
+    } else {
+      await writeHighlights();
+    }
 
     this.logger.success('[TabService] Legacy highlights migrated successfully', {
       action: 'injectRestoreScript',

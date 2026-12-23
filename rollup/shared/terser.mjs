@@ -15,6 +15,8 @@ export function createTerserPlugin({
   return terser({
     compress,
     ...(mangleReserved && { mangle: { reserved: mangleReserved } }),
+    module: true,
+    toplevel: true,
     format: { comments: false },
   });
 }

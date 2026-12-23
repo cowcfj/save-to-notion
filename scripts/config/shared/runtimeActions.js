@@ -570,6 +570,20 @@ const SAVE_ACTIONS = {
  */
 
 /**
+ * @typedef {object} DriveSyncHistoryRestoreRequest
+ * @property {'DRIVE_SYNC_HISTORY_RESTORE'} action
+ * @property {string} versionId
+ */
+
+/**
+ * @typedef {object} DriveSyncHistoryRestoreResponse
+ * @property {boolean} success
+ * @property {number} [writtenKeys]
+ * @property {string} [error]
+ * @property {string} [errorCode]
+ */
+
+/**
  * @typedef {object} OpenSidePanelRequest
  * @property {'OPEN_SIDE_PANEL'} action
  * @property {number} [tabId]
@@ -724,6 +738,7 @@ export { DEV_LOG_SINK, DEV_LOG_SINK_BATCH } from '../runtimeActions/diagnosticsA
  * @property {DriveSyncManualDownloadRequest['action']} DRIVE_SYNC_MANUAL_DOWNLOAD - Request: {@link DriveSyncManualDownloadRequest}; Response: {@link DriveSyncManualDownloadResponse}
  * @property {DriveSyncConflictRequest['action']} DRIVE_SYNC_CONFLICT - Request: {@link DriveSyncConflictRequest}; Response: {@link DriveSyncConflictResponse}
  * @property {DriveSyncScheduleUpdatedRequest['action']} DRIVE_SYNC_SCHEDULE_UPDATED - Request: {@link DriveSyncScheduleUpdatedRequest}; Response: {@link DriveSyncScheduleUpdatedResponse}
+ * @property {DriveSyncHistoryRestoreRequest['action']} DRIVE_SYNC_HISTORY_RESTORE - Request: {@link DriveSyncHistoryRestoreRequest}; Response: {@link DriveSyncHistoryRestoreResponse}
  * @property {OpenSidePanelRequest['action']} OPEN_SIDE_PANEL - Request: {@link OpenSidePanelRequest}; Response: {@link OpenSidePanelResponse}
  * @property {ExportDebugLogsRequest['action']} EXPORT_DEBUG_LOGS - Request: {@link ExportDebugLogsRequest}; Response: {@link ExportDebugLogsResponse}
  * @property {DevLogSinkRequest['action']} DEV_LOG_SINK - Request: {@link DevLogSinkRequest}; Response: {@link DevLogSinkResponse}

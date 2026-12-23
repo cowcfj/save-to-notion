@@ -34,7 +34,7 @@ export default {
     json(),
     !isDev &&
       createTerserPlugin({
-        passes: 2,
+        passes: 10,
         pureFuncs: ['console.debug', 'console.info'],
       }),
     createVisualizerPlugin('background-bundle', 'Background Bundle Analysis'),

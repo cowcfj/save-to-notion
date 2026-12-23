@@ -26,6 +26,7 @@ import {
   updateDriveSyncRunMetadata,
   setDriveFrequency,
   clearDriveDirty,
+  markDriveDirty,
 } from '../../auth/driveClient.js';
 import {
   buildUnifiedPageStateFromLocalStorage,
@@ -35,6 +36,7 @@ import {
 import { computeDriveSnapshotHash } from '../../sync/driveSnapshotHash.js';
 import { setupDriveAlarm } from './driveAlarmScheduler.js';
 import Logger from '../../utils/Logger.js';
+import { validateInternalRequest } from '../../utils/securityUtils.js';
 
 // =============================================================================
 // 廣播工具
@@ -258,6 +260,76 @@ async function handleManualDownload() {
   }
 }
 
+async function protectDirtyLocalState(metadata) {
+  if ((metadata.dirtyRevision ?? 0) <= (metadata.lastUploadedRevision ?? 0)) {
+    return { success: true };
+  }
+  const backup = await handleManualUpload({ force: false });
+  if (backup.success) {
+    return { success: true };
+  }
+  return {
+    success: false,
+    errorCode: backup.errorCode ?? DRIVE_SYNC_ERROR_CODES.RESTORE_REQUIRES_BACKUP,
+    error: backup.message ?? backup.error ?? 'Local protection backup failed',
+  };
+}
+
+async function applyRestoredHistorySnapshot(versionId) {
+  const remoteSnapshot = await downloadDriveSnapshot(versionId);
+  const apply = async () => {
+    const currentMetadata = await getDriveSyncMetadata();
+    if ((currentMetadata.dirtyRevision ?? 0) > (currentMetadata.lastUploadedRevision ?? 0)) {
+      return {
+        success: false,
+        errorCode: DRIVE_SYNC_ERROR_CODES.RESTORE_REQUIRES_BACKUP,
+        error: 'Local data changed after the protection backup completed',
+      };
+    }
+    await markDriveDirty();
+    const { writtenKeys, removedKeys } = await applyDriveSnapshotToLocalStorage(remoteSnapshot);
+    await chrome.storage.local.set({ driveSyncNeedsManualReview: false });
+    await broadcastDriveSyncUpdate(RUNTIME_ACTIONS.DRIVE_SYNC_STATUS_UPDATED);
+    return {
+      success: true,
+      writtenKeys: writtenKeys.length,
+      removedKeys: removedKeys.length,
+      remainsDirty: true,
+    };
+  };
+  return apply();
+}
+
+async function handleHistoryRestore(request = {}, sender) {
+  const validationError = validateInternalRequest(sender);
+  if (validationError) {
+    return validationError;
+  }
+
+  const versionId = request.versionId;
+  if (typeof versionId !== 'string' || versionId.trim() === '') {
+    return { success: false, errorCode: DRIVE_SYNC_ERROR_CODES.DRIVE_HISTORY_VERSION_NOT_FOUND };
+  }
+
+  const restore = async () => {
+    try {
+      const initialMetadata = await getDriveSyncMetadata();
+      const protection = await protectDirtyLocalState(initialMetadata);
+      if (!protection.success) {
+        return protection;
+      }
+      return await applyRestoredHistorySnapshot(versionId.trim());
+    } catch (error) {
+      return {
+        success: false,
+        errorCode: error?.code ?? DRIVE_SYNC_ERROR_CODES.DRIVE_HISTORY_UNAVAILABLE,
+        error: error instanceof Error ? error.message : String(error),
+      };
+    }
+  };
+  return restore();
+}
+
 // =============================================================================
 // Handler：排程更新
 // =============================================================================
@@ -299,12 +371,19 @@ async function handleScheduleUpdated(request) {
 /**
  * 建立 Drive Sync handlers map
  *
+ * @param {{ driveWriteCoordinator?: { runExclusive: Function } }} options
  * @returns {Record<string, Function>}
  */
-export function createDriveSyncHandlers() {
+export function createDriveSyncHandlers({ driveWriteCoordinator: coordinator = null } = {}) {
+  const runExclusive = operation =>
+    coordinator ? coordinator.runExclusive(operation) : operation();
+
   return {
-    [RUNTIME_ACTIONS.DRIVE_SYNC_MANUAL_UPLOAD]: handleManualUpload,
-    [RUNTIME_ACTIONS.DRIVE_SYNC_MANUAL_DOWNLOAD]: handleManualDownload,
+    [RUNTIME_ACTIONS.DRIVE_SYNC_MANUAL_UPLOAD]: request =>
+      runExclusive(() => handleManualUpload(request)),
+    [RUNTIME_ACTIONS.DRIVE_SYNC_MANUAL_DOWNLOAD]: () => runExclusive(() => handleManualDownload()),
     [RUNTIME_ACTIONS.DRIVE_SYNC_SCHEDULE_UPDATED]: handleScheduleUpdated,
+    [RUNTIME_ACTIONS.DRIVE_SYNC_HISTORY_RESTORE]: (request, sender) =>
+      runExclusive(() => handleHistoryRestore(request, sender)),
   };
 }
