@@ -1,5 +1,13 @@
 # 變更日誌 (CHANGELOG)
 
+## [2.84.0](https://github.com/cowcfj/save-to-notion/compare/v2.83.1...v2.84.0) (2026-12-23)
+
+
+### ✨ 新功能
+
+* add Google Drive snapshot history and restore ([#936](https://github.com/cowcfj/save-to-notion/issues/936)) ([c051ee1](https://github.com/cowcfj/save-to-notion/commit/c051ee1ceef81e5dbff3eb649f431c9eb40d0547))
+* clarify Google Drive auto-backup status ([#933](https://github.com/cowcfj/save-to-notion/issues/933)) ([3c6c339](https://github.com/cowcfj/save-to-notion/commit/3c6c3391d81c1894fe53bd60c68dfb8e04686b51))
+
 ## [2.83.1](https://github.com/cowcfj/save-to-notion/compare/v2.83.0...v2.83.1) (2026-12-21)
 
 
