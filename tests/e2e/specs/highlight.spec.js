@@ -76,6 +76,77 @@ const readToastWireState = async (serviceWorker, targetTabId) => {
   }, targetTabId);
 };
 
+const seedLocalHighlightAndResolveTabId = async ({ context, extensionId }) => {
+  const optionsPage = await context.newPage();
+  await optionsPage.goto(getOptionsPageUrl(extensionId));
+
+  const targetPage = await context.newPage();
+  await targetPage.goto(EXAMPLE_URL);
+  const rangeInfo = await targetPage.evaluate(() => {
+    document.body.innerHTML =
+      '<main><p id="e2e-highlight-target">Offline restore target text.</p></main>';
+    const textNode = document.querySelector('#e2e-highlight-target').firstChild;
+    const range = document.createRange();
+    range.setStart(textNode, 0);
+    range.setEnd(textNode, textNode.textContent.length);
+
+    const getNodePath = node => {
+      const steps = [];
+      let current = node;
+      while (current && current !== document.body) {
+        const parent = current.parentNode;
+        const siblings = Array.from(parent.childNodes).filter(
+          sibling => sibling.nodeType === current.nodeType && sibling.nodeName === current.nodeName
+        );
+        steps.unshift(
+          `${current.nodeType === Node.TEXT_NODE ? 'text' : current.nodeName.toLowerCase()}[${siblings.indexOf(current)}]`
+        );
+        current = parent;
+      }
+      return steps.join('/');
+    };
+
+    return {
+      startContainerPath: getNodePath(range.startContainer),
+      startOffset: range.startOffset,
+      endContainerPath: getNodePath(range.endContainer),
+      endOffset: range.endOffset,
+      prefix: '',
+      suffix: '',
+    };
+  });
+  const canonicalUrl = new URL(EXAMPLE_URL).toString();
+
+  const targetTabId = await optionsPage.evaluate(
+    async ({ url, savedRangeInfo }) => {
+      const pageState = {
+        url,
+        highlights: [
+          {
+            id: 'h1',
+            text: 'Offline restore target text.',
+            color: 'yellow',
+            timestamp: Date.now(),
+            rangeInfo: savedRangeInfo,
+          },
+        ],
+      };
+
+      await chrome.storage.local.set({
+        [`page_${url}`]: pageState,
+      });
+
+      const tabs = await chrome.tabs.query({});
+      const target = tabs.find(tab => tab.url?.includes('example.com'));
+      return target ? target.id : null;
+    },
+    { url: canonicalUrl, savedRangeInfo: rangeInfo }
+  );
+
+  await optionsPage.close();
+  return { targetPage, targetTabId };
+};
+
 test.describe('Highlighting Feature', () => {
   test('should inject highlighter script via direct Service Worker injection', async ({
     context,
@@ -103,5 +174,57 @@ test.describe('Highlighting Feature', () => {
     expect(toastWireResult.hasToast).toBe(true);
     expect(toastWireResult.toastShowIsFn).toBe(true);
     expect(toastWireResult.managerToastIsSameInstance).toBe(true);
+  });
+
+  test('should restore local highlights after an offline page reopen', async ({
+    context,
+    extensionId,
+  }) => {
+    const fixtureHtml =
+      '<!doctype html><html><body><main><p id="e2e-highlight-target">Offline restore target text.</p></main></body></html>';
+    await context.route(EXAMPLE_URL, route =>
+      route.fulfill({ contentType: 'text/html; charset=utf-8', body: fixtureHtml })
+    );
+
+    const { targetPage, targetTabId } = await seedLocalHighlightAndResolveTabId({
+      context,
+      extensionId,
+    });
+    expect(targetTabId).not.toBeNull();
+
+    const serviceWorker = await getServiceWorker(context);
+    await context.setOffline(true);
+    await targetPage.reload();
+    expect(await targetPage.evaluate(() => navigator.onLine)).toBe(false);
+    const injectionResult = await injectContentBundleAndShowToolbar(serviceWorker, targetTabId);
+
+    expect(injectionResult.success, `Injection failed: ${injectionResult.error}`).toBe(true);
+
+    let restored = null;
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      restored = await serviceWorker.evaluate(async tabId => {
+        const [result] = await chrome.scripting.executeScript({
+          target: { tabId },
+          func: () => ({
+            text: globalThis.HighlighterV2?.manager?.highlights?.get('h1')?.text,
+            highlightCount: globalThis.HighlighterV2?.manager?.highlights?.size ?? 0,
+            cssHighlightCount: globalThis.CSS?.highlights
+              ? Array.from(globalThis.CSS.highlights).filter(([, highlight]) => highlight.size > 0)
+                  .length
+              : 0,
+          }),
+        });
+        return result.result;
+      }, targetTabId);
+
+      if (restored.highlightCount === 1) {
+        break;
+      }
+      await new Promise(resolve => setTimeout(resolve, 500));
+    }
+
+    expect(restored.text).toBe('Offline restore target text.');
+    expect(restored.highlightCount).toBe(1);
+    expect(restored.cssHighlightCount).toBeGreaterThan(0);
   });
 });

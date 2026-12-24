@@ -446,4 +446,53 @@ describe('NotionService - Block Operations', () => {
       });
     });
   });
+
+  describe('createPage 自動批次添加', () => {
+    it('應以新頁面的 pageId append 超過 100 個 blocks，且保留局部失敗結果', async () => {
+      const pageId = 'created-page-id';
+      const appendError = new Error('Append rejected');
+      const client = {
+        pages: {
+          create: vi.fn().mockResolvedValue({
+            id: pageId,
+            url: `https://www.notion.so/${pageId}`,
+          }),
+        },
+        blocks: {
+          children: {
+            append: vi.fn().mockRejectedValue(appendError),
+          },
+        },
+      };
+
+      const allBlocks = Array.from({ length: NOTION_API.BLOCKS_PER_BATCH + 1 }, (_, index) =>
+        createMockNotionBlock(`block-${index}`)
+      );
+      const promise = service.createPage(
+        { properties: {}, children: allBlocks.slice(0, NOTION_API.BLOCKS_PER_BATCH) },
+        { autoBatch: true, allBlocks, client }
+      );
+      await vi.advanceTimersByTimeAsync(10_000);
+      const result = await promise;
+
+      expect(client.pages.create).toHaveBeenCalledTimes(1);
+      expect(client.blocks.children.append).toHaveBeenCalledWith({
+        block_id: pageId,
+        children: allBlocks.slice(NOTION_API.BLOCKS_PER_BATCH),
+      });
+      expect(result).toEqual(
+        expect.objectContaining({
+          success: true,
+          pageId,
+          appendResult: expect.objectContaining({
+            success: false,
+            addedCount: 0,
+            totalCount: 1,
+            error: expect.any(String),
+          }),
+        })
+      );
+      expect(result.appendResult.error).not.toBe(appendError.message);
+    });
+  });
 });

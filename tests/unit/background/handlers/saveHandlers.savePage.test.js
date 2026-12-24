@@ -54,6 +54,35 @@ describe('saveHandlers savePage', () => {
     );
   });
 
+  test('savePage: Notion page 建立成功但長文 append 局部失敗時仍保存 page identity', async () => {
+    const sendResponse = vi.fn();
+    context.mockServices.storageService.getSavedPageData.mockResolvedValue(null);
+    context.mockServices.notionService.createPage.mockResolvedValue({
+      success: true,
+      pageId: 'created-page-id',
+      url: 'https://notion.so/created-page-id',
+      appendResult: {
+        success: false,
+        addedCount: 100,
+        totalCount: 101,
+        error: 'UNKNOWN_ERROR',
+      },
+    });
+
+    await context.handlers.savePage({}, validSender, sendResponse);
+
+    expect(sendResponse).toHaveBeenCalledWith(
+      expect.objectContaining({ success: true, pageId: 'created-page-id' })
+    );
+    expect(context.mockServices.storageService.setSavedPageData).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        notionPageId: 'created-page-id',
+        notionUrl: 'https://notion.so/created-page-id',
+      })
+    );
+  });
+
   test('savePage: payload 帶 profileId 時應使用該 profile 的 Notion target', async () => {
     const sendResponse = vi.fn();
     context.mockServices.destinationProfileResolver.resolveProfileForSave.mockResolvedValue({
