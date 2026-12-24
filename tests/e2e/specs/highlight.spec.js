@@ -180,6 +180,12 @@ test.describe('Highlighting Feature', () => {
     context,
     extensionId,
   }) => {
+    const fixtureHtml =
+      '<!doctype html><html><body><main><p id="e2e-highlight-target">Offline restore target text.</p></main></body></html>';
+    await context.route(EXAMPLE_URL, route =>
+      route.fulfill({ contentType: 'text/html; charset=utf-8', body: fixtureHtml })
+    );
+
     const { targetPage, targetTabId } = await seedLocalHighlightAndResolveTabId({
       context,
       extensionId,
@@ -187,11 +193,9 @@ test.describe('Highlighting Feature', () => {
     expect(targetTabId).not.toBeNull();
 
     const serviceWorker = await getServiceWorker(context);
+    await context.setOffline(true);
     await targetPage.reload();
-    await targetPage.evaluate(() => {
-      document.body.innerHTML =
-        '<main><p id="e2e-highlight-target">Offline restore target text.</p></main>';
-    });
+    expect(await targetPage.evaluate(() => navigator.onLine)).toBe(false);
     const injectionResult = await injectContentBundleAndShowToolbar(serviceWorker, targetTabId);
 
     expect(injectionResult.success, `Injection failed: ${injectionResult.error}`).toBe(true);

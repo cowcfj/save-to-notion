@@ -61,7 +61,12 @@ describe('saveHandlers savePage', () => {
       success: true,
       pageId: 'created-page-id',
       url: 'https://notion.so/created-page-id',
-      appendResult: { success: false, failureCount: 1 },
+      appendResult: {
+        success: false,
+        addedCount: 100,
+        totalCount: 101,
+        error: 'UNKNOWN_ERROR',
+      },
     });
 
     await context.handlers.savePage({}, validSender, sendResponse);
