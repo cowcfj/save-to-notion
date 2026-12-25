@@ -31,6 +31,8 @@ import {
 } from './optionsBootstrapTestSetup.js';
 
 let initOptions;
+const confirmDisconnect = vi.fn();
+vi.doMock('../../../pages/options/confirmDialog.js', () => ({ confirmDialog: confirmDisconnect }));
 
 beforeAll(async () => {
   const optionsModule = await import('../../../pages/options/options.js');
@@ -140,6 +142,87 @@ describe('Destination profile options UI', () => {
     delete globalThis.chrome;
     BUILD_ENV.ENABLE_ACCOUNT = true;
     vi.clearAllMocks();
+  });
+
+  it.each([
+    ['取消', false, false],
+    ['失敗', true, false],
+    ['成功', true, true],
+  ])('解除託管連線：%s', async (_case, confirmed, success) => {
+    const profile = { id: 'default', name: 'Default', managedProfileId: 'managed-profile' };
+    const service = buildProfileManagerMock({
+      profiles: [profile],
+      getProfile: vi.fn().mockResolvedValue(profile),
+    });
+    await renderDestinationProfilesWithService(service);
+    confirmDisconnect.mockResolvedValueOnce(confirmed);
+    chrome.runtime.sendMessage.mockResolvedValueOnce({ success });
+    const button = document.querySelector('[data-action="disconnect-managed-notion"]');
+    expect(button).not.toBeNull();
+    button.click();
+    await flushAsyncClick();
+    const payload = { action: 'managed_notion_disconnect', profileId: 'managed-profile' };
+    if (confirmed) {
+      expect(chrome.runtime.sendMessage).toHaveBeenCalledWith(payload);
+    } else {
+      expect(chrome.runtime.sendMessage).not.toHaveBeenCalledWith(payload);
+    }
+    if (success) {
+      expect(service.updateProfile).toHaveBeenCalledWith('default', {
+        managedProfileId: null,
+        managedDisconnected: true,
+      });
+    } else {
+      expect(service.updateProfile).not.toHaveBeenCalled();
+    }
+  });
+
+  it('其他裝置已重連時只暫停本機舊目標並提供重新連接入口', async () => {
+    const profile = { id: 'default', name: 'Default', managedProfileId: 'old-profile' };
+    const service = buildProfileManagerMock({
+      profiles: [profile],
+      getProfile: vi.fn().mockResolvedValue(profile),
+      updateProfile: vi.fn(async (_id, patch) => Object.assign(profile, patch)),
+    });
+    await renderDestinationProfilesWithService(service);
+    confirmDisconnect.mockResolvedValueOnce(true);
+    chrome.runtime.sendMessage.mockResolvedValueOnce({
+      success: false,
+      errorCode: 'PROFILE_NOT_FOUND',
+    });
+    document.querySelector('[data-action="disconnect-managed-notion"]').click();
+    await flushAsyncClick();
+    expect(profile).toMatchObject({ managedProfileId: null, managedDisconnected: true });
+    expect(document.querySelector('[data-action="connect-managed-notion"]').textContent).toBe(
+      '重新連接託管 Notion'
+    );
+    expect(chrome.runtime.sendMessage).toHaveBeenCalledTimes(1);
+    expect(mockUiInstance.showStatus).not.toHaveBeenCalledWith(expect.any(String), 'success');
+  });
+
+  it('重新連接未取得有效 profile 時保留暫停狀態', async () => {
+    const profile = { id: 'default', name: 'Default', managedDisconnected: true };
+    const service = buildProfileManagerMock({ profiles: [profile] });
+    await renderDestinationProfilesWithService(service);
+    chrome.runtime.sendMessage.mockResolvedValueOnce({ success: true, profileId: ' ' });
+    const button = document.querySelector('[data-action="connect-managed-notion"]');
+    button.click();
+    await flushAsyncClick();
+    expect(service.updateProfile).not.toHaveBeenCalled();
+    expect(button.textContent).toBe('重新連接託管 Notion');
+  });
+
+  it('重新連接成功才啟用新託管目標', async () => {
+    const profile = { id: 'default', name: 'Default', managedDisconnected: true };
+    const service = buildProfileManagerMock({ profiles: [profile] });
+    await renderDestinationProfilesWithService(service);
+    chrome.runtime.sendMessage.mockResolvedValueOnce({ success: true, profileId: 'new-profile' });
+    document.querySelector('[data-action="connect-managed-notion"]').click();
+    await flushAsyncClick();
+    expect(service.updateProfile).toHaveBeenCalledWith('default', {
+      managedProfileId: 'new-profile',
+      managedDisconnected: false,
+    });
   });
 
   async function expectCreateProfileValidationFailure({

@@ -508,6 +508,32 @@ const SAVE_ACTIONS = {
  */
 
 /**
+ * @typedef {object} ManagedNotionSetupRequest
+ * @property {'managed_notion_setup'} action
+ */
+
+/**
+ * @typedef {object} ManagedNotionSetupResponse
+ * @property {boolean} success
+ * @property {string} [profileId]
+ * @property {string} [errorCode]
+ * @property {string} [error]
+ */
+
+/**
+ * @typedef {object} ManagedNotionDisconnectRequest
+ * @property {'managed_notion_disconnect'} action
+ * @property {string} profileId - Worker 登記的託管目標 ID
+ */
+
+/**
+ * @typedef {object} ManagedNotionDisconnectResponse
+ * @property {boolean} success
+ * @property {string} [errorCode]
+ * @property {string} [error]
+ */
+
+/**
  * @typedef {object} DriveSyncStatusUpdatedRequest
  * @property {'DRIVE_SYNC_STATUS_UPDATED'} action
  * @property {string | null} lastKnownRemoteUpdatedAt
@@ -733,6 +759,8 @@ export { DEV_LOG_SINK, DEV_LOG_SINK_BATCH } from '../runtimeActions/diagnosticsA
  * @property {RefreshOAuthTokenRequest['action']} REFRESH_OAUTH_TOKEN - Request: {@link RefreshOAuthTokenRequest}; Response: {@link RefreshOAuthTokenResponse}
  * @property {AccountSessionUpdatedRequest['action']} ACCOUNT_SESSION_UPDATED - Request: {@link AccountSessionUpdatedRequest}; Response: {@link AccountSessionUpdatedResponse}
  * @property {AccountSessionClearedRequest['action']} ACCOUNT_SESSION_CLEARED - Request: {@link AccountSessionClearedRequest}; Response: {@link AccountSessionClearedResponse}
+ * @property {ManagedNotionSetupRequest['action']} MANAGED_NOTION_SETUP - Request: {@link ManagedNotionSetupRequest}; Response: {@link ManagedNotionSetupResponse}
+ * @property {ManagedNotionDisconnectRequest['action']} MANAGED_NOTION_DISCONNECT - Request: {@link ManagedNotionDisconnectRequest}; Response: {@link ManagedNotionDisconnectResponse}
  * @property {DriveSyncStatusUpdatedRequest['action']} DRIVE_SYNC_STATUS_UPDATED - Request: {@link DriveSyncStatusUpdatedRequest}; Response: {@link DriveSyncStatusUpdatedResponse}
  * @property {DriveSyncManualUploadRequest['action']} DRIVE_SYNC_MANUAL_UPLOAD - Request: {@link DriveSyncManualUploadRequest}; Response: {@link DriveSyncManualUploadResponse}
  * @property {DriveSyncManualDownloadRequest['action']} DRIVE_SYNC_MANUAL_DOWNLOAD - Request: {@link DriveSyncManualDownloadRequest}; Response: {@link DriveSyncManualDownloadResponse}

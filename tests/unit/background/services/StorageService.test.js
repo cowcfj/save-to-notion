@@ -162,6 +162,32 @@ describe('StorageService - Core', () => {
   });
 
   describe('_buildPageObject', () => {
+    it('保留未完成的託管操作與 Worker 目標，不覆蓋先前成功儲存的頁面', () => {
+      const pending = { managedOperationId: 'op', managedOperationProfileId: 'server-profile' };
+      const notion = service._buildNotionField(pending, 100, {
+        pageId: 'old-page',
+        destinationProfileId: 'old-target',
+      });
+      expect(service._mapNotionToPublic(notion)).toMatchObject({
+        ...pending,
+        notionPageId: 'old-page',
+        destinationProfileId: 'old-target',
+      });
+    });
+
+    it('會保留 managed operation ID 供 response-loss retry 使用', () => {
+      const result = service._buildPageObject(
+        {
+          notionPageId: null,
+          managedOperationId: 'operation-123',
+        },
+        [],
+        'https://example.com/test'
+      );
+
+      expect(result.notion.managedOperationId).toBe('operation-123');
+    });
+
     it('升級舊資料時不會把 lastVerifiedAt: 0 轉成 null', () => {
       const savedData = { title: 'Test', notionPageId: 'page', lastVerifiedAt: 0, savedAt: 0 };
       const result = service._buildPageObject(savedData, [], 'https://example.com/test');

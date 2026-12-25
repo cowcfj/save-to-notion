@@ -40,14 +40,22 @@ function getPopupSessionStorage() {
  *   authMode?: string|null,
  *   hasOAuthToken?: boolean,
  *   hasManualApiKey?: boolean,
- *   missingReason?: 'missing_auth'|'missing_data_source'|'unknown'
+ *   missingReason?: 'missing_auth'|'missing_data_source'|'managed_disconnected'|'unknown'
  * }>}
  */
 export async function checkSettings() {
   try {
+    const activeProfile = await resolveSettingsProfile();
+    if (activeProfile?.managedDisconnected) {
+      return { valid: false, missingReason: 'managed_disconnected' };
+    }
+    if (activeProfile?.managedProfileId) {
+      return { valid: true, dataSourceId: activeProfile.notionDataSourceId };
+    }
     const { syncResult, localResult } = await readSettingsStorage();
     const authState = resolveSettingsAuthState(syncResult, localResult);
-    const dataSourceId = await resolveSettingsDataSourceId(syncResult, localResult);
+    const dataSourceId =
+      activeProfile?.notionDataSourceId || resolveLegacyDataSourceId(syncResult, localResult);
 
     await migratePopupDataSourceKeys(syncResult, localResult);
 
@@ -97,28 +105,14 @@ function resolveSettingsAuthState(syncResult, localResult) {
 }
 
 /**
- * 解析設置中的數據源 ID
+ * 取得目前保存目標，先區分託管與 direct 連線。
  *
- * @param {object} syncResult - 同步存儲讀取結果
- * @param {object} localResult - 本地存儲讀取結果
- * @returns {Promise<string|null>}
+ * @returns {Promise<object|null>}
  */
-async function resolveSettingsDataSourceId(syncResult, localResult) {
-  const activeProfileDataSourceId = await resolveActiveProfileDataSourceId();
-  const legacyDataSourceId = resolveLegacyDataSourceId(syncResult, localResult);
-  return activeProfileDataSourceId || legacyDataSourceId;
-}
-
-/**
- * 解析當前活動配置文件的數據源 ID
- *
- * @returns {Promise<string|null>}
- */
-async function resolveActiveProfileDataSourceId() {
+async function resolveSettingsProfile() {
   try {
     const service = new ProfileManager({ repository: new LocalDestinationProfileRepository() });
-    const activeProfile = await service.getActiveProfile();
-    return activeProfile?.notionDataSourceId || null;
+    return await service.getActiveProfile();
   } catch (error) {
     Logger.warn('checkSettings: failed to resolve active profile', {
       action: 'checkSettings',

@@ -254,6 +254,19 @@ describe('popupActions', () => {
   });
 
   describe('checkSettings', () => {
+    test.each([
+      [{ managedProfileId: 'server-profile' }, { valid: true }],
+      [{ managedDisconnected: true }, { valid: false, missingReason: 'managed_disconnected' }],
+    ])('託管目標 %o 不依賴 direct 憑證', async (managed, expected) => {
+      chrome.storage.local.get.mockResolvedValue({
+        destinationProfiles: [{ id: 'default', notionDataSourceId: 'parent', ...managed }],
+        destinationActiveProfileId: 'default',
+      });
+      chrome.storage.sync.get.mockResolvedValue({});
+      expect(await checkSettings()).toMatchObject(expected);
+      expect(chrome.storage.sync.get).not.toHaveBeenCalled();
+    });
+
     test('設置完整時應返回 valid: true', async () => {
       const mockSyncData = {
         notionApiKey: 'test-key',

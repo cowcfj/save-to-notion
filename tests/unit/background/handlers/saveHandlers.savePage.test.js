@@ -3,6 +3,11 @@
  */
 
 import { ERROR_MESSAGES } from '../../../../scripts/config/shared/messages.js';
+import { StorageService } from '../../../../scripts/background/services/StorageService.js';
+import {
+  createStorageServiceHarness,
+  mockStorageLookup,
+} from '../../../helpers/storageServiceTestHarness.js';
 import {
   createSaveHandlersTestContext,
   getActiveNotionToken,
@@ -52,6 +57,191 @@ describe('saveHandlers savePage', () => {
       'https://example.com',
       expect.objectContaining({ destinationProfileId: 'default' })
     );
+  });
+
+  function useManagedStorage() {
+    const { service, mockStorage } = createStorageServiceHarness(StorageService);
+    const stored = {};
+    mockStorageLookup(mockStorage, stored);
+    mockStorage.local.set.mockImplementation(async patch => Object.assign(stored, patch));
+    replaceSaveHandlers(context, { ...context.mockServices, storageService: service });
+    return service;
+  }
+
+  test('Popup 與 Rail 同時首次儲存同一託管頁面時只建立一個操作', async () => {
+    const service = useManagedStorage();
+    const services = context.mockServices;
+    services.destinationProfileResolver.resolveProfileForSave.mockResolvedValue(
+      buildDestinationProfile({ managedProfileId: 'same-target' })
+    );
+    services.notionProxyClient.save.mockResolvedValue({ outcome: 'outcome_unknown' });
+    const rail = { id: validSender.id, tab: { id: 1, url: 'https://example.com' } };
+    await Promise.all([
+      context.handlers.savePage({}, validSender, vi.fn()),
+      context.handlers.SAVE_PAGE_FROM_RAIL({}, rail, vi.fn()),
+    ]);
+    const ids = services.notionProxyClient.save.mock.calls.map(([payload]) => payload.operationId);
+    expect(ids).toHaveLength(2);
+    expect(new Set(ids).size).toBe(1);
+    expect(await service.getSavedPageData(rail.tab.url)).toMatchObject({
+      managedOperationId: ids[0],
+      managedOperationProfileId: 'same-target',
+    });
+  });
+
+  test('managed save 在 response lost 後重試會沿用同一個 operation ID', async () => {
+    getActiveNotionToken.mockResolvedValue({ token: null, mode: null });
+    const sendResponse = vi.fn();
+    const service = useManagedStorage();
+    const managedProfile = buildDestinationProfile({
+      id: 'managed-local-profile',
+      managedProfileId: 'managed-server-profile',
+    });
+    context.mockServices.destinationProfileResolver.resolveProfileForSave.mockResolvedValue(
+      managedProfile
+    );
+    context.mockServices.notionProxyClient.save
+      .mockRejectedValueOnce(new Error('response lost'))
+      .mockResolvedValueOnce({
+        outcome: 'completed',
+        page_id: 'managed-page-id',
+        url: 'https://notion.so/managed-page-id',
+      });
+
+    await context.handlers.savePage({}, validSender, sendResponse);
+    const pendingState = await service.getSavedPageData('https://example.com');
+    await context.handlers.savePage({}, validSender, sendResponse);
+
+    expect(getActiveNotionToken).not.toHaveBeenCalled();
+    const completed = await service.getSavedPageData('https://example.com');
+    expect(completed.notionPageId).toBe('managed-page-id');
+    expect(completed.managedOperationProfileId).toBeUndefined();
+    expect(pendingState.managedOperationId).toEqual(expect.any(String));
+    expect(context.mockServices.notionProxyClient.save).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        profileId: 'managed-server-profile',
+        operationId: pendingState.managedOperationId,
+      })
+    );
+    expect(context.mockServices.notionProxyClient.save).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        profileId: 'managed-server-profile',
+        operationId: pendingState.managedOperationId,
+      })
+    );
+  });
+
+  test.each([
+    ['partial', 'MANAGED_SAVE_PARTIAL'],
+    ['outcome_unknown', 'MANAGED_SAVE_UNKNOWN'],
+  ])('managed %s 有 page ID 仍不可宣告儲存完成', async (outcome, errorCode) => {
+    const service = useManagedStorage();
+    const services = context.mockServices;
+    services.destinationProfileResolver.resolveProfileForSave.mockResolvedValue(
+      buildDestinationProfile({ managedProfileId: 'managed' })
+    );
+    services.notionProxyClient.save.mockResolvedValueOnce({
+      outcome,
+      page_id: 'page-1',
+      url: 'https://notion.so/page-1',
+      next_block_index: 100,
+    });
+    const sendResponse = vi.fn();
+    await context.handlers.savePage({}, validSender, sendResponse);
+    expect(sendResponse).toHaveBeenCalledWith(
+      expect.objectContaining({
+        success: false,
+        errorCode,
+        pageId: 'page-1',
+        appendResult: { success: false, outcome, nextBlockIndex: 100 },
+      })
+    );
+    expect(await service.getSavedPageData('https://example.com')).toMatchObject({
+      notionPageId: null,
+      managedOperationProfileId: 'managed',
+    });
+  });
+
+  test('切換至託管目標後，未確認的操作保留原頁面歸屬並沿用託管操作 ID', async () => {
+    const service = useManagedStorage();
+    const services = context.mockServices;
+    services.destinationProfileResolver.resolveProfileForSave.mockResolvedValue(
+      buildDestinationProfile({ id: 'new-target', managedProfileId: 'server-profile' })
+    );
+    const saved = {
+      notionPageId: 'old-page',
+      destinationProfileId: 'old-target',
+      managedOperationId: 'pending-operation',
+      managedOperationProfileId: 'server-profile',
+    };
+    await service.setSavedPageData('https://example.com', saved);
+    services.notionProxyClient.save.mockRejectedValueOnce(new Error('response lost'));
+    await context.handlers.savePage({}, validSender, vi.fn());
+    expect(services.notionProxyClient.save).toHaveBeenCalledWith(
+      expect.objectContaining({ profileId: 'server-profile', operationId: 'pending-operation' })
+    );
+    expect(await service.getSavedPageData('https://example.com')).toMatchObject(saved);
+  });
+
+  test.each([
+    [{ managedDisconnected: true }, null, 'RECONNECT_REQUIRED'],
+    [
+      { managedProfileId: 'managed' },
+      { notionPageId: 'page', destinationProfileId: 'default' },
+      'MANAGED_UPDATE_UNSUPPORTED',
+    ],
+  ])('託管狀態 %o 不得降級到 direct token', async (profile, saved, errorCode) => {
+    const sendResponse = vi.fn();
+    const services = context.mockServices;
+    services.destinationProfileResolver.resolveProfileForSave.mockResolvedValue(
+      buildDestinationProfile({
+        id: 'default',
+        ...profile,
+      })
+    );
+    services.storageService.getSavedPageData.mockResolvedValue(saved);
+    await context.handlers.savePage({}, validSender, sendResponse);
+    expect(sendResponse).toHaveBeenCalledWith(
+      expect.objectContaining({ success: false, errorCode })
+    );
+    expect(getActiveNotionToken).not.toHaveBeenCalled();
+    expect(services.notionService.checkPageExists).not.toHaveBeenCalled();
+    expect(services.notionService.createPage).not.toHaveBeenCalled();
+    expect(services.notionProxyClient.save).not.toHaveBeenCalled();
+  });
+
+  test('SAVE_PAGE_FROM_RAIL: 已暫停的目標即使有舊設定也不可儲存', async () => {
+    const services = context.mockServices;
+    services.destinationProfileResolver.resolveProfileForSave.mockResolvedValue(
+      buildDestinationProfile({ managedDisconnected: true })
+    );
+    const sendResponse = vi.fn();
+    await context.handlers.SAVE_PAGE_FROM_RAIL(
+      {},
+      { id: 'mock-extension-id', tab: { id: 2, url: 'https://example.com' } },
+      sendResponse
+    );
+    expect(sendResponse).toHaveBeenCalledWith(
+      expect.objectContaining({ errorCode: 'RECONNECT_REQUIRED' })
+    );
+    expect(getActiveNotionToken).not.toHaveBeenCalled();
+    expect(services.pageContentService.extractContent).not.toHaveBeenCalled();
+  });
+
+  test('無法讀取目標時不應假設它是 direct 目標', async () => {
+    const services = context.mockServices;
+    services.destinationProfileResolver.resolveProfileForSave.mockRejectedValue(
+      new Error('storage unavailable')
+    );
+    const sendResponse = vi.fn();
+    await context.handlers.savePage({}, validSender, sendResponse);
+    expect(sendResponse).toHaveBeenCalledWith(
+      expect.objectContaining({ errorCode: 'UNKNOWN_DESTINATION_PROFILE_ERROR' })
+    );
+    expect(getActiveNotionToken).not.toHaveBeenCalled();
+    expect(services.pageContentService.extractContent).not.toHaveBeenCalled();
   });
 
   test('savePage: Notion page 建立成功但長文 append 局部失敗時仍保存 page identity', async () => {

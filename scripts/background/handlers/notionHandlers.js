@@ -15,6 +15,7 @@ import {
   refreshOAuthToken as refreshOAuthTokenCoordinator,
 } from '../../utils/notionAuth.js';
 import { ERROR_MESSAGES } from '../../config/messages/errorMessages.js';
+import { NotionProxyClient } from '../services/NotionProxyClient.js';
 
 const SEARCH_PARAM_FIELDS = ['query', 'filter', 'sort', 'page_size', 'start_cursor'];
 
@@ -77,7 +78,10 @@ async function handleSearchNotion({ request, sender, sendResponse, notionService
   }
 }
 
-export function createNotionHandlers({ notionService }) {
+export function createNotionHandlers({
+  notionService,
+  notionProxyClient = new NotionProxyClient(),
+}) {
   return {
     /**
      * 搜索 Notion 資源 (Database/Page)
@@ -113,6 +117,45 @@ export function createNotionHandlers({ notionService }) {
           success: false,
           token: null,
           error: ErrorHandler.formatUserMessage(safeMessage),
+        });
+      }
+    },
+
+    [RUNTIME_ACTIONS.MANAGED_NOTION_DISCONNECT]: async (request, sender, sendResponse) => {
+      const validationError = validateInternalRequest(sender);
+      if (validationError) {
+        sendResponse(validationError);
+        return;
+      }
+
+      try {
+        await notionProxyClient.disconnect(request?.profileId);
+        sendResponse({ success: true });
+      } catch (error) {
+        sendResponse({
+          success: false,
+          error: '無法解除託管連線，請稍後再試。',
+          errorCode: error?.code || 'MANAGED_NOTION_DISCONNECT_FAILED',
+        });
+      }
+    },
+
+    [RUNTIME_ACTIONS.MANAGED_NOTION_SETUP]: async (_request, sender, sendResponse) => {
+      const validationError = validateInternalRequest(sender);
+      if (validationError) {
+        sendResponse(validationError);
+        return;
+      }
+
+      try {
+        const result = await notionProxyClient.setupProfile();
+        sendResponse({ success: true, profileId: result.profile_id });
+      } catch (error) {
+        const safeMessage = sanitizeApiError(error, 'managed_notion_setup');
+        sendResponse({
+          success: false,
+          error: ErrorHandler.formatUserMessage(safeMessage),
+          errorCode: error?.code || 'MANAGED_NOTION_SETUP_FAILED',
         });
       }
     },

@@ -29,6 +29,7 @@
   },
   "actions": {
     "save": {
+      "$comment_managed_save": "savePage / SAVE_PAGE_FROM_RAIL / SAVE_PAGE_FROM_TOOLBAR: managed partial and outcome_unknown return success=false, errorCode=MANAGED_SAVE_PARTIAL or MANAGED_SAVE_UNKNOWN respectively; a pageId alone does not imply completion. OPERATION_CONTENT_CHANGED stops a mismatched resume without starting a new operation.",
       "savePage": {
         "description": "從 Popup 或 Side Panel 觸發頁面保存流程",
         "payload": {
@@ -299,6 +300,25 @@
       }
     },
     "auth": {
+      "managed_notion_setup": {
+        "description": "Options 透過 Background 完成託管 OAuth 並登記唯一保存目標",
+        "payload": {},
+        "response": {
+          "success": "boolean",
+          "profileId": "string (optional)",
+          "errorCode": "string (optional)",
+          "error": "string (optional)"
+        }
+      },
+      "managed_notion_disconnect": {
+        "description": "Options 確認後，Background 解除目前帳號與指定 Worker 目標的託管連線；PROFILE_NOT_FOUND 表示舊目標失效，僅暫停本機綁定",
+        "payload": { "profileId": "string" },
+        "response": {
+          "success": "boolean",
+          "errorCode": "string (optional)",
+          "error": "string (optional)"
+        }
+      },
       "searchNotion": {
         "description": "Options 頁面查詢 Notion data sources / pages",
         "payload": {
