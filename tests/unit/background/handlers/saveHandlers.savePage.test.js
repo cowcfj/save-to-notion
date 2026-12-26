@@ -4,6 +4,7 @@
 
 import { ERROR_MESSAGES } from '../../../../scripts/config/shared/messages.js';
 import { StorageService } from '../../../../scripts/background/services/StorageService.js';
+import { applyDriveSnapshotToLocalStorage } from '../../../../scripts/sync/driveSnapshot.js';
 import {
   createStorageServiceHarness,
   mockStorageLookup,
@@ -89,12 +90,15 @@ describe('saveHandlers savePage', () => {
     });
   });
 
-  test('managed save 在 response lost 後重試會沿用同一個 operation ID', async () => {
+  test.each([
+    ['直接重試', 'managed-local-profile', false],
+    ['還原舊 Drive 快照後重試', 'default', true],
+  ])('managed save 在 response lost 後%s會沿用同一個 operation ID', async (_, id, restore) => {
     getActiveNotionToken.mockResolvedValue({ token: null, mode: null });
     const sendResponse = vi.fn();
     const service = useManagedStorage();
     const managedProfile = buildDestinationProfile({
-      id: 'managed-local-profile',
+      id,
       managedProfileId: 'managed-server-profile',
     });
     context.mockServices.destinationProfileResolver.resolveProfileForSave.mockResolvedValue(
@@ -110,6 +114,21 @@ describe('saveHandlers savePage', () => {
 
     await context.handlers.savePage({}, validSender, sendResponse);
     const pendingState = await service.getSavedPageData('https://example.com');
+    if (restore) {
+      vi.stubGlobal('chrome', { ...globalThis.chrome, storage: service.storage });
+      try {
+        await applyDriveSnapshotToLocalStorage({
+          metadata: { updated_at: new Date().toISOString() },
+          payload: {
+            saved_states: [{ page_key: 'https://example.com/', notion_page_id: 'old-page' }],
+            highlights: [],
+            url_aliases: {},
+          },
+        });
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    }
     await context.handlers.savePage({}, validSender, sendResponse);
 
     expect(getActiveNotionToken).not.toHaveBeenCalled();
