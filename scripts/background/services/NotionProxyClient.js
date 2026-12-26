@@ -56,8 +56,9 @@ async function requestJson(path, options = {}) {
   if (!baseUrl || BUILD_ENV.ENABLE_ACCOUNT !== true) {
     throw new NotionProxyClientError('Managed Notion is disabled', 'PILOT_DISABLED');
   }
-  const url = new URL(path, baseUrl);
-  if (!url.href.startsWith(baseUrl)) {
+  const base = new URL(baseUrl);
+  const url = new URL(path, base);
+  if (!path.startsWith('/v1/account/notion/') || url.origin !== base.origin) {
     throw new NotionProxyClientError('Bad URL', 'INVALID_ENDPOINT');
   }
 
