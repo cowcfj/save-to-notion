@@ -1,5 +1,12 @@
 # 變更日誌 (CHANGELOG)
 
+## [2.85.0](https://github.com/cowcfj/save-to-notion/compare/v2.84.0...v2.85.0) (2026-12-26)
+
+
+### ✨ 新功能
+
+* **notion:** add account-bound managed OAuth and resumable saves ([#939](https://github.com/cowcfj/save-to-notion/issues/939)) ([a7785c3](https://github.com/cowcfj/save-to-notion/commit/a7785c3ed2ae735c2b6ea201b06b8ddb39b0a9bd))
+
 ## [2.84.0](https://github.com/cowcfj/save-to-notion/compare/v2.83.1...v2.84.0) (2026-12-23)
 
 
