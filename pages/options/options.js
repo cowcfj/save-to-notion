@@ -2,6 +2,7 @@
 import { applyStaticOptionMessages } from './staticOptionMessages.js';
 import { setupDebugLogExport } from './debugLogExportUI.js';
 import { initAccountUI, renderAccountUI } from './accountUI.js';
+import { confirmDialog } from './confirmDialog.js';
 export { applyStaticOptionMessages } from './staticOptionMessages.js';
 
 import {
@@ -21,6 +22,7 @@ import { BUILD_ENV } from '../../scripts/config/env/index.js';
 import { UI_MESSAGES, ERROR_MESSAGES } from '../../scripts/config/shared/messages.js';
 import { UI_ICONS } from '../../scripts/config/shared/ui.js';
 import { RUNTIME_ACTIONS } from '../../scripts/config/shared/runtimeActions.js';
+import { getAccountProfile } from '../../scripts/auth/accountSession.js';
 import { injectIcons } from '../../scripts/utils/uiUtils.js';
 import Logger from '../../scripts/utils/Logger.js';
 
@@ -40,6 +42,8 @@ const DESTINATION_PROFILE_ACTIONS = {
   CANCEL_NAME: 'cancel-name',
   SAVE_NAME: 'save-name',
   DELETE: 'delete',
+  CONNECT_MANAGED_NOTION: 'connect-managed-notion',
+  DISCONNECT_MANAGED_NOTION: 'disconnect-managed-notion',
 };
 const DESTINATION_TARGET_FIELD_SELECTORS = {
   ID: '#database-id',
@@ -740,6 +744,24 @@ async function initDestinationProfilesUI(ui) {
       return actions;
     }
 
+    if (profile.managedProfileId) {
+      actions.append(
+        createDestinationActionButton({
+          action: DESTINATION_PROFILE_ACTIONS.DISCONNECT_MANAGED_NOTION,
+          profileId: profile.id,
+          text: '解除託管連線',
+          className: 'btn-danger',
+        })
+      );
+    } else if (profile.managedDisconnected || BUILD_ENV.ENABLE_ACCOUNT) {
+      actions.append(
+        createDestinationActionButton({
+          action: DESTINATION_PROFILE_ACTIONS.CONNECT_MANAGED_NOTION,
+          profileId: profile.id,
+          text: profile.managedDisconnected ? '重新連接託管 Notion' : '連接託管 Notion',
+        })
+      );
+    }
     actions.append(
       createDestinationActionButton({
         action: DESTINATION_PROFILE_ACTIONS.RENAME,
@@ -748,7 +770,7 @@ async function initDestinationProfilesUI(ui) {
       })
     );
 
-    if (canDeleteProfile) {
+    if (canDeleteProfile && !profile.managedProfileId) {
       actions.append(
         createDestinationActionButton({
           action: DESTINATION_PROFILE_ACTIONS.DELETE,
@@ -935,6 +957,84 @@ async function initDestinationProfilesUI(ui) {
     [DESTINATION_PROFILE_ACTIONS.CANCEL_NAME]: cancelDestinationProfileNameEdit,
     [DESTINATION_PROFILE_ACTIONS.SAVE_NAME]: saveDestinationProfileName,
     [DESTINATION_PROFILE_ACTIONS.DELETE]: deleteDestinationProfile,
+    [DESTINATION_PROFILE_ACTIONS.CONNECT_MANAGED_NOTION]: async profileId => {
+      const response = await chrome.runtime.sendMessage({
+        action: RUNTIME_ACTIONS.MANAGED_NOTION_SETUP,
+      });
+      if (
+        !response?.success ||
+        typeof response.profileId !== 'string' ||
+        !response.profileId.trim() ||
+        typeof response.accountUserId !== 'string' ||
+        !response.accountUserId.trim()
+      ) {
+        ui.showStatus('未能連接託管 Notion，請確認已登入並獲邀參與試點。', 'error');
+        return;
+      }
+      const accountProfile = await getAccountProfile();
+      if (!accountProfile?.userId || accountProfile.userId !== response.accountUserId) {
+        ui.showStatus('無法確認目前登入帳號，請重新登入後再連接託管 Notion。', 'error');
+        return;
+      }
+      try {
+        await service.updateProfile(profileId, {
+          managedProfileId: response.profileId,
+          managedAccountUserId: response.accountUserId,
+          managedDisconnected: false,
+        });
+      } catch (storageError) {
+        ui.showStatus('未能確認本機綁定，請以原帳號重新連接託管 Notion。', 'error');
+        Logger.warn('託管連線成功但本機綁定失敗', {
+          action: 'managedNotionSetupStorageFailure',
+          error: sanitizeApiError(storageError, 'managedNotionSetupStorageFailure'),
+        });
+        return;
+      }
+      ui.showStatus('已連接託管 Notion', 'success');
+      await renderDestinationProfiles();
+    },
+    [DESTINATION_PROFILE_ACTIONS.DISCONNECT_MANAGED_NOTION]: async profileId => {
+      const profile = await service.getProfile(profileId);
+      if (!profile.managedProfileId) {
+        await renderDestinationProfiles();
+        return;
+      }
+      const confirmed = await confirmDialog({
+        title: '解除託管連線？',
+        message:
+          '將刪除本帳號在伺服器上的 Notion 憑證與託管儲存紀錄，所有裝置都需要重新連接。已建立的 Notion 頁面會保留，Notion 端的授權不會撤銷。',
+        confirmLabel: '解除託管連線',
+        danger: true,
+      });
+      if (!confirmed) {
+        return;
+      }
+      const response = await chrome.runtime.sendMessage({
+        action: RUNTIME_ACTIONS.MANAGED_NOTION_DISCONNECT,
+        profileId: profile.managedProfileId,
+      });
+      const staleProfile = response?.errorCode === 'PROFILE_NOT_FOUND';
+      if (!response?.success && !staleProfile) {
+        ui.showStatus('未能確認解除託管連線，請重新整理後再試。', 'error');
+        return;
+      }
+      const currentProfile = await service.getProfile(profileId);
+      if (currentProfile.managedProfileId !== profile.managedProfileId) {
+        await renderDestinationProfiles();
+        return;
+      }
+      await service.updateProfile(profileId, {
+        managedProfileId: null,
+        managedAccountUserId: null,
+        managedDisconnected: true,
+      });
+      if (staleProfile) {
+        ui.showStatus('託管連線已變更。此裝置已暫停儲存，請重新連接託管 Notion。', 'error');
+      } else {
+        ui.showStatus('已解除託管連線，此保存目標已暫停。', 'success');
+      }
+      await renderDestinationProfiles();
+    },
   };
 
   list.addEventListener('click', async event => {
@@ -947,7 +1047,12 @@ async function initDestinationProfilesUI(ui) {
       const action = button.dataset.action;
       const handler = destinationProfileActionHandlers[action];
       if (handler) {
-        await handler(profileId);
+        button.disabled = true;
+        try {
+          await handler(profileId);
+        } finally {
+          button.disabled = false;
+        }
       }
     } catch (error) {
       const safeError = sanitizeApiError(error, 'destinationProfileAction');

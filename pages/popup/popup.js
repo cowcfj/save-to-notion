@@ -68,6 +68,9 @@ async function initAccountSection(elements) {
 }
 
 function resolveMissingSettingsMessage(settings) {
+  if (settings.missingReason === 'managed_disconnected') {
+    return '此保存目標已暫停，請到設定重新連接託管 Notion。';
+  }
   if (settings.missingReason === 'missing_data_source') {
     return ERROR_MESSAGES.USER_MESSAGES.SETUP_MISSING_DATA_SOURCE;
   }

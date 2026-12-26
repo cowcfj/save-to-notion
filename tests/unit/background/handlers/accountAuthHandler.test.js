@@ -99,6 +99,12 @@ describe('accountAuthHandler', () => {
 
   test.each([
     {
+      name: '託管 Notion ticket 不應透過帳號登入頁處理',
+      changeInfo: {
+        url: 'https://worker.test/v1/account/callback-bridge?managed_ticket=synthetic&ext_id=ext_id_123',
+      },
+    },
+    {
       name: 'ext_id 與目前 extension 不一致時不應攔截',
       changeInfo: {
         url: 'https://worker.test/v1/account/callback-bridge?account_ticket=ticket_123&ext_id=other_ext_id',

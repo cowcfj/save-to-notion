@@ -113,6 +113,10 @@ const PATTERNS = {
   VALIDATION_ERROR: USER_MESSAGES.API_VALIDATION_FAILED,
   IMAGE_VALIDATION_ERROR: '圖片驗證失敗 (Notion API 拒絕)。如有需要，請導出偵錯日誌以查看詳情。',
   HIGHLIGHT_SECTION_DELETE_INCOMPLETE: '標註同步未完成，請稍後再試',
+  MANAGED_SAVE_PARTIAL: 'Notion 頁面僅儲存了部分內容，請稍後重試以續傳。',
+  MANAGED_SAVE_UNKNOWN: '無法確認儲存結果，請先到 Notion 檢查頁面。',
+  MANAGED_UPDATE_UNSUPPORTED: '託管試點暫不支援更新已儲存的頁面。',
+  OPERATION_CONTENT_CHANGED: '網頁內容已變更，已停止續傳。請到 Notion 確認已儲存的部分。',
   MIGRATION_BATCH_DELETE_PARTIAL_FAILURE: '部分標註數據刪除失敗，請稍後再試',
   NOTIONHQ_CLIENT_RESPONSE_ERROR: 'Notion API 請求失敗，請稍後再試',
 

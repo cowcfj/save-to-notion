@@ -28,6 +28,7 @@ import { ERROR_MESSAGES } from '../../config/messages/errorMessages.js';
 import { RUNTIME_ACTIONS } from '../../config/shared/runtimeActions.js';
 import { SAVE_STATUS_KINDS, createSaveStatusResponse } from '../../config/shared/saveStatus.js';
 import { isRestrictedInjectionUrl } from '../services/InjectionService.js';
+import { NotionProxyClient } from '../services/NotionProxyClient.js';
 import { resolveSaveStatus } from '../services/SaveStatusCoordinator.js';
 import {
   AccountGatedDestinationEntitlementProvider,
@@ -360,7 +361,7 @@ function logDeletionCleanupUrlFallback(fallbackUrl, error) {
   Logger.warn('重新解析刪除清理 URL 失敗，回退至既有路徑', {
     action: 'checkPageStatus',
     operation: 'resolveDeletionCleanupUrl',
-    url: sanitizeUrlForLogging(fallbackUrl),
+    hasFallbackUrl: Boolean(fallbackUrl),
     error,
   });
 }
@@ -379,7 +380,7 @@ function sendRestrictedPageResponse(pageUrl, sendResponse, options = {}) {
   if (options.log) {
     Logger.warn('受限頁面無法保存', {
       action: 'savePage',
-      url: sanitizeUrlForLogging(pageUrl),
+      hasPageUrl: Boolean(pageUrl),
       result: 'blocked',
       reason: 'restricted_url',
     });
@@ -458,7 +459,7 @@ function logInvalidContentExtraction(activeTab, validation) {
     hasBlocks: validation.hasBlocks,
     blocksCount: validation.blocksCount,
     extractionError: validation.extractionError,
-    url: sanitizeUrlForLogging(activeTab.url),
+    hasPageUrl: Boolean(activeTab.url),
   });
 }
 
@@ -533,6 +534,41 @@ function applyExistingPageSuccessStatus(result, savedData, extra) {
   );
 }
 
+function reserveManagedOperation(savedData, destinationProfile) {
+  if (!shouldCreatePageForDestination(savedData, destinationProfile)) {
+    return null;
+  }
+  const { managedOperationProfileId, managedOperationId, notionPageId, destinationProfileId } =
+    savedData ?? {};
+  const sameTarget = managedOperationProfileId
+    ? managedOperationProfileId === destinationProfile.managedProfileId
+    : !notionPageId && destinationProfileId === destinationProfile.id;
+  return {
+    managedOperationId: (sameTarget && managedOperationId) || crypto.randomUUID(),
+    managedOperationProfileId: destinationProfile.managedProfileId,
+    ...(!notionPageId && { destinationProfileId: destinationProfile.id }),
+  };
+}
+
+function buildManagedCreateResult(proxyResult, operationId) {
+  const { outcome, page_id: pageId, url, next_block_index: nextBlockIndex } = proxyResult ?? {};
+  const identity = { pageId, url, operationId };
+  if (outcome === 'completed' && pageId) {
+    return { ...identity, success: true };
+  }
+  const partial = outcome === 'partial';
+  return {
+    ...identity,
+    success: false,
+    appendResult: {
+      success: false,
+      outcome: partial ? 'partial' : 'outcome_unknown',
+      nextBlockIndex,
+    },
+    errorCode: partial ? 'MANAGED_SAVE_PARTIAL' : 'MANAGED_SAVE_UNKNOWN',
+  };
+}
+
 async function loadHighlightContentStyle() {
   try {
     const syncConfig = await chrome.storage.sync.get({
@@ -566,6 +602,7 @@ export function createSaveHandlers(services) {
     pageContentService,
     tabService,
     migrationService, // Added MigrationService
+    notionProxyClient = new NotionProxyClient(),
   } = services;
   const destinationProfileResolver = resolveDestinationProfileResolver(services);
 
@@ -577,8 +614,6 @@ export function createSaveHandlers(services) {
       'createSaveHandlers requires tabService.confirmRemotePageMissing and resetRemotePageMissingState functions'
     );
   }
-
-  const NOTION_CONFIG_KEYS = ['notionApiKey', ...DATA_SOURCE_KEYS];
 
   /**
    * 連續不存在確認：false/false 才允許清理
@@ -621,59 +656,7 @@ export function createSaveHandlers(services) {
     return Boolean(tabId && tabUrl && typeof tabService.resolveTabUrl === 'function');
   }
 
-  /**
-   * 載入並驗證 Notion 必要設定
-   *
-   * @param {Function} sendResponse - 回應函數
-   * @returns {Promise<object|null>} 配置對象或 null
-   */
-  async function _loadAndValidateNotionConfig(sendResponse) {
-    const config = await storageService.getConfig(NOTION_CONFIG_KEYS);
-    const { token: apiKey } = await getActiveNotionToken();
-
-    if (!apiKey) {
-      sendResponse({
-        success: false,
-        error: ErrorHandler.formatUserMessage(ERROR_MESSAGES.TECHNICAL.MISSING_API_KEY),
-      });
-      return null;
-    }
-
-    const dataSourceId = config.notionDataSourceId || config.notionDatabaseId;
-    if (!dataSourceId) {
-      sendResponse({
-        success: false,
-        error: ErrorHandler.formatUserMessage(ERROR_MESSAGES.TECHNICAL.MISSING_DATA_SOURCE),
-      });
-      return null;
-    }
-
-    // 正規化至二元語意：'page' | 'database'
-    // 其餘所有值（含 'data_source'、無效值）一律回退為 'database'
-    const rawDataSourceType = config.notionDataSourceType;
-    const dataSourceType = rawDataSourceType === 'page' ? 'page' : 'database';
-    return { config, dataSourceId, dataSourceType, apiKey };
-  }
-
-  async function _loadNotionConfigForDestinationProfile(sendResponse) {
-    const config = await storageService.getConfig(NOTION_CONFIG_KEYS);
-    const { token: apiKey } = await getActiveNotionToken();
-
-    if (!apiKey) {
-      sendResponse({
-        success: false,
-        error: ErrorHandler.formatUserMessage(ERROR_MESSAGES.TECHNICAL.MISSING_API_KEY),
-      });
-      return null;
-    }
-
-    const dataSourceId = config.notionDataSourceId || config.notionDatabaseId || null;
-    const rawDataSourceType = config.notionDataSourceType;
-    const dataSourceType = rawDataSourceType === 'page' ? 'page' : 'database';
-    return { config, dataSourceId, dataSourceType, apiKey };
-  }
-
-  async function resolveDestinationProfile(request, sendResponse, configData) {
+  async function resolveDestinationProfile(request, sendResponse, config) {
     if (!destinationProfileResolver) {
       sendResponse({
         success: false,
@@ -685,16 +668,18 @@ export function createSaveHandlers(services) {
     try {
       return await destinationProfileResolver.resolveProfileForSave(request?.profileId);
     } catch (error) {
-      if (!request?.profileId && configData?.dataSourceId) {
+      const errorCode = getDestinationProfileErrorCode(error);
+      const legacyId = config.notionDataSourceId || config.notionDatabaseId;
+      // 尚未建立任何目標時，沿用 direct 初次設定的提示順序（憑證、保存目標）。
+      if (!request?.profileId && errorCode === 'DESTINATION_PROFILE_NOT_CONFIGURED') {
         return {
-          id: 'default',
+          id: DEFAULT_PROFILE_ID,
           name: '預設',
-          notionDataSourceId: configData.dataSourceId,
-          notionDataSourceType: configData.dataSourceType,
+          notionDataSourceId: legacyId,
+          notionDataSourceType: config.notionDataSourceType === 'page' ? 'page' : 'database',
         };
       }
 
-      const errorCode = getDestinationProfileErrorCode(error);
       const safeError = sanitizeApiError(error, 'resolveDestinationProfile');
       Logger.warn('解析保存目的地失敗', {
         action: 'resolveDestinationProfile',
@@ -715,11 +700,10 @@ export function createSaveHandlers(services) {
    *
    * @param {object} sender - 請求發送者
    * @param {Function} sendResponse - 回應函數
-   * @param {{requireDataSource?: boolean}} [options] - 是否要求 legacy data source 設定
+   * @param {object} request - 保存請求
    * @returns {Promise<object|null>} 配置對象或 null
    */
-  async function validateRequestAndGetConfig(sender, sendResponse, options = {}) {
-    const { requireDataSource = true } = options;
+  async function validateRequestAndGetConfig(sender, sendResponse, request) {
     const validationError = validateInternalRequest(sender);
     if (validationError) {
       logInvalidSavePageRequest(sender, validationError);
@@ -734,18 +718,50 @@ export function createSaveHandlers(services) {
       return null;
     }
 
-    const configData = await loadSaveConfig(sendResponse, requireDataSource);
-    if (!configData) {
-      return null;
-    }
-
-    return { ...configData, activeTab };
+    return loadSaveConfig(activeTab, request, sendResponse);
   }
 
-  async function loadSaveConfig(sendResponse, requireDataSource) {
-    return requireDataSource
-      ? await _loadAndValidateNotionConfig(sendResponse)
-      : await _loadNotionConfigForDestinationProfile(sendResponse);
+  async function loadSaveConfig(activeTab, request, sendResponse) {
+    const config = await storageService.getConfig(DATA_SOURCE_KEYS);
+    const destinationProfile = await resolveDestinationProfile(request, sendResponse, config);
+    if (!destinationProfile) {
+      return null;
+    }
+    if (destinationProfile.managedDisconnected) {
+      sendResponse({
+        success: false,
+        errorCode: 'RECONNECT_REQUIRED',
+        error: '此保存目標已暫停，請到設定重新連接託管 Notion。',
+      });
+      return null;
+    }
+    // 先判定目標，避免讀取或刷新不屬於託管連線的 direct 憑證。
+    if (destinationProfile.managedProfileId) {
+      return { activeTab, destinationProfile };
+    }
+    const { token: apiKey } = await getActiveNotionToken();
+    if (!apiKey) {
+      sendResponse({
+        success: false,
+        error: ErrorHandler.formatUserMessage(ERROR_MESSAGES.TECHNICAL.MISSING_API_KEY),
+      });
+      return null;
+    }
+    if (!destinationProfile.notionDataSourceId) {
+      sendResponse({
+        success: false,
+        errorCode: 'DESTINATION_PROFILE_NOT_CONFIGURED',
+        error: DESTINATION_PROFILE_ERRORS.DESTINATION_PROFILE_NOT_CONFIGURED.message,
+      });
+      return null;
+    }
+    return {
+      activeTab,
+      destinationProfile,
+      apiKey,
+      dataSourceId: destinationProfile.notionDataSourceId,
+      dataSourceType: destinationProfile.notionDataSourceType,
+    };
   }
 
   /**
@@ -755,17 +771,14 @@ export function createSaveHandlers(services) {
    *
    * @param {object} sender - 請求發送者
    * @param {Function} sendResponse - 回應函數
-   * @param {{requireDataSource?: boolean}} [options] - 是否要求 legacy data source 設定
    * @param {string} [actionName] - 動作名稱，預設為 'SAVE_PAGE_FROM_RAIL'
    * @returns {Promise<object|null>} 配置對象或 null
    */
   async function _validateContentScriptSaveRequestAndGetConfig(
     sender,
     sendResponse,
-    options = {},
     actionName = 'SAVE_PAGE_FROM_RAIL'
   ) {
-    const { requireDataSource = true } = options;
     // Content Script 安全性驗證
     const validationError = validateContentScriptRequest(sender);
     if (validationError) {
@@ -784,12 +797,7 @@ export function createSaveHandlers(services) {
       return null;
     }
 
-    const configData = await loadSaveConfig(sendResponse, requireDataSource);
-    if (!configData) {
-      return null;
-    }
-
-    return { ...configData, activeTab };
+    return loadSaveConfig(activeTab, {}, sendResponse);
   }
 
   /**
@@ -868,7 +876,41 @@ export function createSaveHandlers(services) {
       savedAt: Date.now(),
       lastVerifiedAt: Date.now(),
       destinationProfileId: destinationProfile?.id ?? null,
+      ...(result.operationId ? { managedOperationId: result.operationId } : {}),
     });
+  }
+
+  async function performManagedCreatePage({ params, destinationProfile, contentResult, normUrl }) {
+    const { originalUrl, activeTabId } = params;
+    // Popup 和 Rail 可能同時擷取完畢；在 canonical URL 鎖內分配 ID，鎖外才發請求。
+    const pending = await storageService.setSavedPageData(normUrl, current =>
+      reserveManagedOperation(current ?? params.savedData, destinationProfile)
+    );
+    if (!pending) {
+      return { success: false, errorCode: 'MANAGED_UPDATE_UNSUPPORTED' };
+    }
+    const operationId = pending.managedOperationId;
+    const proxyResult = await notionProxyClient.save({
+      profileId: destinationProfile.managedProfileId,
+      operationId,
+      title: contentResult.title,
+      sourceUrl: normUrl,
+      blocks: contentResult.blocks,
+    });
+    const managedResult = buildManagedCreateResult(proxyResult, operationId);
+    if (managedResult.success) {
+      await persistCreatedPage({
+        normUrl,
+        contentResult,
+        result: managedResult,
+        destinationProfile,
+      });
+      await recordUrlAlias(originalUrl, normUrl);
+      await removeStaleOriginalSavedData(originalUrl, normUrl, managedResult.pageId);
+      applyCreatedPageSuccessStatus(managedResult, params);
+      sendPageSaveHint(activeTabId, managedResult.success);
+    }
+    return managedResult;
   }
 
   async function recordUrlAlias(originalUrl, normUrl) {
@@ -910,6 +952,23 @@ export function createSaveHandlers(services) {
    */
   async function performCreatePage(params) {
     const { normUrl, originalUrl, contentResult, apiKey, activeTabId, destinationProfile } = params;
+
+    if (destinationProfile?.managedProfileId) {
+      try {
+        return await performManagedCreatePage({
+          params,
+          destinationProfile,
+          contentResult,
+          normUrl,
+        });
+      } catch (error) {
+        return {
+          success: false,
+          error: error instanceof Error ? error.message : 'Managed Notion save failed',
+          errorCode: error?.code || 'MANAGED_NOTION_SAVE_FAILED',
+        };
+      }
+    }
 
     const buildOptions = buildCreatePageOptions(params);
     const { pageData } = notionService.buildPageData(buildOptions);
@@ -1044,7 +1103,7 @@ export function createSaveHandlers(services) {
     const { normUrl, resolvedUrl } = params;
     Logger.log('Notion 頁面已被刪除，正在清理本地狀態並重新創建', {
       action: 'recreatePage',
-      url: sanitizeUrlForLogging(normUrl),
+      hasNormalizedUrl: Boolean(normUrl),
     });
 
     // 只清理頁面 metadata（notionPageId 等），保留本地標註
@@ -1058,7 +1117,7 @@ export function createSaveHandlers(services) {
       Logger.warn('重建前清理略過：本地 notion 綁定已變更，取消本次重建', {
         action: 'recreatePage',
         operation: 'clearNotionStateWithCanonicalPath',
-        url: sanitizeUrlForLogging(normUrl),
+        hasNormalizedUrl: Boolean(normUrl),
         reason: clearResult.reason,
         result: 'cleanup_skipped',
       });
@@ -1071,7 +1130,7 @@ export function createSaveHandlers(services) {
       Logger.error('重建頁面前清除本地 Notion 狀態失敗，改以內部自癒處理', {
         action: 'recreatePage',
         operation: 'clearNotionStateWithCanonicalPath',
-        url: sanitizeUrlForLogging(normUrl),
+        hasNormalizedUrl: Boolean(normUrl),
         attempts: clearResult.attempts,
         error: clearResult.error,
       });
@@ -1145,8 +1204,7 @@ export function createSaveHandlers(services) {
     const { savedData, apiKey, sendResponse, destinationProfile } = params;
 
     if (shouldCreatePageForDestination(savedData, destinationProfile)) {
-      const nextSavedData = savedData?.notionPageId ? null : savedData;
-      await _handleNewPageCreation({ ...params, savedData: nextSavedData });
+      await _handleNewPageCreation(params);
       return;
     }
 
@@ -1198,6 +1256,17 @@ export function createSaveHandlers(services) {
     const { dataSourceId, dataSourceType, apiKey, destinationProfile } = configData;
 
     const { savedData, normUrl, originalUrl, resolvedUrl } = await resolvePageData(activeTab);
+    if (
+      destinationProfile.managedProfileId &&
+      !shouldCreatePageForDestination(savedData, destinationProfile)
+    ) {
+      sendResponse({
+        success: false,
+        errorCode: 'MANAGED_UPDATE_UNSUPPORTED',
+        error: ERROR_MESSAGES.PATTERNS.MANAGED_UPDATE_UNSUPPORTED,
+      });
+      return;
+    }
 
     const extractionData = await extractPageContent(activeTab, sendResponse);
     if (!extractionData) {
@@ -1235,28 +1304,13 @@ export function createSaveHandlers(services) {
       const configData = await _validateContentScriptSaveRequestAndGetConfig(
         sender,
         sendResponse,
-        { requireDataSource: false },
         actionName
       );
       if (!configData) {
         return;
       }
 
-      const destinationProfile = await resolveDestinationProfile({}, sendResponse, configData);
-      if (!destinationProfile) {
-        return;
-      }
-
-      await _runSaveFlow(
-        configData.activeTab,
-        {
-          ...configData,
-          destinationProfile,
-          dataSourceId: destinationProfile.notionDataSourceId,
-          dataSourceType: destinationProfile.notionDataSourceType,
-        },
-        sendResponse
-      );
+      await _runSaveFlow(configData.activeTab, configData, sendResponse);
     } catch (error) {
       Logger.error(logMessage, {
         action: actionName,
@@ -1278,32 +1332,12 @@ export function createSaveHandlers(services) {
      */
     [RUNTIME_ACTIONS.SAVE_PAGE]: async (request, sender, sendResponse) => {
       try {
-        const configData = await validateRequestAndGetConfig(sender, sendResponse, {
-          requireDataSource: false,
-        });
+        const configData = await validateRequestAndGetConfig(sender, sendResponse, request);
         if (!configData) {
           return;
         }
 
-        const destinationProfile = await resolveDestinationProfile(
-          request,
-          sendResponse,
-          configData
-        );
-        if (!destinationProfile) {
-          return;
-        }
-
-        await _runSaveFlow(
-          configData.activeTab,
-          {
-            ...configData,
-            destinationProfile,
-            dataSourceId: destinationProfile.notionDataSourceId,
-            dataSourceType: destinationProfile.notionDataSourceType,
-          },
-          sendResponse
-        );
+        await _runSaveFlow(configData.activeTab, configData, sendResponse);
       } catch (error) {
         Logger.error('保存頁面時發生未預期錯誤', {
           action: 'savePage',
@@ -1456,7 +1490,7 @@ export function createSaveHandlers(services) {
         if (request.forceRefresh) {
           Logger.log('強制刷新頁面狀態', {
             action: 'checkPageStatus',
-            url: sanitizeUrlForLogging(normUrl),
+            hasNormalizedUrl: Boolean(normUrl),
             migrated: migratedFromOldKey,
           });
         }

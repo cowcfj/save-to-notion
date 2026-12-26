@@ -110,6 +110,9 @@ export function normalizeProfile(profile, index = 0) {
     color: resolveProfileColor(profile, index),
     notionDataSourceId,
     notionDataSourceType: normalizeDataSourceType(profile.notionDataSourceType),
+    managedProfileId: pickNonEmptyString(profile.managedProfileId) || null,
+    managedAccountUserId: pickNonEmptyString(profile.managedAccountUserId) || null,
+    managedDisconnected: profile.managedDisconnected === true,
     createdAt: timestamp,
     updatedAt: Number.isFinite(profile.updatedAt) ? profile.updatedAt : timestamp,
   };

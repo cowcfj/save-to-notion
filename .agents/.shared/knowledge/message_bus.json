@@ -29,6 +29,7 @@
   },
   "actions": {
     "save": {
+      "$comment_managed_save": "savePage / SAVE_PAGE_FROM_RAIL / SAVE_PAGE_FROM_TOOLBAR: managed partial and outcome_unknown return success=false, errorCode=MANAGED_SAVE_PARTIAL or MANAGED_SAVE_UNKNOWN respectively; a pageId alone does not imply completion. OPERATION_CONTENT_CHANGED stops a mismatched resume without starting a new operation.",
       "savePage": {
         "description": "從 Popup 或 Side Panel 觸發頁面保存流程",
         "payload": {
@@ -48,6 +49,17 @@
           "title": "string (optional)",
           "destinationProfileId": "string (optional)",
           "destinationProfileName": "string (optional)",
+          "operationId": "string (optional)",
+          "appendResult": {
+            "type": "object",
+            "fields": {
+              "success": "boolean",
+              "outcome": "\"partial\" | \"outcome_unknown\"",
+              "nextBlockIndex": "number (optional)",
+              "errorCode": "string (optional)"
+            },
+            "notes": "Managed save continuation identity and progress; returned only when a managed save is incomplete."
+          },
           "errorCode": "string (optional)",
           "$comment_errorCode": "programmatic key aligned with ERROR_MESSAGES.PATTERNS; see docs/adr/0007-error-code-envelope.md",
           "error": "string (optional)",
@@ -71,6 +83,17 @@
           "title": "string (optional)",
           "destinationProfileId": "string (optional)",
           "destinationProfileName": "string (optional)",
+          "operationId": "string (optional)",
+          "appendResult": {
+            "type": "object",
+            "fields": {
+              "success": "boolean",
+              "outcome": "\"partial\" | \"outcome_unknown\"",
+              "nextBlockIndex": "number (optional)",
+              "errorCode": "string (optional)"
+            },
+            "notes": "Managed save continuation identity and progress; returned only when a managed save is incomplete."
+          },
           "errorCode": "string (optional)",
           "$comment_errorCode": "programmatic key aligned with ERROR_MESSAGES.PATTERNS; see docs/adr/0007-error-code-envelope.md",
           "error": "string (optional)",
@@ -94,6 +117,17 @@
           "title": "string (optional)",
           "destinationProfileId": "string (optional)",
           "destinationProfileName": "string (optional)",
+          "operationId": "string (optional)",
+          "appendResult": {
+            "type": "object",
+            "fields": {
+              "success": "boolean",
+              "outcome": "\"partial\" | \"outcome_unknown\"",
+              "nextBlockIndex": "number (optional)",
+              "errorCode": "string (optional)"
+            },
+            "notes": "Managed save continuation identity and progress; returned only when a managed save is incomplete."
+          },
           "errorCode": "string (optional)",
           "$comment_errorCode": "programmatic key aligned with ERROR_MESSAGES.PATTERNS; see docs/adr/0007-error-code-envelope.md",
           "error": "string (optional)",
@@ -299,6 +333,26 @@
       }
     },
     "auth": {
+      "managed_notion_setup": {
+        "description": "Options 透過 Background 原子完成託管 OAuth 與唯一保存目標登記",
+        "payload": {},
+        "response": {
+          "success": "boolean",
+          "profileId": "string (optional)",
+          "accountUserId": "string (optional; authenticated Worker owner returned on success)",
+          "errorCode": "\"PILOT_DISABLED\" | \"MISSING_AUTH\" | \"OAUTH_CANCELLED\" | \"OAUTH_IDENTITY_UNAVAILABLE\" | \"OAUTH_CALLBACK_INVALID\" | \"OAUTH_COMPLETION_INVALID\" | \"PROFILE_ID_INVALID\" | \"PROFILE_OWNER_INVALID\" | \"PROFILE_OWNER_MISMATCH\" | \"NETWORK_ERROR\" | \"TIMEOUT\" | string (optional)",
+          "error": "string (optional)"
+        }
+      },
+      "managed_notion_disconnect": {
+        "description": "Options 確認後，Background 解除目前帳號與指定 Worker 目標的託管連線；PROFILE_NOT_FOUND 表示舊目標失效，僅暫停本機綁定",
+        "payload": { "profileId": "string" },
+        "response": {
+          "success": "boolean",
+          "errorCode": "\"PROFILE_NOT_FOUND\" | \"MISSING_AUTH\" | \"PILOT_DISABLED\" | \"DISCONNECT_UNCONFIRMED\" | \"NETWORK_ERROR\" | \"TIMEOUT\" | string (optional)",
+          "error": "string (optional)"
+        }
+      },
       "searchNotion": {
         "description": "Options 頁面查詢 Notion data sources / pages",
         "payload": {
