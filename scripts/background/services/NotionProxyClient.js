@@ -3,6 +3,14 @@ import { BUILD_ENV } from '../../config/env/index.js';
 import { buildAccountAuthHeaders } from '../../auth/accountSession.js';
 
 const REQUEST_TIMEOUT_MS = 15_000;
+const { NOTION_CONNECTION, NOTION_SAVE, NOTION_OAUTH_START, NOTION_OAUTH_COMPLETE_PROFILE } =
+  ACCOUNT_API;
+const MANAGED_PATHS = new Set([
+  NOTION_CONNECTION,
+  NOTION_SAVE,
+  NOTION_OAUTH_START,
+  NOTION_OAUTH_COMPLETE_PROFILE,
+]);
 
 export class NotionProxyClientError extends Error {
   constructor(message, code, status = 0) {
@@ -13,15 +21,22 @@ export class NotionProxyClientError extends Error {
   }
 }
 
-function getBaseUrl() {
-  if (typeof BUILD_ENV.OAUTH_SERVER_URL !== 'string') {
-    return '';
+function getEndpoint(path, query) {
+  const baseUrl = BUILD_ENV.OAUTH_SERVER_URL;
+  if (typeof baseUrl !== 'string' || !baseUrl || BUILD_ENV.ENABLE_ACCOUNT !== true) {
+    throw new NotionProxyClientError('Managed Notion is disabled', 'PILOT_DISABLED');
   }
-  let endIndex = BUILD_ENV.OAUTH_SERVER_URL.length;
-  while (endIndex > 0 && BUILD_ENV.OAUTH_SERVER_URL[endIndex - 1] === '/') {
-    endIndex -= 1;
+  const endpoint = new URL(baseUrl);
+  if (endpoint.search || endpoint.hash || !MANAGED_PATHS.has(path)) {
+    throw new NotionProxyClientError('Bad URL', 'INVALID_ENDPOINT');
   }
-  return BUILD_ENV.OAUTH_SERVER_URL.slice(0, endIndex);
+  let prefix = endpoint.pathname;
+  while (prefix.endsWith('/')) {
+    prefix = prefix.slice(0, -1);
+  }
+  endpoint.pathname = prefix + path;
+  endpoint.search = new URLSearchParams(query).toString();
+  return endpoint;
 }
 
 function toProxyError(error) {
@@ -51,17 +66,8 @@ async function readProxyResponse(response) {
   );
 }
 
-async function requestJson(path, options = {}) {
-  const baseUrl = getBaseUrl();
-  if (!baseUrl || BUILD_ENV.ENABLE_ACCOUNT !== true) {
-    throw new NotionProxyClientError('Managed Notion is disabled', 'PILOT_DISABLED');
-  }
-  const base = new URL(baseUrl);
-  const url = new URL(path, base);
-  if (!path.startsWith('/v1/account/notion/') || url.origin !== base.origin) {
-    throw new NotionProxyClientError('Bad URL', 'INVALID_ENDPOINT');
-  }
-
+async function requestJson(path, { query, ...options } = {}) {
+  const endpoint = getEndpoint(path, query);
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
@@ -69,9 +75,10 @@ async function requestJson(path, options = {}) {
     if (!headers.Authorization) {
       throw new NotionProxyClientError('請先登入帳號。', 'UNAUTHORIZED');
     }
-    const response = await fetch(url, {
+    const response = await fetch(endpoint, {
       ...options,
       cache: 'no-store',
+      redirect: 'error',
       signal: controller.signal,
       headers: {
         Accept: 'application/json',
@@ -132,15 +139,17 @@ async function getManagedOAuthTicket(startResult, extensionRuntime, identity) {
 
 export class NotionProxyClient {
   async getConnection() {
-    return requestJson(ACCOUNT_API.NOTION_CONNECTION);
+    return requestJson(NOTION_CONNECTION);
   }
 
   async disconnect(profileId) {
     if (typeof profileId !== 'string' || !profileId.trim() || profileId.length > 100) {
       throw new NotionProxyClientError('Invalid managed profile', 'INVALID_PROFILE');
     }
-    const path = `${ACCOUNT_API.NOTION_CONNECTION}?profile_id=${encodeURIComponent(profileId)}`;
-    const result = await requestJson(path, { method: 'DELETE' });
+    const result = await requestJson(NOTION_CONNECTION, {
+      method: 'DELETE',
+      query: { profile_id: profileId },
+    });
     if (result?.connected !== false) {
       throw new NotionProxyClientError(
         'Managed disconnect was not confirmed',
@@ -151,7 +160,7 @@ export class NotionProxyClient {
   }
 
   async save({ profileId, operationId, title, sourceUrl, blocks }) {
-    return requestJson(ACCOUNT_API.NOTION_SAVE, {
+    return requestJson(NOTION_SAVE, {
       method: 'POST',
       body: JSON.stringify({ profileId, operationId, title, sourceUrl, blocks }),
     });
@@ -167,13 +176,13 @@ export class NotionProxyClient {
       );
     }
 
-    const startPath = `${ACCOUNT_API.NOTION_OAUTH_START}?ext_id=${encodeURIComponent(extensionRuntime.id)}`;
-    const startResult = await requestJson(startPath);
+    const startResult = await requestJson(NOTION_OAUTH_START, {
+      query: { ext_id: extensionRuntime.id },
+    });
     const ticket = await getManagedOAuthTicket(startResult, extensionRuntime, identity);
-    const result = await requestJson(ACCOUNT_API.NOTION_OAUTH_COMPLETE_PROFILE, {
+    return requestJson(NOTION_OAUTH_COMPLETE_PROFILE, {
       method: 'POST',
       body: JSON.stringify({ ticket }),
     });
-    return result;
   }
 }

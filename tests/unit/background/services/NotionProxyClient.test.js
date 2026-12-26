@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NotionProxyClient } from '../../../../scripts/background/services/NotionProxyClient.js';
 import { buildAccountAuthHeaders } from '../../../../scripts/auth/accountSession.js';
+import { BUILD_ENV } from '../../../../scripts/config/env/index.js';
 
 vi.mock('../../../../scripts/config/env/index.js', () => ({
   BUILD_ENV: { ENABLE_ACCOUNT: true, OAUTH_SERVER_URL: 'https://worker.example.test/' },
@@ -27,6 +28,8 @@ describe('NotionProxyClient', () => {
   });
 
   afterEach(() => {
+    BUILD_ENV.OAUTH_SERVER_URL = 'https://worker.example.test/';
+    BUILD_ENV.ENABLE_ACCOUNT = true;
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
@@ -68,13 +71,38 @@ describe('NotionProxyClient', () => {
 
   it('keeps a hostile profile identifier inside the configured Worker origin', async () => {
     provider.mockResolvedValueOnce(Response.json({ connected: false }));
-    await client.disconnect('https://attacker.example/path');
+    const profileId = 'https://attacker.example/path?x=1&profile_id=other#fragment';
+    await client.disconnect(profileId);
     const [requestUrl] = provider.mock.calls[0];
-    expect(new URL(requestUrl.toString()).origin).toBe('https://worker.example.test');
-    expect(new URL(requestUrl.toString()).searchParams.get('profile_id')).toBe(
-      'https://attacker.example/path'
+    expect(requestUrl.origin).toBe('https://worker.example.test');
+    expect(requestUrl.pathname).toBe('/v1/account/notion/connection');
+    expect([...requestUrl.searchParams]).toEqual([['profile_id', profileId]]);
+    expect(requestUrl.hash).toBe('');
+  });
+
+  it('keeps managed requests under the configured Worker path prefix', async () => {
+    BUILD_ENV.OAUTH_SERVER_URL = 'https://worker.example.test/proxy///';
+    provider.mockResolvedValueOnce(Response.json({ connected: true }));
+    await client.getConnection();
+    expect(provider.mock.calls[0][0].href).toBe(
+      'https://worker.example.test/proxy/v1/account/notion/connection'
     );
   });
+
+  it.each(['?debug=1', '#callback'])('rejects Worker settings containing %s', async suffix => {
+    BUILD_ENV.OAUTH_SERVER_URL = `https://worker.example.test/${suffix}`;
+    await expect(client.getConnection()).rejects.toMatchObject({ code: 'INVALID_ENDPOINT' });
+    expect(provider).not.toHaveBeenCalled();
+  });
+
+  it.each([{ ENABLE_ACCOUNT: false }, { OAUTH_SERVER_URL: '' }, { OAUTH_SERVER_URL: undefined }])(
+    'does not contact a disabled Worker: %o',
+    async settings => {
+      Object.assign(BUILD_ENV, settings);
+      await expect(client.getConnection()).rejects.toMatchObject({ code: 'PILOT_DISABLED' });
+      expect(provider).not.toHaveBeenCalled();
+    }
+  );
 
   it('limits disconnect to the registered profile and requires connected: false from the Worker', async () => {
     provider.mockResolvedValueOnce(Response.json({ connected: false }));
@@ -84,6 +112,7 @@ describe('NotionProxyClient', () => {
       expect.objectContaining({
         method: 'DELETE',
         cache: 'no-store',
+        redirect: 'error',
         headers: expect.objectContaining({ Authorization: 'Bearer synthetic-session' }),
       })
     );
