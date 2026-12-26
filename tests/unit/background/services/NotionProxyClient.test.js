@@ -42,6 +42,22 @@ describe('NotionProxyClient', () => {
     expect(provider).not.toHaveBeenCalled();
   });
 
+  it('sends page data only in the body of the managed save POST', async () => {
+    const page = {
+      profileId: 'profile',
+      operationId: 'op',
+      title: 'Test page',
+      sourceUrl: 'https://source.example.test/article?mode=read#section',
+      blocks: [],
+    };
+    provider.mockResolvedValueOnce(Response.json({ pageId: 'saved' }));
+    await client.save(page);
+    expect(provider).toHaveBeenCalledWith(
+      new URL(`${base}/save`),
+      expect.objectContaining({ method: 'POST', body: JSON.stringify(page), redirect: 'error' })
+    );
+  });
+
   it('reports a timeout when a save stalls after headers without repeating the write', async () => {
     vi.useFakeTimers();
     provider.mockImplementationOnce(async (_url, { signal }) => ({
@@ -92,6 +108,14 @@ describe('NotionProxyClient', () => {
   it.each(['?debug=1', '#callback'])('rejects Worker settings containing %s', async suffix => {
     BUILD_ENV.OAUTH_SERVER_URL = `https://worker.example.test/${suffix}`;
     await expect(client.getConnection()).rejects.toMatchObject({ code: 'INVALID_ENDPOINT' });
+    expect(provider).not.toHaveBeenCalled();
+  });
+
+  it('rejects a non-HTTP Worker URL before requesting account authorization', async () => {
+    BUILD_ENV.OAUTH_SERVER_URL = 'file:///proxy';
+    buildAccountAuthHeaders.mockClear();
+    await expect(client.getConnection()).rejects.toMatchObject({ code: 'INVALID_ENDPOINT' });
+    expect(buildAccountAuthHeaders).not.toHaveBeenCalled();
     expect(provider).not.toHaveBeenCalled();
   });
 

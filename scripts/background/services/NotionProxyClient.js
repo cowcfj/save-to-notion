@@ -3,14 +3,6 @@ import { BUILD_ENV } from '../../config/env/index.js';
 import { buildAccountAuthHeaders } from '../../auth/accountSession.js';
 
 const REQUEST_TIMEOUT_MS = 15_000;
-const { NOTION_CONNECTION, NOTION_SAVE, NOTION_OAUTH_START, NOTION_OAUTH_COMPLETE_PROFILE } =
-  ACCOUNT_API;
-const MANAGED_PATHS = new Set([
-  NOTION_CONNECTION,
-  NOTION_SAVE,
-  NOTION_OAUTH_START,
-  NOTION_OAUTH_COMPLETE_PROFILE,
-]);
 
 export class NotionProxyClientError extends Error {
   constructor(message, code, status = 0) {
@@ -21,21 +13,15 @@ export class NotionProxyClientError extends Error {
   }
 }
 
-function getEndpoint(path, query) {
+function getWorkerUrl() {
   const baseUrl = BUILD_ENV.OAUTH_SERVER_URL;
   if (typeof baseUrl !== 'string' || !baseUrl || BUILD_ENV.ENABLE_ACCOUNT !== true) {
     throw new NotionProxyClientError('Managed Notion is disabled', 'PILOT_DISABLED');
   }
   const endpoint = new URL(baseUrl);
-  if (endpoint.search || endpoint.hash || !MANAGED_PATHS.has(path)) {
+  if (endpoint.search || endpoint.hash || !['https:', 'http:'].includes(endpoint.protocol)) {
     throw new NotionProxyClientError('Bad URL', 'INVALID_ENDPOINT');
   }
-  let prefix = endpoint.pathname;
-  while (prefix.endsWith('/')) {
-    prefix = prefix.slice(0, -1);
-  }
-  endpoint.pathname = prefix + path;
-  endpoint.search = new URLSearchParams(query).toString();
   return endpoint;
 }
 
@@ -66,33 +52,49 @@ async function readProxyResponse(response) {
   );
 }
 
-async function requestJson(path, { query, ...options } = {}) {
-  const endpoint = getEndpoint(path, query);
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-  try {
-    const headers = await buildAccountAuthHeaders();
-    if (!headers.Authorization) {
-      throw new NotionProxyClientError('請先登入帳號。', 'UNAUTHORIZED');
+// 路由與方法只在模組初始化時綁定，執行時的資料只能進入 query 或 JSON body。
+function managedRoute(path, method = 'GET') {
+  return async ({ query, body } = {}) => {
+    const endpoint = getWorkerUrl();
+    let prefix = endpoint.pathname;
+    while (prefix.endsWith('/')) {
+      prefix = prefix.slice(0, -1);
     }
-    const response = await fetch(endpoint, {
-      ...options,
-      cache: 'no-store',
-      redirect: 'error',
-      signal: controller.signal,
-      headers: {
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-        ...headers,
-      },
-    });
-    return await readProxyResponse(response);
-  } catch (error) {
-    throw toProxyError(error);
-  } finally {
-    clearTimeout(timeoutId);
-  }
+    endpoint.pathname = prefix + path;
+    endpoint.search = new URLSearchParams(query).toString();
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    try {
+      const headers = await buildAccountAuthHeaders();
+      if (!headers.Authorization) {
+        throw new NotionProxyClientError('請先登入帳號。', 'UNAUTHORIZED');
+      }
+      const response = await fetch(endpoint, {
+        method,
+        body: JSON.stringify(body),
+        cache: 'no-store',
+        redirect: 'error',
+        signal: controller.signal,
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          ...headers,
+        },
+      });
+      return await readProxyResponse(response);
+    } catch (error) {
+      throw toProxyError(error);
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  };
 }
+
+const readConnection = managedRoute(ACCOUNT_API.NOTION_CONNECTION);
+const deleteConnection = managedRoute(ACCOUNT_API.NOTION_CONNECTION, 'DELETE');
+const savePage = managedRoute(ACCOUNT_API.NOTION_SAVE, 'POST');
+const startOAuth = managedRoute(ACCOUNT_API.NOTION_OAUTH_START);
+const completeProfile = managedRoute(ACCOUNT_API.NOTION_OAUTH_COMPLETE_PROFILE, 'POST');
 
 async function getManagedOAuthTicket(startResult, extensionRuntime, identity) {
   if (
@@ -139,17 +141,14 @@ async function getManagedOAuthTicket(startResult, extensionRuntime, identity) {
 
 export class NotionProxyClient {
   async getConnection() {
-    return requestJson(NOTION_CONNECTION);
+    return readConnection();
   }
 
   async disconnect(profileId) {
     if (typeof profileId !== 'string' || !profileId.trim() || profileId.length > 100) {
       throw new NotionProxyClientError('Invalid managed profile', 'INVALID_PROFILE');
     }
-    const result = await requestJson(NOTION_CONNECTION, {
-      method: 'DELETE',
-      query: { profile_id: profileId },
-    });
+    const result = await deleteConnection({ query: { profile_id: profileId } });
     if (result?.connected !== false) {
       throw new NotionProxyClientError(
         'Managed disconnect was not confirmed',
@@ -160,10 +159,7 @@ export class NotionProxyClient {
   }
 
   async save({ profileId, operationId, title, sourceUrl, blocks }) {
-    return requestJson(NOTION_SAVE, {
-      method: 'POST',
-      body: JSON.stringify({ profileId, operationId, title, sourceUrl, blocks }),
-    });
+    return savePage({ body: { profileId, operationId, title, sourceUrl, blocks } });
   }
 
   async setupProfile() {
@@ -176,13 +172,8 @@ export class NotionProxyClient {
       );
     }
 
-    const startResult = await requestJson(NOTION_OAUTH_START, {
-      query: { ext_id: extensionRuntime.id },
-    });
+    const startResult = await startOAuth({ query: { ext_id: extensionRuntime.id } });
     const ticket = await getManagedOAuthTicket(startResult, extensionRuntime, identity);
-    return requestJson(NOTION_OAUTH_COMPLETE_PROFILE, {
-      method: 'POST',
-      body: JSON.stringify({ ticket }),
-    });
+    return completeProfile({ body: { ticket } });
   }
 }
