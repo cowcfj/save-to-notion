@@ -4,7 +4,7 @@ import { buildAccountAuthHeaders } from '../../../../scripts/auth/accountSession
 import { BUILD_ENV } from '../../../../scripts/config/env/index.js';
 
 vi.mock('../../../../scripts/config/env/index.js', () => ({
-  BUILD_ENV: { ENABLE_ACCOUNT: true, OAUTH_SERVER_URL: 'https://worker.example.test/' },
+  BUILD_ENV: { ENABLE_ACCOUNT: true },
 }));
 vi.mock('../../../../scripts/auth/accountSession.js', () => ({
   buildAccountAuthHeaders: vi.fn(async () => ({ Authorization: 'Bearer synthetic-session' })),
@@ -12,12 +12,15 @@ vi.mock('../../../../scripts/auth/accountSession.js', () => ({
 
 describe('NotionProxyClient', () => {
   const client = new NotionProxyClient();
-  const base = 'https://worker.example.test/v1/account/notion';
+  const origin = 'https://save-to-notion-api.bulldrive.workers.dev';
+  const base = `${origin}/v1/account/notion`;
   const callback = 'https://ext-id.chromiumapp.org/';
   const provider = vi.fn();
   const launchWebAuthFlow = vi.fn();
 
   beforeEach(() => {
+    BUILD_ENV.OAUTH_SERVER_URL = origin;
+    buildAccountAuthHeaders.mockClear();
     provider.mockReset();
     launchWebAuthFlow.mockReset();
     vi.stubGlobal('fetch', provider);
@@ -28,7 +31,6 @@ describe('NotionProxyClient', () => {
   });
 
   afterEach(() => {
-    BUILD_ENV.OAUTH_SERVER_URL = 'https://worker.example.test/';
     BUILD_ENV.ENABLE_ACCOUNT = true;
     vi.useRealTimers();
     vi.unstubAllGlobals();
@@ -90,30 +92,36 @@ describe('NotionProxyClient', () => {
     const profileId = 'https://attacker.example/path?x=1&profile_id=other#fragment';
     await client.disconnect(profileId);
     const [requestUrl] = provider.mock.calls[0];
-    expect(requestUrl.origin).toBe('https://worker.example.test');
+    expect(requestUrl.origin).toBe(origin);
     expect(requestUrl.pathname).toBe('/v1/account/notion/connection');
     expect([...requestUrl.searchParams]).toEqual([['profile_id', profileId]]);
     expect(requestUrl.hash).toBe('');
   });
 
   it('keeps managed requests under the configured Worker path prefix', async () => {
-    BUILD_ENV.OAUTH_SERVER_URL = 'https://worker.example.test/proxy///';
+    BUILD_ENV.OAUTH_SERVER_URL = `${origin}/proxy///`;
     provider.mockResolvedValueOnce(Response.json({ connected: true }));
     await client.getConnection();
-    expect(provider.mock.calls[0][0].href).toBe(
-      'https://worker.example.test/proxy/v1/account/notion/connection'
-    );
+    expect(provider.mock.calls[0][0].href).toBe(`${origin}/proxy/v1/account/notion/connection`);
   });
 
-  it.each(['?debug=1', '#callback'])('rejects Worker settings containing %s', async suffix => {
-    BUILD_ENV.OAUTH_SERVER_URL = `https://worker.example.test/${suffix}`;
-    await expect(client.getConnection()).rejects.toMatchObject({ code: 'INVALID_ENDPOINT' });
-    expect(provider).not.toHaveBeenCalled();
-  });
-
-  it('rejects a non-HTTP Worker URL before requesting account authorization', async () => {
-    BUILD_ENV.OAUTH_SERVER_URL = 'file:///proxy';
-    buildAccountAuthHeaders.mockClear();
+  it.each([
+    'file:///proxy',
+    'not-a-url',
+    'http://localhost:8787',
+    origin.replace('https:', 'http:'),
+    'https://other.bulldrive.workers.dev',
+    `${origin}.example.test`,
+    `${origin}:8443`,
+    origin.replace('://', '://user@'),
+    origin.replace('://', '://:synthetic@'),
+    `blob:${origin}/id`,
+    `${origin}/?debug=1`,
+    `${origin}/#callback`,
+    `${origin}/?`,
+    `${origin}/#`,
+  ])('rejects %s before requesting account authorization', async url => {
+    BUILD_ENV.OAUTH_SERVER_URL = url;
     await expect(client.getConnection()).rejects.toMatchObject({ code: 'INVALID_ENDPOINT' });
     expect(buildAccountAuthHeaders).not.toHaveBeenCalled();
     expect(provider).not.toHaveBeenCalled();
@@ -178,17 +186,20 @@ describe('NotionProxyClient', () => {
     expect(launchWebAuthFlow).toHaveBeenCalledWith({ url: authorizationUrl, interactive: true });
   });
 
-  it.each(['https://wrong.example.test/', `${callback}wrong-path`, 'not-a-url'])(
-    'rejects a ticket from %s before completion',
-    async redirect => {
-      provider.mockResolvedValueOnce(
-        Response.json({ authorization_url: 'https://api.notion.com/v1/oauth/authorize' })
-      );
-      launchWebAuthFlow.mockResolvedValueOnce(`${redirect}?managed_ticket=fake&ext_id=ext-id`);
-      await expect(client.setupProfile()).rejects.toMatchObject({ code: 'OAUTH_CALLBACK_INVALID' });
-      expect(provider).toHaveBeenCalledTimes(1);
-    }
-  );
+  it.each([
+    'https://wrong.example.test/?managed_ticket=fake&ext_id=ext-id',
+    `${callback}wrong-path?managed_ticket=fake&ext_id=ext-id`,
+    'not-a-url?managed_ticket=fake&ext_id=ext-id',
+    `${callback}?ext_id=ext-id`,
+    `${callback}?managed_ticket=fake&ext_id=other`,
+  ])('rejects an invalid callback %s before completion', async redirect => {
+    provider.mockResolvedValueOnce(
+      Response.json({ authorization_url: 'https://api.notion.com/v1/oauth/authorize' })
+    );
+    launchWebAuthFlow.mockResolvedValueOnce(redirect);
+    await expect(client.setupProfile()).rejects.toMatchObject({ code: 'OAUTH_CALLBACK_INVALID' });
+    expect(provider).toHaveBeenCalledTimes(1);
+  });
 
   it('completes the managed ticket before registering the profile', async () => {
     provider

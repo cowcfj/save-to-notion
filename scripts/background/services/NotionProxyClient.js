@@ -3,6 +3,7 @@ import { BUILD_ENV } from '../../config/env/index.js';
 import { buildAccountAuthHeaders } from '../../auth/accountSession.js';
 
 const REQUEST_TIMEOUT_MS = 15_000;
+const WORKER_ORIGIN = 'https://save-to-notion-api.bulldrive.workers.dev';
 
 export class NotionProxyClientError extends Error {
   constructor(message, code, status = 0) {
@@ -13,16 +14,29 @@ export class NotionProxyClientError extends Error {
   }
 }
 
-function getWorkerUrl() {
+function parseUrl(value) {
+  try {
+    return new URL(value);
+  } catch {
+    return null;
+  }
+}
+
+function getWorkerPrefix() {
   const baseUrl = BUILD_ENV.OAUTH_SERVER_URL;
   if (typeof baseUrl !== 'string' || !baseUrl || BUILD_ENV.ENABLE_ACCOUNT !== true) {
     throw new NotionProxyClientError('Managed Notion is disabled', 'PILOT_DISABLED');
   }
-  const endpoint = new URL(baseUrl);
-  if (endpoint.search || endpoint.hash || !['https:', 'http:'].includes(endpoint.protocol)) {
+  const endpoint = parseUrl(baseUrl);
+  // 完整比對只允許指定的 HTTPS origin 和路徑，排除帳密、query 和 fragment。
+  if (!endpoint || endpoint.href !== WORKER_ORIGIN + endpoint.pathname) {
     throw new NotionProxyClientError('Bad URL', 'INVALID_ENDPOINT');
   }
-  return endpoint;
+  let prefix = endpoint.pathname;
+  while (prefix.endsWith('/')) {
+    prefix = prefix.slice(0, -1);
+  }
+  return prefix;
 }
 
 function toProxyError(error) {
@@ -55,12 +69,8 @@ async function readProxyResponse(response) {
 // 路由與方法只在模組初始化時綁定，執行時的資料只能進入 query 或 JSON body。
 function managedRoute(path, method = 'GET') {
   return async ({ query, body } = {}) => {
-    const endpoint = getWorkerUrl();
-    let prefix = endpoint.pathname;
-    while (prefix.endsWith('/')) {
-      prefix = prefix.slice(0, -1);
-    }
-    endpoint.pathname = prefix + path;
+    const endpoint = new URL(WORKER_ORIGIN);
+    endpoint.pathname = getWorkerPrefix() + path;
     endpoint.search = new URLSearchParams(query).toString();
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -114,29 +124,23 @@ async function getManagedOAuthTicket(startResult, extensionRuntime, identity) {
     throw new NotionProxyClientError('Managed Notion OAuth was cancelled', 'OAUTH_CANCELLED');
   }
 
-  let callback;
-  try {
-    callback = new URL(callbackUrl);
-  } catch {
-    throw new NotionProxyClientError(
-      'Managed Notion OAuth callback is invalid',
-      'OAUTH_CALLBACK_INVALID'
-    );
+  const callback = parseUrl(callbackUrl);
+  if (callback) {
+    const ticket = callback.searchParams.get('managed_ticket');
+    const extensionId = callback.searchParams.get('ext_id');
+    callback.search = '';
+    if (
+      ticket &&
+      callback.href === identity.getRedirectURL() &&
+      extensionId === extensionRuntime.id
+    ) {
+      return ticket;
+    }
   }
-  const ticket = callback.searchParams.get('managed_ticket');
-  const extensionId = callback.searchParams.get('ext_id');
-  callback.search = '';
-  if (
-    !ticket ||
-    callback.href !== identity.getRedirectURL() ||
-    extensionId !== extensionRuntime.id
-  ) {
-    throw new NotionProxyClientError(
-      'Managed Notion OAuth callback is invalid',
-      'OAUTH_CALLBACK_INVALID'
-    );
-  }
-  return ticket;
+  throw new NotionProxyClientError(
+    'Managed Notion OAuth callback is invalid',
+    'OAUTH_CALLBACK_INVALID'
+  );
 }
 
 export class NotionProxyClient {
