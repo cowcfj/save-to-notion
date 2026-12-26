@@ -59,6 +59,7 @@
             "notionDataSourceId": "string",
             "notionDataSourceType": "database | page",
             "managedProfileId": "string | null (server opaque ID; only set after managed pilot onboarding)",
+            "managedAccountUserId": "string | null (account user ID that registered managedProfileId; required to use the managed profile)",
             "managedDisconnected": "boolean (absent means false; true pauses saves until managed OAuth and profile registration succeed; never fall back to direct)",
             "createdAt": "number (timestamp ms)",
             "updatedAt": "number (timestamp ms)"

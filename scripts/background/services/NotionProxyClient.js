@@ -1,5 +1,3 @@
-/* global fetch */
-
 import { ACCOUNT_API } from '../../config/extension/accountApi.js';
 import { BUILD_ENV } from '../../config/env/index.js';
 import { buildAccountAuthHeaders } from '../../auth/accountSession.js';
@@ -58,6 +56,10 @@ async function requestJson(path, options = {}) {
   if (!baseUrl || BUILD_ENV.ENABLE_ACCOUNT !== true) {
     throw new NotionProxyClientError('Managed Notion is disabled', 'PILOT_DISABLED');
   }
+  const url = new URL(path, baseUrl);
+  if (!url.href.startsWith(baseUrl)) {
+    throw new NotionProxyClientError('Bad URL', 'INVALID_ENDPOINT');
+  }
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -66,7 +68,7 @@ async function requestJson(path, options = {}) {
     if (!headers.Authorization) {
       throw new NotionProxyClientError('請先登入帳號。', 'UNAUTHORIZED');
     }
-    const response = await fetch(`${baseUrl}${path}`, {
+    const response = await fetch(url, {
       ...options,
       cache: 'no-store',
       signal: controller.signal,
@@ -154,10 +156,6 @@ export class NotionProxyClient {
     });
   }
 
-  async registerProfile() {
-    return requestJson(ACCOUNT_API.NOTION_PROFILE, { method: 'PUT' });
-  }
-
   async setupProfile() {
     const extensionRuntime = globalThis.chrome?.runtime;
     const identity = globalThis.chrome?.identity;
@@ -171,16 +169,10 @@ export class NotionProxyClient {
     const startPath = `${ACCOUNT_API.NOTION_OAUTH_START}?ext_id=${encodeURIComponent(extensionRuntime.id)}`;
     const startResult = await requestJson(startPath);
     const ticket = await getManagedOAuthTicket(startResult, extensionRuntime, identity);
-    const result = await requestJson(ACCOUNT_API.NOTION_OAUTH_COMPLETE, {
+    const result = await requestJson(ACCOUNT_API.NOTION_OAUTH_COMPLETE_PROFILE, {
       method: 'POST',
       body: JSON.stringify({ ticket }),
     });
-    if (typeof result?.connection_id !== 'string' || !result.connection_id.trim()) {
-      throw new NotionProxyClientError(
-        'Managed OAuth completion failed',
-        'OAUTH_COMPLETION_INVALID'
-      );
-    }
-    return await this.registerProfile();
+    return result;
   }
 }

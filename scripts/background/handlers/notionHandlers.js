@@ -149,7 +149,31 @@ export function createNotionHandlers({
 
       try {
         const result = await notionProxyClient.setupProfile();
-        sendResponse({ success: true, profileId: result.profile_id });
+        if (
+          typeof result?.profile_id !== 'string' ||
+          !result.profile_id.trim() ||
+          result.profile_id.length > 100
+        ) {
+          sendResponse({
+            success: false,
+            error: '託管連線註冊未回傳有效識別碼，請稍後重試。',
+            errorCode: 'PROFILE_ID_INVALID',
+          });
+          return;
+        }
+        if (typeof result?.account_user_id !== 'string' || !result.account_user_id.trim()) {
+          sendResponse({
+            success: false,
+            error: '無法確認託管連線所屬帳號，請重新登入後再試。',
+            errorCode: 'PROFILE_OWNER_INVALID',
+          });
+          return;
+        }
+        sendResponse({
+          success: true,
+          profileId: result.profile_id,
+          accountUserId: result.account_user_id,
+        });
       } catch (error) {
         const safeMessage = sanitizeApiError(error, 'managed_notion_setup');
         sendResponse({

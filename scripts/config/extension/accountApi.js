@@ -38,4 +38,6 @@ export const ACCOUNT_API = Object.freeze({
   NOTION_OAUTH_START: '/v1/account/notion/oauth/start',
   /** Managed Notion OAuth completion */
   NOTION_OAUTH_COMPLETE: '/v1/account/notion/oauth/complete',
+  /** Managed Notion OAuth completion with atomic profile registration */
+  NOTION_OAUTH_COMPLETE_PROFILE: '/v1/account/notion/oauth/complete-profile',
 });

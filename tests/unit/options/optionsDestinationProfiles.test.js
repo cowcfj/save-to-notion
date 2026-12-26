@@ -10,6 +10,7 @@
 import { vi } from 'vitest';
 import { sanitizeApiError } from '../../../scripts/utils/ApiErrorSanitizer.js';
 import { UI_MESSAGES } from '../../../scripts/config/shared/messages.js';
+import { RUNTIME_ACTIONS } from '../../../scripts/config/shared/runtimeActions.js';
 import {
   flushAsyncClick,
   buildDestinationProfileDOM,
@@ -170,6 +171,7 @@ describe('Destination profile options UI', () => {
     if (success) {
       expect(service.updateProfile).toHaveBeenCalledWith('default', {
         managedProfileId: null,
+        managedAccountUserId: null,
         managedDisconnected: true,
       });
     } else {
@@ -212,17 +214,68 @@ describe('Destination profile options UI', () => {
     expect(button.textContent).toBe('重新連接託管 Notion');
   });
 
-  it('重新連接成功才啟用新託管目標', async () => {
+  it('重新連接成功且 Worker owner 與目前帳號一致才啟用託管目標', async () => {
     const profile = { id: 'default', name: 'Default', managedDisconnected: true };
     const service = buildProfileManagerMock({ profiles: [profile] });
     await renderDestinationProfilesWithService(service);
-    chrome.runtime.sendMessage.mockResolvedValueOnce({ success: true, profileId: 'new-profile' });
+    getAccountProfile.mockResolvedValueOnce({ userId: 'account-user-1' });
+    chrome.runtime.sendMessage.mockResolvedValueOnce({
+      success: true,
+      profileId: 'new-profile',
+      accountUserId: 'account-user-1',
+    });
     document.querySelector('[data-action="connect-managed-notion"]').click();
     await flushAsyncClick();
     expect(service.updateProfile).toHaveBeenCalledWith('default', {
       managedProfileId: 'new-profile',
+      managedAccountUserId: 'account-user-1',
       managedDisconnected: false,
     });
+  });
+
+  it('本機 profile 寫入失敗時不解除遠端連線並保留重試入口', async () => {
+    const profile = { id: 'default', name: 'Default', managedDisconnected: true };
+    const service = buildProfileManagerMock({ profiles: [profile] });
+    service.updateProfile.mockRejectedValueOnce(new Error('local storage unavailable'));
+    await renderDestinationProfilesWithService(service);
+    getAccountProfile.mockResolvedValueOnce({ userId: 'account-user-1' });
+    chrome.runtime.sendMessage.mockResolvedValueOnce({
+      success: true,
+      profileId: 'new-profile',
+      accountUserId: 'account-user-1',
+    });
+
+    document.querySelector('[data-action="connect-managed-notion"]').click();
+    await flushAsyncClick();
+
+    const sentActions = chrome.runtime.sendMessage.mock.calls.map(([message]) => message?.action);
+    expect(
+      sentActions.filter(action => action === RUNTIME_ACTIONS.MANAGED_NOTION_SETUP)
+    ).toHaveLength(1);
+    expect(sentActions).not.toContain(RUNTIME_ACTIONS.MANAGED_NOTION_DISCONNECT);
+    expect(service.updateProfile).toHaveBeenCalledTimes(1);
+    expect(mockUiInstance.showStatus).toHaveBeenCalledWith(
+      '未能確認本機綁定，請以原帳號重新連接託管 Notion。',
+      'error'
+    );
+  });
+
+  it('account identity 不符時不解除遠端連線或綁定本機 profile', async () => {
+    const profile = { id: 'default', name: 'Default', managedDisconnected: true };
+    const service = buildProfileManagerMock({ profiles: [profile] });
+    await renderDestinationProfilesWithService(service);
+    getAccountProfile.mockResolvedValueOnce({ userId: 'different-account' });
+    chrome.runtime.sendMessage.mockResolvedValueOnce({
+      success: true,
+      profileId: 'new-profile',
+      accountUserId: 'account-user-1',
+    });
+
+    document.querySelector('[data-action="connect-managed-notion"]').click();
+    await flushAsyncClick();
+
+    expect(chrome.runtime.sendMessage).toHaveBeenCalledTimes(1);
+    expect(service.updateProfile).not.toHaveBeenCalled();
   });
 
   async function expectCreateProfileValidationFailure({

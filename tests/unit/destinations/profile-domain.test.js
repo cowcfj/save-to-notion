@@ -283,8 +283,10 @@ describe('Destination profile domain services', () => {
   });
 
   it('解除託管後會跨讀取保留暫停狀態，直到重新連接', async () => {
-    storageData.destinationProfiles = [buildProfile()];
+    storageData.destinationProfiles = [buildProfile({ managedProfileId: 'managed-profile' })];
     await manager.updateProfile('default', { managedProfileId: null, managedDisconnected: true });
+    const disconnectedProfile = await manager.getProfile('default');
+    expect(disconnectedProfile.managedProfileId).toBeNull();
     expect(await resolver.resolveProfileForSave()).toMatchObject({ managedDisconnected: true });
     await manager.updateProfile('default', {
       managedProfileId: 'reconnected',

@@ -838,7 +838,7 @@ describe('saveHandlers savePage', () => {
         expect.objectContaining({
           action: 'recreatePage',
           operation: 'clearNotionStateWithCanonicalPath',
-          url: expect.any(String),
+          hasNormalizedUrl: true,
           attempts: 2,
           error: expect.any(Object),
         })

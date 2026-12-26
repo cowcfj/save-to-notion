@@ -516,6 +516,7 @@ const SAVE_ACTIONS = {
  * @typedef {object} ManagedNotionSetupResponse
  * @property {boolean} success
  * @property {string} [profileId]
+ * @property {string} [accountUserId]
  * @property {string} [errorCode]
  * @property {string} [error]
  */

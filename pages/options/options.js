@@ -22,6 +22,7 @@ import { BUILD_ENV } from '../../scripts/config/env/index.js';
 import { UI_MESSAGES, ERROR_MESSAGES } from '../../scripts/config/shared/messages.js';
 import { UI_ICONS } from '../../scripts/config/shared/ui.js';
 import { RUNTIME_ACTIONS } from '../../scripts/config/shared/runtimeActions.js';
+import { getAccountProfile } from '../../scripts/auth/accountSession.js';
 import { injectIcons } from '../../scripts/utils/uiUtils.js';
 import Logger from '../../scripts/utils/Logger.js';
 
@@ -963,15 +964,32 @@ async function initDestinationProfilesUI(ui) {
       if (
         !response?.success ||
         typeof response.profileId !== 'string' ||
-        !response.profileId.trim()
+        !response.profileId.trim() ||
+        typeof response.accountUserId !== 'string' ||
+        !response.accountUserId.trim()
       ) {
         ui.showStatus('未能連接託管 Notion，請確認已登入並獲邀參與試點。', 'error');
         return;
       }
-      await service.updateProfile(profileId, {
-        managedProfileId: response.profileId,
-        managedDisconnected: false,
-      });
+      const accountProfile = await getAccountProfile();
+      if (!accountProfile?.userId || accountProfile.userId !== response.accountUserId) {
+        ui.showStatus('無法確認目前登入帳號，請重新登入後再連接託管 Notion。', 'error');
+        return;
+      }
+      try {
+        await service.updateProfile(profileId, {
+          managedProfileId: response.profileId,
+          managedAccountUserId: response.accountUserId,
+          managedDisconnected: false,
+        });
+      } catch (storageError) {
+        ui.showStatus('未能確認本機綁定，請以原帳號重新連接託管 Notion。', 'error');
+        Logger.warn('託管連線成功但本機綁定失敗', {
+          action: 'managedNotionSetupStorageFailure',
+          error: sanitizeApiError(storageError, 'managedNotionSetupStorageFailure'),
+        });
+        return;
+      }
       ui.showStatus('已連接託管 Notion', 'success');
       await renderDestinationProfiles();
     },
@@ -1005,7 +1023,11 @@ async function initDestinationProfilesUI(ui) {
         await renderDestinationProfiles();
         return;
       }
-      await service.updateProfile(profileId, { managedProfileId: null, managedDisconnected: true });
+      await service.updateProfile(profileId, {
+        managedProfileId: null,
+        managedAccountUserId: null,
+        managedDisconnected: true,
+      });
       if (staleProfile) {
         ui.showStatus('託管連線已變更。此裝置已暫停儲存，請重新連接託管 Notion。', 'error');
       } else {

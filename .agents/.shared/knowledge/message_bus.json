@@ -49,6 +49,17 @@
           "title": "string (optional)",
           "destinationProfileId": "string (optional)",
           "destinationProfileName": "string (optional)",
+          "operationId": "string (optional)",
+          "appendResult": {
+            "type": "object",
+            "fields": {
+              "success": "boolean",
+              "outcome": "\"partial\" | \"outcome_unknown\"",
+              "nextBlockIndex": "number (optional)",
+              "errorCode": "string (optional)"
+            },
+            "notes": "Managed save continuation identity and progress; returned only when a managed save is incomplete."
+          },
           "errorCode": "string (optional)",
           "$comment_errorCode": "programmatic key aligned with ERROR_MESSAGES.PATTERNS; see docs/adr/0007-error-code-envelope.md",
           "error": "string (optional)",
@@ -72,6 +83,17 @@
           "title": "string (optional)",
           "destinationProfileId": "string (optional)",
           "destinationProfileName": "string (optional)",
+          "operationId": "string (optional)",
+          "appendResult": {
+            "type": "object",
+            "fields": {
+              "success": "boolean",
+              "outcome": "\"partial\" | \"outcome_unknown\"",
+              "nextBlockIndex": "number (optional)",
+              "errorCode": "string (optional)"
+            },
+            "notes": "Managed save continuation identity and progress; returned only when a managed save is incomplete."
+          },
           "errorCode": "string (optional)",
           "$comment_errorCode": "programmatic key aligned with ERROR_MESSAGES.PATTERNS; see docs/adr/0007-error-code-envelope.md",
           "error": "string (optional)",
@@ -95,6 +117,17 @@
           "title": "string (optional)",
           "destinationProfileId": "string (optional)",
           "destinationProfileName": "string (optional)",
+          "operationId": "string (optional)",
+          "appendResult": {
+            "type": "object",
+            "fields": {
+              "success": "boolean",
+              "outcome": "\"partial\" | \"outcome_unknown\"",
+              "nextBlockIndex": "number (optional)",
+              "errorCode": "string (optional)"
+            },
+            "notes": "Managed save continuation identity and progress; returned only when a managed save is incomplete."
+          },
           "errorCode": "string (optional)",
           "$comment_errorCode": "programmatic key aligned with ERROR_MESSAGES.PATTERNS; see docs/adr/0007-error-code-envelope.md",
           "error": "string (optional)",
@@ -301,12 +334,13 @@
     },
     "auth": {
       "managed_notion_setup": {
-        "description": "Options 透過 Background 完成託管 OAuth 並登記唯一保存目標",
+        "description": "Options 透過 Background 原子完成託管 OAuth 與唯一保存目標登記",
         "payload": {},
         "response": {
           "success": "boolean",
           "profileId": "string (optional)",
-          "errorCode": "string (optional)",
+          "accountUserId": "string (optional; authenticated Worker owner returned on success)",
+          "errorCode": "\"PILOT_DISABLED\" | \"MISSING_AUTH\" | \"OAUTH_CANCELLED\" | \"OAUTH_IDENTITY_UNAVAILABLE\" | \"OAUTH_CALLBACK_INVALID\" | \"OAUTH_COMPLETION_INVALID\" | \"PROFILE_ID_INVALID\" | \"PROFILE_OWNER_INVALID\" | \"PROFILE_OWNER_MISMATCH\" | \"NETWORK_ERROR\" | \"TIMEOUT\" | string (optional)",
           "error": "string (optional)"
         }
       },
@@ -315,7 +349,7 @@
         "payload": { "profileId": "string" },
         "response": {
           "success": "boolean",
-          "errorCode": "string (optional)",
+          "errorCode": "\"PROFILE_NOT_FOUND\" | \"MISSING_AUTH\" | \"PILOT_DISABLED\" | \"DISCONNECT_UNCONFIRMED\" | \"NETWORK_ERROR\" | \"TIMEOUT\" | string (optional)",
           "error": "string (optional)"
         }
       },

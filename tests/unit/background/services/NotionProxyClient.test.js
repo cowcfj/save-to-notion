@@ -66,11 +66,21 @@ describe('NotionProxyClient', () => {
     });
   });
 
+  it('keeps a hostile profile identifier inside the configured Worker origin', async () => {
+    provider.mockResolvedValueOnce(Response.json({ connected: false }));
+    await client.disconnect('https://attacker.example/path');
+    const [requestUrl] = provider.mock.calls[0];
+    expect(new URL(requestUrl.toString()).origin).toBe('https://worker.example.test');
+    expect(new URL(requestUrl.toString()).searchParams.get('profile_id')).toBe(
+      'https://attacker.example/path'
+    );
+  });
+
   it('limits disconnect to the registered profile and requires connected: false from the Worker', async () => {
     provider.mockResolvedValueOnce(Response.json({ connected: false }));
     await client.disconnect('profile/a');
     expect(provider).toHaveBeenCalledWith(
-      `${base}/connection?profile_id=profile%2Fa`,
+      new URL(`${base}/connection?profile_id=profile%2Fa`),
       expect.objectContaining({
         method: 'DELETE',
         cache: 'no-store',
@@ -85,6 +95,36 @@ describe('NotionProxyClient', () => {
     expect(provider).toHaveBeenCalledTimes(2);
   });
 
+  it('binds OAuth start to the extension ID and passes its authorization URL to Chrome', async () => {
+    const authorizationUrl = 'https://api.notion.com/v1/oauth/authorize?state=synthetic';
+    provider
+      .mockResolvedValueOnce(Response.json({ authorization_url: authorizationUrl }))
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          connection_id: 'new-connection',
+          profile_id: 'new-profile',
+          account_user_id: 'account-user-1',
+        }),
+      });
+    launchWebAuthFlow.mockResolvedValueOnce(
+      `${callback}?managed_ticket=synthetic-ticket&ext_id=ext-id`
+    );
+
+    await expect(client.setupProfile()).resolves.toEqual({
+      connection_id: 'new-connection',
+      profile_id: 'new-profile',
+      account_user_id: 'account-user-1',
+    });
+
+    expect(provider).toHaveBeenNthCalledWith(
+      1,
+      new URL(`${base}/oauth/start?ext_id=ext-id`),
+      expect.any(Object)
+    );
+    expect(launchWebAuthFlow).toHaveBeenCalledWith({ url: authorizationUrl, interactive: true });
+  });
+
   it.each(['https://wrong.example.test/', `${callback}wrong-path`, 'not-a-url'])(
     'rejects a ticket from %s before completion',
     async redirect => {
@@ -97,42 +137,43 @@ describe('NotionProxyClient', () => {
     }
   );
 
-  it('does not register a profile when completion lacks a connection ID', async () => {
-    provider
-      .mockResolvedValueOnce(
-        Response.json({ authorization_url: 'https://api.notion.com/v1/oauth/authorize' })
-      )
-      .mockResolvedValueOnce(Response.json({}));
-    launchWebAuthFlow.mockResolvedValueOnce(
-      `${callback}?managed_ticket=synthetic-ticket&ext_id=ext-id`
-    );
-    await expect(client.setupProfile()).rejects.toMatchObject({ code: 'OAUTH_COMPLETION_INVALID' });
-    expect(provider).toHaveBeenCalledTimes(2);
-  });
-
   it('completes the managed ticket before registering the profile', async () => {
     provider
       .mockResolvedValueOnce(
         Response.json({ authorization_url: 'https://api.notion.com/v1/oauth/authorize' })
       )
-      .mockResolvedValueOnce(Response.json({ connection_id: 'new-connection' }))
-      .mockResolvedValueOnce(Response.json({ profile_id: 'new-profile' }));
+      .mockResolvedValueOnce(
+        Response.json({
+          connection_id: 'new-connection',
+          profile_id: 'new-profile',
+          account_user_id: 'account-user-1',
+        })
+      );
     launchWebAuthFlow.mockResolvedValueOnce(
       `${callback}?managed_ticket=synthetic-ticket&ext_id=ext-id`
     );
-    await expect(client.setupProfile()).resolves.toEqual({ profile_id: 'new-profile' });
+    await expect(client.setupProfile()).resolves.toEqual({
+      connection_id: 'new-connection',
+      profile_id: 'new-profile',
+      account_user_id: 'account-user-1',
+    });
+    expect(provider).toHaveBeenNthCalledWith(
+      1,
+      new URL(`${base}/oauth/start?ext_id=ext-id`),
+      expect.any(Object)
+    );
+    expect(launchWebAuthFlow).toHaveBeenCalledWith({
+      url: 'https://api.notion.com/v1/oauth/authorize',
+      interactive: true,
+    });
     expect(provider).toHaveBeenNthCalledWith(
       2,
-      `${base}/oauth/complete`,
+      new URL(`${base}/oauth/complete-profile`),
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({ ticket: 'synthetic-ticket' }),
       })
     );
-    expect(provider).toHaveBeenNthCalledWith(
-      3,
-      `${base}/connection/profile`,
-      expect.objectContaining({ method: 'PUT' })
-    );
+    expect(provider).toHaveBeenCalledTimes(2);
   });
 });

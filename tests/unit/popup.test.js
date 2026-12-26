@@ -255,7 +255,7 @@ describe('popupActions', () => {
 
   describe('checkSettings', () => {
     test.each([
-      [{ managedProfileId: 'server-profile' }, { valid: true }],
+      [{ managedProfileId: 'server-profile' }, { valid: false, missingReason: 'missing_auth' }],
       [{ managedDisconnected: true }, { valid: false, missingReason: 'managed_disconnected' }],
     ])('託管目標 %o 不依賴 direct 憑證', async (managed, expected) => {
       chrome.storage.local.get.mockResolvedValue({
@@ -263,7 +263,46 @@ describe('popupActions', () => {
         destinationActiveProfileId: 'default',
       });
       chrome.storage.sync.get.mockResolvedValue({});
+      if (managed.managedProfileId) {
+        chrome.storage.local.get.mockImplementation(async keys => {
+          if (Array.isArray(keys) && keys.includes('accountAccessToken')) {
+            return {};
+          }
+          return {
+            destinationProfiles: [{ id: 'default', notionDataSourceId: 'parent', ...managed }],
+            destinationActiveProfileId: 'default',
+          };
+        });
+      }
       expect(await checkSettings()).toMatchObject(expected);
+      expect(chrome.storage.sync.get).not.toHaveBeenCalled();
+    });
+
+    test('託管 profile 的 token 屬於不同 account 時應要求重新登入', async () => {
+      chrome.storage.local.get.mockImplementation(async keys => {
+        if (Array.isArray(keys) && keys.includes('accountAccessToken')) {
+          return { accountAccessToken: 'active-account-token' };
+        }
+        if (Array.isArray(keys) && keys.includes('accountUserId')) {
+          return { accountUserId: 'different-account' };
+        }
+        return {
+          destinationProfiles: [
+            {
+              id: 'default',
+              notionDataSourceId: 'parent',
+              managedProfileId: 'server-profile',
+              managedAccountUserId: 'registered-account',
+            },
+          ],
+          destinationActiveProfileId: 'default',
+        };
+      });
+
+      await expect(checkSettings()).resolves.toMatchObject({
+        valid: false,
+        missingReason: 'missing_auth',
+      });
       expect(chrome.storage.sync.get).not.toHaveBeenCalled();
     });
 

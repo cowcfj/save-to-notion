@@ -361,7 +361,7 @@ function logDeletionCleanupUrlFallback(fallbackUrl, error) {
   Logger.warn('重新解析刪除清理 URL 失敗，回退至既有路徑', {
     action: 'checkPageStatus',
     operation: 'resolveDeletionCleanupUrl',
-    url: sanitizeUrlForLogging(fallbackUrl),
+    hasFallbackUrl: Boolean(fallbackUrl),
     error,
   });
 }
@@ -380,7 +380,7 @@ function sendRestrictedPageResponse(pageUrl, sendResponse, options = {}) {
   if (options.log) {
     Logger.warn('受限頁面無法保存', {
       action: 'savePage',
-      url: sanitizeUrlForLogging(pageUrl),
+      hasPageUrl: Boolean(pageUrl),
       result: 'blocked',
       reason: 'restricted_url',
     });
@@ -459,7 +459,7 @@ function logInvalidContentExtraction(activeTab, validation) {
     hasBlocks: validation.hasBlocks,
     blocksCount: validation.blocksCount,
     extractionError: validation.extractionError,
-    url: sanitizeUrlForLogging(activeTab.url),
+    hasPageUrl: Boolean(activeTab.url),
   });
 }
 
@@ -1103,7 +1103,7 @@ export function createSaveHandlers(services) {
     const { normUrl, resolvedUrl } = params;
     Logger.log('Notion 頁面已被刪除，正在清理本地狀態並重新創建', {
       action: 'recreatePage',
-      url: sanitizeUrlForLogging(normUrl),
+      hasNormalizedUrl: Boolean(normUrl),
     });
 
     // 只清理頁面 metadata（notionPageId 等），保留本地標註
@@ -1117,7 +1117,7 @@ export function createSaveHandlers(services) {
       Logger.warn('重建前清理略過：本地 notion 綁定已變更，取消本次重建', {
         action: 'recreatePage',
         operation: 'clearNotionStateWithCanonicalPath',
-        url: sanitizeUrlForLogging(normUrl),
+        hasNormalizedUrl: Boolean(normUrl),
         reason: clearResult.reason,
         result: 'cleanup_skipped',
       });
@@ -1130,7 +1130,7 @@ export function createSaveHandlers(services) {
       Logger.error('重建頁面前清除本地 Notion 狀態失敗，改以內部自癒處理', {
         action: 'recreatePage',
         operation: 'clearNotionStateWithCanonicalPath',
-        url: sanitizeUrlForLogging(normUrl),
+        hasNormalizedUrl: Boolean(normUrl),
         attempts: clearResult.attempts,
         error: clearResult.error,
       });
@@ -1490,7 +1490,7 @@ export function createSaveHandlers(services) {
         if (request.forceRefresh) {
           Logger.log('強制刷新頁面狀態', {
             action: 'checkPageStatus',
-            url: sanitizeUrlForLogging(normUrl),
+            hasNormalizedUrl: Boolean(normUrl),
             migrated: migratedFromOldKey,
           });
         }

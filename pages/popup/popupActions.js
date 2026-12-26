@@ -50,6 +50,15 @@ export async function checkSettings() {
       return { valid: false, missingReason: 'managed_disconnected' };
     }
     if (activeProfile?.managedProfileId) {
+      const accountAccessToken = await getAccountAccessToken();
+      const accountProfile = accountAccessToken ? await getAccountProfile() : null;
+      if (
+        !accountAccessToken ||
+        !activeProfile.managedAccountUserId ||
+        accountProfile?.userId !== activeProfile.managedAccountUserId
+      ) {
+        return { valid: false, missingReason: 'missing_auth' };
+      }
       return { valid: true, dataSourceId: activeProfile.notionDataSourceId };
     }
     const { syncResult, localResult } = await readSettingsStorage();
