@@ -1,5 +1,8 @@
 /** @vitest-environment node */
 
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   assertPathInsideRoot,
   checkThresholds,
@@ -32,6 +35,60 @@ describe('merge-vitest-coverage', () => {
     f: { 0: 2 },
     b: { 0: [0, 3] },
   };
+
+  describe('CLI shard integrity', () => {
+    let root;
+    const report = Object.fromEntries(
+      ['background', 'sync', 'content'].map(group => {
+        const file = `scripts/${group}/example.js`;
+        return [file, { ...sampleFileA, path: file, s: { 0: 1, 1: 1 }, b: { 0: [1, 1] } }];
+      })
+    );
+
+    beforeEach(() => {
+      fs.mkdirSync('.tmp', { recursive: true });
+      root = fs.mkdtempSync('.tmp/coverage-contract-');
+    });
+    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+
+    function merge(shards) {
+      for (const [name, data] of Object.entries(shards)) {
+        const dir = path.join(root, name);
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(path.join(dir, 'coverage-final.json'), JSON.stringify(data));
+      }
+      return spawnSync(
+        process.execPath,
+        ['tools/merge-vitest-coverage.mjs', '--input-dir', root, '--output-dir', `${root}/out`],
+        { encoding: 'utf8' }
+      );
+    }
+
+    test.each(['shard-', 'vitest-coverage-shard-'])('accepts complete %s reports', prefix => {
+      const result = merge({ [`${prefix}0`]: report, [`${prefix}1`]: report });
+      expect(result.stderr).toBe('');
+      expect(result.status).toBe(0);
+      expect(fs.readFileSync(`${root}/out/lcov.info`, 'utf8')).toContain('DA:1,2');
+    });
+
+    const pair = { 'shard-0': report, 'shard-1': report };
+    const partial = { 'scripts/background/example.js': report['scripts/background/example.js'] };
+    test.each([
+      ['missing', { 'shard-0': report }],
+      ['wrong index', { 'shard-0': report, 'shard-2': report }],
+      ['duplicate index', { 'shard-0': report, 'vitest-coverage-shard-0': report }],
+      ['mixed layout', { 'shard-0': report, 'vitest-coverage-shard-1': report }],
+      ['extra', { ...pair, 'old/shard-1': report }],
+      ['empty', { ...pair, 'shard-1': {} }],
+      ['invalid', { ...pair, 'shard-1': { 'example.js': {} } }],
+      ['missing core directories', { 'shard-0': partial, 'shard-1': partial }],
+    ])('rejects %s before writing coverage', (_case, shards) => {
+      const result = merge(shards);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toMatch(/shard|no matching files/iu);
+      expect(fs.existsSync(`${root}/out/lcov.info`)).toBe(false);
+    });
+  });
 
   test('merges statement, function, and branch hit counts across shards', () => {
     const merged = mergeCoverageMaps([
@@ -67,7 +124,14 @@ describe('merge-vitest-coverage', () => {
   });
 
   test('reports global and per-glob threshold failures when metrics are below target', () => {
-    const merged = mergeCoverageMaps([{ '/repo/scripts/background/example.js': { ...sampleFileA, path: '/repo/scripts/background/example.js' } }]);
+    const merged = mergeCoverageMaps([
+      {
+        '/repo/scripts/background/example.js': {
+          ...sampleFileA,
+          path: '/repo/scripts/background/example.js',
+        },
+      },
+    ]);
     const summary = summarizeCoverage(merged);
     const failures = checkThresholds(
       summary,

@@ -169,6 +169,9 @@ describe('CI policy contract', () => {
     expect(source).toContain('name: Vitest Full Coverage');
     expect(shardJob.environment.name).toContain('manual-heavy-gate');
     expect(shardJob.strategy.matrix.shard).toEqual(['1/2', '2/2']);
+    const upload = shardJob.steps.find(step => step.uses?.startsWith('actions/upload-artifact@'));
+    expect(upload.with['if-no-files-found']).toBe('error');
+    expect(upload.with.name).toBe('vitest-coverage-shard-${{ strategy.job-index }}');
     expect(runs(shardJob)).toContain(
       'npm run test:coverage:shard -- --shard=${{ matrix.shard }} --coverage.reportsDirectory=.tmp/coverage-shards/shard-${{ strategy.job-index }}'
     );

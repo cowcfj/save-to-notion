@@ -138,6 +138,7 @@ jobs:
         with:
           name: vitest-coverage-shard-${{ strategy.job-index }}
           path: .tmp/coverage-shards/shard-${{ strategy.job-index }}/coverage-final.json
+          if-no-files-found: error
           retention-days: 1
 
   vitest-coverage:

@@ -44,6 +44,41 @@ function collectCoverageJsonFiles(dirPath, results = []) {
   return results;
 }
 
+function readShards(root) {
+  const files = collectCoverageJsonFiles(root).sort();
+  // download-artifact preserves the artifact name; local runs use shard-N.
+  const complete = ['vitest-coverage-shard-', 'shard-'].some(prefix =>
+    [0, 1].every(
+      index => files[index] === path.join(root, `${prefix}${index}`, 'coverage-final.json')
+    )
+  );
+  if (files.length !== 2 || !complete) {
+    throw new Error('Expected exactly two coverage shards (0 and 1) in the same layout');
+  }
+
+  return files.map(file => {
+    const map = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const entries = Object.entries(map ?? {});
+    if (
+      !entries.length ||
+      !entries.every(
+        ([key, value]) =>
+          value?.path === key &&
+          value.statementMap &&
+          value.s &&
+          value.fnMap &&
+          value.f &&
+          value.branchMap &&
+          value.b
+      ) ||
+      !entries.some(([, value]) => Object.keys(value.s).length > 0)
+    ) {
+      throw new Error(`Invalid or empty coverage shard: ${file}`);
+    }
+    return map;
+  });
+}
+
 export function mergeCoverageMaps(maps) {
   const merged = Object.create(null);
 
@@ -243,6 +278,10 @@ export function checkThresholds(summary, thresholds, mergedMap = null, rootDir =
     const matchedEntries = Object.entries(mergedMap).filter(([fileKey, fileCov]) =>
       matchesGlob(toPosixRelativePath(fileCov.path || fileKey, rootDir), key)
     );
+    if (matchedEntries.length === 0) {
+      failures.push(`${key}: no matching files`);
+      continue;
+    }
     const subsetMap = Object.fromEntries(matchedEntries);
     const subsetSummary = summarizeCoverage(subsetMap);
 
@@ -286,16 +325,20 @@ function main() {
   const options = parseArgs(process.argv.slice(2));
   const inputRoot = assertPathInsideRoot(options.inputDir, projectRoot);
   const outputRoot = assertPathInsideRoot(options.outputDir, projectRoot);
-  const files = collectCoverageJsonFiles(inputRoot);
-
-  if (files.length === 0) {
-    throw new Error(`No coverage-final.json files found under ${options.inputDir}`);
-  }
-
-  // nosemgrep
-  const maps = files.map(filePath => JSON.parse(fs.readFileSync(filePath, 'utf8')));
+  const maps = readShards(inputRoot);
   const merged = mergeCoverageMaps(maps);
   const summary = summarizeCoverage(merged);
+  if (!options.skipThresholds) {
+    const failures = checkThresholds(
+      summary,
+      vitestConfig.test.coverage.thresholds,
+      merged,
+      projectRoot
+    );
+    if (failures.length > 0) {
+      throw new Error(`Coverage thresholds not met:\n- ${failures.join('\n- ')}`);
+    }
+  }
   const lcov = formatLcov(merged, projectRoot);
 
   // nosemgrep
@@ -306,20 +349,12 @@ function main() {
   fs.writeFileSync(path.join(outputRoot, 'lcov.info'), lcov, 'utf8');
 
   console.log(
-    `Merged ${files.length} coverage shard(s): ` +
+    `Merged ${maps.length} coverage shard(s): ` +
       `Lines ${summary.lines.pct.toFixed(2)}%, ` +
       `Statements ${summary.statements.pct.toFixed(2)}%, ` +
       `Functions ${summary.functions.pct.toFixed(2)}%, ` +
       `Branches ${summary.branches.pct.toFixed(2)}%`
   );
-
-  if (!options.skipThresholds) {
-    const thresholds = vitestConfig?.test?.coverage?.thresholds || {};
-    const failures = checkThresholds(summary, thresholds, merged, projectRoot);
-    if (failures.length > 0) {
-      throw new Error(`Coverage thresholds not met:\n- ${failures.join('\n- ')}`);
-    }
-  }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
