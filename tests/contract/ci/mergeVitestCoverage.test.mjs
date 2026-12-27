@@ -1,5 +1,9 @@
 /** @vitest-environment node */
 
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync, symlinkSync } from 'node:fs';
+import path from 'node:path';
+import { createCiFixture } from './ciFixture.mjs';
 import {
   assertPathInsideRoot,
   checkThresholds,
@@ -32,6 +36,77 @@ describe('merge-vitest-coverage', () => {
     f: { 0: 2 },
     b: { 0: [0, 3] },
   };
+
+  describe('CLI shard integrity', () => {
+    let fixture;
+    const report = Object.fromEntries(
+      ['background', 'sync', 'content'].map(group => {
+        const file = `scripts/${group}/example.js`;
+        return [file, { ...sampleFileA, path: file, s: { 0: 1, 1: 1 }, b: { 0: [1, 1] } }];
+      })
+    );
+
+    beforeEach(() => {
+      fixture = createCiFixture();
+    });
+    afterEach(() => fixture?.dispose());
+
+    test('fixture files must stay under their own temporary root', () => {
+      expect(() => fixture.path('../outside.json')).toThrow(/fixture path/iu);
+      expect(() => fixture.path('/absolute.json')).toThrow(/fixture path/iu);
+      expect(fixture.path('old/shard-1')).toBe(path.join(fixture.root, 'old/shard-1'));
+    });
+
+    function merge(shards) {
+      const { root } = fixture;
+      for (const [name, data] of Object.entries(shards)) {
+        fixture.writeJson(`${name}/coverage-final.json`, data);
+      }
+      return spawnSync(
+        process.execPath,
+        ['tools/merge-vitest-coverage.mjs', '--input-dir', root, '--output-dir', `${root}/out`],
+        { encoding: 'utf8' }
+      );
+    }
+
+    test.each(['shard-', 'vitest-coverage-shard-'])('accepts complete %s reports', prefix => {
+      const result = merge({ [`${prefix}0`]: report, [`${prefix}1`]: report });
+      expect(result.stderr).toBe('');
+      expect(result.status).toBe(0);
+      expect(readFileSync(fixture.path('out/lcov.info'), 'utf8')).toContain('DA:1,2');
+    });
+
+    const pair = { 'shard-0': report, 'shard-1': report };
+    test('only reads literal shard filenames, never paths from directory entries', () => {
+      const source = readFileSync('tools/merge-vitest-coverage.mjs', 'utf8');
+      expect(source).not.toMatch(/fs\.readFileSync\(\s*[^\s'"]/u);
+    });
+
+    test('a symlink cannot substitute for the second shard directory', () => {
+      symlinkSync('shard-0', fixture.path('shard-1'), 'dir');
+      const result = merge({ 'shard-0': report });
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('Expected exactly two coverage shards');
+      expect(existsSync(fixture.path('out/lcov.info'))).toBe(false);
+    });
+
+    const partial = { 'scripts/background/example.js': report['scripts/background/example.js'] };
+    test.each([
+      ['missing', { 'shard-0': report }],
+      ['wrong index', { 'shard-0': report, 'shard-2': report }],
+      ['duplicate index', { 'shard-0': report, 'vitest-coverage-shard-0': report }],
+      ['mixed layout', { 'shard-0': report, 'vitest-coverage-shard-1': report }],
+      ['extra', { ...pair, 'old/shard-1': report }],
+      ['empty', { ...pair, 'shard-1': {} }],
+      ['invalid', { ...pair, 'shard-1': { 'example.js': {} } }],
+      ['missing core directories', { 'shard-0': partial, 'shard-1': partial }],
+    ])('rejects %s before writing coverage', (_case, shards) => {
+      const result = merge(shards);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toMatch(/shard|no matching files/iu);
+      expect(existsSync(fixture.path('out/lcov.info'))).toBe(false);
+    });
+  });
 
   test('merges statement, function, and branch hit counts across shards', () => {
     const merged = mergeCoverageMaps([
@@ -67,7 +142,14 @@ describe('merge-vitest-coverage', () => {
   });
 
   test('reports global and per-glob threshold failures when metrics are below target', () => {
-    const merged = mergeCoverageMaps([{ '/repo/scripts/background/example.js': { ...sampleFileA, path: '/repo/scripts/background/example.js' } }]);
+    const merged = mergeCoverageMaps([
+      {
+        '/repo/scripts/background/example.js': {
+          ...sampleFileA,
+          path: '/repo/scripts/background/example.js',
+        },
+      },
+    ]);
     const summary = summarizeCoverage(merged);
     const failures = checkThresholds(
       summary,

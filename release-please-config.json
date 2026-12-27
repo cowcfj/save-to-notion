@@ -3,6 +3,8 @@
   "packages": {
     ".": {
       "release-type": "node",
+      "draft": true,
+      "force-tag-creation": false,
       "extra-files": ["manifest.json"],
       "include-component-in-tag": false,
       "exclude-paths": [

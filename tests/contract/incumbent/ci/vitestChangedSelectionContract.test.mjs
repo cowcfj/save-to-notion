@@ -42,7 +42,12 @@ describe('Vitest changed selection contract', () => {
     expect(vitestConfig.test.forceRerunTriggers).toEqual(
       expect.arrayContaining([
         '**/rollup/**',
-        '**/.github/workflows/{ci,coverage-gate,release-please}.yml',
+        '**/.github/actions/setup-ci-runtime/action.yml',
+        '**/.github/workflows/{ci,coverage-gate,release-please,pr-title-check,branch-protection}.yml',
+        '**/vitest.shard.config.mjs',
+        '**/tools/check-release-pr.mjs',
+        '**/tools/check-release-readiness.mjs',
+        '**/release-please-config.json',
         '**/package.json',
         '**/codecov.yml',
         '**/sonar-project.properties',
@@ -54,10 +59,20 @@ describe('Vitest changed selection contract', () => {
     );
   });
 
-  test('runner and line-hit policy files activate the test and CI filters', () => {
+  test('runner and merge policy files activate the test and CI filters', () => {
     for (const filterName of ['test-changed', 'ci-changed']) {
       expect(pathFilters[filterName]).toEqual(
-        expect.arrayContaining(['vitest.config.mjs', 'tools/merge-vitest-coverage.mjs'])
+        expect.arrayContaining([
+          'vitest.config.mjs',
+          'vitest.shard.config.mjs',
+          '.github/workflows/release-please.yml',
+          '.github/workflows/pr-title-check.yml',
+          'release-please-config.json',
+          'tools/check-release-pr.mjs',
+          'tools/check-release-readiness.mjs',
+          'tools/merge-vitest-coverage.mjs',
+          '.github/actions/setup-ci-runtime/action.yml',
+        ])
       );
     }
     expect(pathFilters['test-changed']).toEqual(

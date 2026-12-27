@@ -17,14 +17,15 @@ env:
 jobs:
   changes:
     name: Detect Changes
-    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      pull-requests: read
     outputs:
       test-changed: ${{ steps.changes.outputs.test-changed }}
       bundle-changed: ${{ steps.changes.outputs.bundle-changed }}
       ci-changed: ${{ steps.changes.outputs.ci-changed }}
+      release-pr: ${{ steps.release-pr.outputs.release-pr }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
@@ -36,14 +37,24 @@ jobs:
         id: changes
         uses: dorny/paths-filter@d1c1ffe0248fe513906c8e24db8ea791d46f8590 # v3
         with:
+          list-files: json
           filters: |
+            modified:
+              - modified: '**'
             test-changed:
+              - '.github/actions/setup-ci-runtime/action.yml'
               - 'scripts/**'
               - 'pages/**'
               - 'tests/**'
               - 'rollup/**'
               - 'vitest.config.mjs'
+              - 'vitest.shard.config.mjs'
               - 'tools/merge-vitest-coverage.mjs'
+              - 'tools/check-release-pr.mjs'
+              - 'tools/check-release-readiness.mjs'
+              - '.github/workflows/release-please.yml'
+              - '.github/workflows/pr-title-check.yml'
+              - 'release-please-config.json'
               - '.github/workflows/coverage-gate.yml'
               - 'package.json'
               - 'package-lock.json'
@@ -66,11 +77,32 @@ jobs:
               - 'package-lock.json'
               - '.github/workflows/ci.yml'
             ci-changed:
+              - '.github/actions/setup-ci-runtime/action.yml'
               - '.github/workflows/ci.yml'
               - 'vitest.config.mjs'
+              - 'vitest.shard.config.mjs'
               - 'tools/merge-vitest-coverage.mjs'
+              - 'tools/check-release-pr.mjs'
+              - 'tools/check-release-readiness.mjs'
+              - '.github/workflows/release-please.yml'
+              - '.github/workflows/pr-title-check.yml'
+              - 'release-please-config.json'
+              - '.github/workflows/branch-protection.yml'
               - 'sonar-project.properties'
               - 'codecov.yml'
+
+      - name: Verify Release Please PR identity and file set
+        id: release-pr
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          MODIFIED_FILES: ${{ github.event.pull_request.changed_files == 5 && steps.changes.outputs.modified_files || '[]' }}
+        run: |
+          if [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]] && git show "$BASE_SHA:tools/check-release-pr.mjs" > "$RUNNER_TEMP/check-release-pr.mjs"; then
+            node "$RUNNER_TEMP/check-release-pr.mjs" < "$GITHUB_EVENT_PATH" >> "$GITHUB_OUTPUT"
+          else
+            echo 'release-pr=false' >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Enforce minimatch security floor (ReDoS guard)
         if: steps.changes.outputs.test-changed == 'true' || steps.changes.outputs.bundle-changed == 'true' || steps.changes.outputs.ci-changed == 'true'
@@ -138,7 +170,9 @@ jobs:
   vitest:
     name: Vitest Changed Tests
     needs: changes
-    if: needs.changes.outputs.test-changed == 'true' || needs.changes.outputs.ci-changed == 'true'
+    if: >-
+      needs.changes.outputs.release-pr != 'true' &&
+      (needs.changes.outputs.test-changed == 'true' || needs.changes.outputs.ci-changed == 'true')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -149,17 +183,8 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Setup Node.js 26.x
-        uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6
-        with:
-          node-version: 26.x
-          cache: 'npm'
-
-      - name: Upgrade npm
-        run: |
-          if [ "$(npm --version)" != "11.8.0" ]; then
-            npm install -g npm@11.8.0 --ignore-scripts
-          fi
+      - id: runtime
+        uses: ./.github/actions/setup-ci-runtime
 
       - name: Install dependencies
         env:
@@ -167,17 +192,8 @@ jobs:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
         run: npm ci --ignore-scripts
 
-      - name: Node.js runtime check
-        id: runtime
-        run: |
-          NODE_VERSION="$(node -p 'process.versions.node')"
-          NPM_VERSION="$(npm --version)"
-          node -e "if (process.versions.node.split('.')[0] !== '26') process.exit(1)"
-          test "$NPM_VERSION" = '11.8.0'
-          echo "node-version=$NODE_VERSION" >> "$GITHUB_OUTPUT"
-          echo "Node.js version: $NODE_VERSION"
-          echo "npm version: $NPM_VERSION"
-          echo "Vitest version: $(npx vitest --version)"
+      - name: Vitest version
+        run: npx vitest --version
 
       - name: Lint (non-blocking)
         run: npm run lint
@@ -210,18 +226,12 @@ jobs:
       # Extension E2E 僅於本 repo 本機執行，目前未納入 CI。
       # 未經目標 runner 實測前，不以 headless Service Worker 支援作為停用 CI E2E 的理由。
 
-      - name: Upload Test Artifacts (Action Report)
-        if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: junit-report
-          path: junit.xml
-          if-no-files-found: ignore
-
   build:
     name: Production Build & Size Gate
     needs: changes
-    if: needs.changes.outputs.bundle-changed == 'true' || needs.changes.outputs.ci-changed == 'true'
+    if: >-
+      needs.changes.outputs.release-pr != 'true' &&
+      (needs.changes.outputs.bundle-changed == 'true' || needs.changes.outputs.ci-changed == 'true')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -232,17 +242,8 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Setup Node.js 26.x
-        uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6
-        with:
-          node-version: 26.x
-          cache: 'npm'
-
-      - name: Upgrade npm
-        run: |
-          if [ "$(npm --version)" != "11.8.0" ]; then
-            npm install -g npm@11.8.0 --ignore-scripts
-          fi
+      - id: runtime
+        uses: ./.github/actions/setup-ci-runtime
 
       - name: Install dependencies
         env:
@@ -325,15 +326,15 @@ jobs:
   test:
     name: Test & Build
     needs: [changes, vitest, build]
-    if: always() && !startsWith(github.head_ref, 'release-please--')
+    if: always()
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
       - name: Verify required CI jobs
         run: |
+          test "${{ needs.changes.result }}" = success
           for result in \
-            "${{ needs.changes.result }}" \
             "${{ needs.vitest.result }}" \
             "${{ needs.build.result }}"; do
             if [ "$result" != "success" ] && [ "$result" != "skipped" ]; then

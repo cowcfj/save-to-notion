@@ -15,10 +15,20 @@ const workflow = name => safeLoad(read(`.github/workflows/${name}.yml`));
 const ci = workflow('ci');
 const coverage = workflow('coverage-gate');
 const release = workflow('release-please');
-const runs = job => job.steps.map(step => step.run || '').join('\n');
-const setup = job => job.steps.find(step => step.uses?.startsWith('actions/setup-node@'));
-const runtime = job => job.steps.find(step => step.id === 'runtime');
-const actionRefs = job => job.steps.filter(step => step.uses).map(step => step.uses);
+const shared = './.github/actions/setup-ci-runtime';
+const composite = () => safeLoad(read(`${shared}/action.yml`));
+const steps = job =>
+  job.steps.flatMap(step => (step.uses === shared ? composite().runs.steps : [step]));
+const runs = job =>
+  steps(job)
+    .map(step => step.run || '')
+    .join('\n');
+const setup = job => steps(job).find(step => step.uses?.startsWith('actions/setup-node@'));
+const runtime = job => steps(job).find(step => step.id === 'runtime');
+const actionRefs = job =>
+  steps(job)
+    .filter(step => step.uses)
+    .map(step => step.uses);
 
 const pinnedActions = {
   checkout: 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1',
@@ -32,6 +42,28 @@ const pinnedActions = {
 };
 
 describe('Node 26 migration Phase B', () => {
+  test('CI shares verified setup after checkout; tag builds keep standalone setup', () => {
+    for (const job of [
+      ci.jobs.vitest,
+      ci.jobs.build,
+      coverage.jobs['vitest-coverage-shard'],
+      coverage.jobs['vitest-coverage'],
+    ]) {
+      const checkout = job.steps.findIndex(step => step.uses === pinnedActions.checkout);
+      expect(checkout).toBeGreaterThanOrEqual(0);
+      expect(job.steps[checkout + 1]).toMatchObject({ uses: shared, id: 'runtime' });
+    }
+    expect(composite().outputs['node-version'].value).toBe(
+      '${{ steps.runtime.outputs.node-version }}'
+    );
+    expect(release.jobs['release-assets'].steps.some(step => step.uses === shared)).toBe(false);
+  });
+
+  test('project and lockfile agree on compatible Node engines', () => {
+    const engines = JSON.parse(read('package.json')).engines;
+    expect(engines.node).toBe('^22.22.2 || ^24.15.0 || >=26.0.0');
+    expect(JSON.parse(read('package-lock.json')).packages[''].engines).toEqual(engines);
+  });
   test('final profile promotes every formal runner job and removes the candidate', () => {
     for (const job of [
       ci.jobs.vitest,
@@ -62,7 +94,7 @@ describe('Node 26 migration Phase B', () => {
       expect(step.run).not.toContain('printenv');
     }
     expect(runs(ci.jobs.vitest)).not.toContain('Node.js 24.x');
-    expect(ci.jobs.vitest.steps.find(step => step.name === 'Node.js runtime check').id).toBe(
+    expect(steps(ci.jobs.vitest).find(step => step.name === 'Node.js runtime check').id).toBe(
       'runtime'
     );
   });
@@ -148,7 +180,6 @@ describe('Node 26 migration Phase B', () => {
       pinnedActions.checkout,
       pinnedActions.setupNode,
       pinnedActions.cache,
-      pinnedActions.uploadArtifact,
     ]);
     expect(actionRefs(ci.jobs.build)).toEqual([
       pinnedActions.checkout,
@@ -172,7 +203,10 @@ describe('Node 26 migration Phase B', () => {
       pinnedActions.codecov,
     ]);
     expect(actionRefs(release.jobs['release-please'])).toEqual([pinnedActions.releasePlease]);
+    expect(actionRefs(release.jobs['release-pr'])).toEqual([pinnedActions.releasePlease]);
+    expect(actionRefs(release.jobs.publish)).toEqual([pinnedActions.checkout]);
     expect(actionRefs(release.jobs['release-assets'])).toEqual([
+      pinnedActions.checkout,
       pinnedActions.checkout,
       pinnedActions.setupNode,
     ]);
@@ -180,13 +214,54 @@ describe('Node 26 migration Phase B', () => {
 });
 
 describe('release safety boundary', () => {
+  test('only a successful automatic draft upload can reach publication', () => {
+    const { publish, 'release-assets': assets } = release.jobs;
+    expect(publish.needs).toEqual(['release-please', 'release-assets']);
+    expect(publish.if).toBe(
+      "success() && github.event_name == 'push' && needs.release-please.outputs.release_created == 'true'"
+    );
+    expect(publish.permissions).toEqual({ contents: 'write', actions: 'read' });
+    expect(publish.steps[0].with['persist-credentials']).toBe(false);
+    expect(publish.steps.at(-1).run).toBe('node tools/check-release-readiness.mjs publish');
+    expect(publish.steps.at(-1).env).toMatchObject({
+      DRAFT_ID: '${{ needs.release-please.outputs.draft_id }}',
+      RELEASE_SHA: '${{ needs.release-please.outputs.sha }}',
+      TAG_NAME: '${{ needs.release-please.outputs.tag_name }}',
+      ZIP_DIGEST: '${{ needs.release-assets.outputs.digest }}',
+    });
+    expect(assets.env.DRAFT_ID).toBe('${{ needs.release-please.outputs.draft_id }}');
+    expect(assets.outputs.digest).toBe('${{ steps.upload.outputs.digest }}');
+    expect(assets.steps.find(step => step.id === 'upload').run).toContain('sha256sum');
+  });
+
   test('發布仍由 release-please 管理，保留 manual dispatch 與 always guard', () => {
+    const preflight = release.jobs['release-preflight'];
+    expect(actionRefs(preflight)).toEqual([pinnedActions.checkout]);
+    const checkout = preflight.steps.find(step => step.uses === pinnedActions.checkout);
+    expect(checkout.with['persist-credentials']).toBe(false);
+    expect(release.jobs['release-please'].needs).toBe('release-preflight');
+    expect(preflight.permissions).toEqual({
+      actions: 'read',
+      contents: 'read',
+      issues: 'read',
+      'pull-requests': 'read',
+    });
+    expect(runs(preflight)).toContain('check-release-readiness.mjs preflight');
+    expect(release.jobs['release-please'].outputs.sha).toBe('${{ steps.release.outputs.sha }}');
     expect(release.jobs['release-please'].if).toBe("${{ github.event_name == 'push' }}");
     const assets = release.jobs['release-assets'];
-    expect(assets.needs).toBe('release-please');
-    expect(assets.if).toBe(
-      "${{ always() && (needs.release-please.outputs.release_created == 'true' || github.event_name == 'workflow_dispatch') }}"
+    expect(assets.steps.find(step => step.id === 'source').run).toContain(
+      'node tools/check-release-readiness.mjs source >> "$GITHUB_OUTPUT"'
     );
+    expect(assets.needs).toBe('release-please');
+    expect(assets.if.replace(/\s+/gu, ' ').trim()).toBe(
+      'always() && !cancelled() && ' +
+        "((needs.release-please.result == 'success' && needs.release-please.outputs.release_created == 'true') || " +
+        "(github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))"
+    );
+    const checkouts = assets.steps.filter(step => step.uses === pinnedActions.checkout);
+    expect(checkouts[1].with.ref).toBe('${{ steps.source.outputs.sha }}');
+    expect(checkouts.every(step => step.with['persist-credentials'] === false)).toBe(true);
     expect(release.env).toBeUndefined();
     expect(setup(assets).with['node-version']).toBe('26.x');
     expect(assets.steps.find(step => step.name === 'Upgrade npm').run).toBe(
@@ -230,10 +305,15 @@ describe('release safety boundary', () => {
     expect(size).toContain('--mode=hard');
     expect(size).toContain('--scope=package');
     const upload = assets.steps.find(step => step.name === 'Upload Release Artifact');
-    expect(upload.env.TAG_NAME).toBe(
+    expect(assets.env.TAG_NAME).toBe(
       '${{ needs.release-please.outputs.tag_name || inputs.tag_name }}'
     );
-    expect(upload.run).toContain('gh release upload "$TAG_NAME" "$ZIP_FILE" --clobber');
+    expect(upload.env.ZIP_FILE).toBe('${{ steps.package.outputs.zip_path }}');
+    expect(upload.run).toContain('gh release upload "$TAG_NAME" "$ZIP_FILE"');
+    expect(upload.run).not.toContain('--clobber');
+    const verify = upload.run.indexOf('check-release-readiness.mjs" verify');
+    expect(verify).toBeGreaterThan(-1);
+    expect(upload.run.indexOf('gh release upload')).toBeGreaterThan(verify);
   });
 });
 

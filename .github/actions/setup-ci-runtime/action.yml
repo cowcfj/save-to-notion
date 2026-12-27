@@ -1,0 +1,30 @@
+name: Setup CI runtime
+description: Install and verify the project Node.js and npm versions
+outputs:
+  node-version:
+    description: Resolved Node.js version for cache keys
+    value: ${{ steps.runtime.outputs.node-version }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6
+      with:
+        node-version: 26.x
+        cache: npm
+    - name: Upgrade npm
+      shell: bash
+      run: |
+        if [ "$(npm --version)" != "11.8.0" ]; then
+          npm install -g npm@11.8.0 --ignore-scripts
+        fi
+    - name: Node.js runtime check
+      id: runtime
+      shell: bash
+      run: |
+        NODE_VERSION="$(node -p 'process.versions.node')"
+        NPM_VERSION="$(npm --version)"
+        node -e "if (process.versions.node.split('.')[0] !== '26') process.exit(1)"
+        test "$NPM_VERSION" = '11.8.0'
+        echo "node-version=$NODE_VERSION" >> "$GITHUB_OUTPUT"
+        echo "Node.js version: $NODE_VERSION"
+        echo "npm version: $NPM_VERSION"

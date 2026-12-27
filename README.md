@@ -275,6 +275,8 @@ npm install
 npm run package:local-unpacked
 ```
 
+正式 CI 驗證環境為 Node.js 26.x 和 npm 11.8.0。`engines.node` 描述依賴相容範圍，不代表每個版本都有 CI 驗證。
+
 `npm install` 會透過 `postinstall` 準備 `scripts/config/env/build.js` 並執行 `npm run build`。打包指令會把 `dist/` 和擴充功能所需的其他檔案複製到 `.tmp/extension-unpacked/`。
 
 開啟 `chrome://extensions/`，啟用「開發人員模式」，點選「載入未封裝項目」，選取 **`.tmp/extension-unpacked/`**。請勿直接載入專案根目錄，以免將開發依賴和測試產物一併載入。
@@ -314,8 +316,8 @@ flowchart LR
     vitest --> v8["V8 Coverage"]
     tests --> pw["Playwright"]
     vitest --> correctness["單元、整合與 PR 相關測試"]
-    v8 --> hits["正式覆蓋率與指定行驗證"]
-    hits -->|CI 上傳| codecov["Codecov"]
+    v8 --> merged["CI 合併兩個分片並檢查覆蓋率門檻"]
+    merged -->|單次上傳 LCOV| codecov["Codecov"]
     pw --> browser["Chromium 端到端測試"]
 ```
 
@@ -330,6 +332,10 @@ flowchart LR
 | `npm run lint`          | 執行 ESLint 檢查                                                           |
 
 PR 需要跑測試時，[CI 工作流程](.github/workflows/ci.yml) 會依變更平行執行 Vitest 測試與生產建置檢查。[Coverage Gate](.github/workflows/coverage-gate.yml) 透過 `npm run test:coverage:shard` 分片平行收集 V8 覆蓋率，再以 `npm run test:coverage:merge` 合併並套用與本地 `npm run test:coverage` 相同的全域（80% / 70%）與核心目錄 per-glob（85% / 75%）門檻。驗證通過後，CI 會將 `coverage/native-esm/lcov.info` 上傳至 Codecov。
+
+分片設定、Release Please 設定與流程、PR title 流程及發布檢查工具的變更也會觸發契約測試與完整覆蓋率。只有同一 repo 的 `github-actions[bot]` 從指定 Release Please 分支送往 `main`、且恰好只修改五份[版本檔](tools/check-release-pr.mjs)時，才適用發布豁免。PR 標題仍須合規；資料不全或混入其他變更時依一般 PR 分類。
+
+自動發布先由 Release Please 建立草稿，不預建 tag。工作流程會驗證草稿實際指向的 `main` 提交已通過 CI 與 Coverage Gate，從該提交建置、檢查並上傳 ZIP，再核對草稿 ID、SHA 和 ZIP digest 才公開。若發布中斷，請先查閱[復原步驟](tools/README.md#release-recovery)。手動補發只為既有正式 Release 補上缺少的 ZIP，不公開草稿或覆寫資產。分支保護與合併偏好由 GitHub 設定管理，CI 不再寫入。
 
 ### 🔌 自訂 Notion OAuth (適用於二次開發)
 

@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseAst } from 'rollup/parseAst';
 import vitestConfig from '../../../../vitest.config.mjs';
+import shardConfig from '../../../../vitest.shard.config.mjs';
 
 const rootDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 if (process.cwd() !== rootDirectory) {
@@ -83,9 +84,19 @@ describe('CI policy contract', () => {
       expect(evaluateTitleGuard(job.if, event, 'feature/example')).toBe(expected);
     });
 
-    test('release-please branches skip validation even after a title edit', () => {
-      const event = { action: 'edited', changes: { title } };
-      expect(evaluateTitleGuard(job.if, event, 'release-please--main')).toBe(false);
+    test('validates generated titles and human edits on release-prefixed branches', () => {
+      const event = { action: 'opened', pull_request: { user: { login: 'github-actions[bot]' } } };
+      expect(
+        evaluateTitleGuard(
+          job.if,
+          event,
+          'release-please--branches--main--components--notion-smart-clipper'
+        )
+      ).toBe(true);
+      expect(
+        evaluateTitleGuard(job.if, { action: 'edited', changes: { title } }, 'release-please--main')
+      ).toBe(true);
+      expect(job.steps[0].with.types.split(/\s+/u)).toContain('chore');
     });
 
     test.each([
@@ -114,6 +125,28 @@ describe('CI policy contract', () => {
     const activeWorkflowSources = ['ci.yml', 'coverage-gate.yml'].map(readWorkflow).join('\n');
     expect(activeWorkflowSources).not.toContain('.github/workflows/sonarcloud.yml');
     expect(activeWorkflowSources).not.toContain('SonarCloud Scan');
+  });
+
+  test('release-please only creates drafts without pre-creating tags', () => {
+    expect(rootReleaseConfig()).toMatchObject({ draft: true, 'force-tag-creation': false });
+    const jobs = parseWorkflow('release-please.yml').jobs;
+    const create = jobs['release-please'];
+    expect(create.steps.find(step => step.id === 'release').with['skip-github-pull-request']).toBe(
+      true
+    );
+    expect(create.outputs.draft_id).toBe('${{ steps.release.outputs.id }}');
+    expect(runs(create)).toContain('--paginate');
+    const next = jobs['release-pr'];
+    expect(next.needs).toEqual(['release-please', 'publish']);
+    expect(
+      next.steps.find(step => step.uses === releasePleaseNode24ActionRef).with[
+        'skip-github-release'
+      ]
+    ).toBe(true);
+    expect(next.if.replace(/\s+/gu, ' ').trim()).toBe(
+      "always() && !cancelled() && github.event_name == 'push' && needs.release-please.result == 'success' && " +
+        "(needs.release-please.outputs.releases_created == 'false' || needs.publish.result == 'success')"
+    );
   });
 
   test('release-please keeps test commits hidden from release notes', () => {
@@ -169,6 +202,9 @@ describe('CI policy contract', () => {
     expect(source).toContain('name: Vitest Full Coverage');
     expect(shardJob.environment.name).toContain('manual-heavy-gate');
     expect(shardJob.strategy.matrix.shard).toEqual(['1/2', '2/2']);
+    const upload = shardJob.steps.find(step => step.uses?.startsWith('actions/upload-artifact@'));
+    expect(upload.with['if-no-files-found']).toBe('error');
+    expect(upload.with.name).toBe('vitest-coverage-shard-${{ strategy.job-index }}');
     expect(runs(shardJob)).toContain(
       'npm run test:coverage:shard -- --shard=${{ matrix.shard }} --coverage.reportsDirectory=.tmp/coverage-shards/shard-${{ strategy.job-index }}'
     );
@@ -183,7 +219,78 @@ describe('CI policy contract', () => {
     expect(source).not.toContain('native-esm-parity');
   });
 
-  test('Coverage Gate classifier routes Vitest and line-hit policy changes', () => {
+  test('the retired classic protection writer is absent', () => {
+    expect(fs.existsSync('.github/workflows/branch-protection.yml')).toBe(false);
+  });
+
+  test('shards collect the same projects and V8 sources but defer thresholds to merge', () => {
+    expect(shardConfig.test.projects).toEqual(vitestConfig.test.projects);
+    expect(shardConfig.test.coverage).toEqual({
+      ...vitestConfig.test.coverage,
+      thresholds: undefined,
+    });
+  });
+
+  test.each([
+    ['docs', ['README.md'], false],
+    ['title policy', ['.github/workflows/pr-title-check.yml'], true],
+    ['release config', ['release-please-config.json'], true],
+    ['release workflow', ['.github/workflows/release-please.yml'], true],
+    ['shard config', ['vitest.shard.config.mjs'], true],
+    ['mixed', ['release-please-config.json', 'scripts/background.js'], true],
+    ['ordinary package change', ['package.json'], true],
+  ])('routes %s to the appropriate PR tests and coverage gate', (_, files, expected) => {
+    const filters = job => safeLoad(job.steps.find(step => step.id === 'changes').with.filters);
+    const ci = filters(parseWorkflow('ci.yml').jobs.changes);
+    const coverage = filters(parseWorkflow('coverage-gate.yml').jobs['coverage-classifier']);
+    const matches = patterns =>
+      files.some(file => patterns.some(pattern => path.matchesGlob(file, pattern)));
+    expect(matches([...ci['test-changed'], ...ci['ci-changed']])).toBe(expected);
+    expect(matches(coverage['coverage-relevant'])).toBe(expected);
+  });
+
+  test('the PR checklist defers heavy-gate applicability to the classifier', () => {
+    const template = fs.readFileSync('.github/pull_request_template.md', 'utf8');
+    expect(template).toContain('`should-run=false`');
+    expect(template).not.toContain('僅文件變更或');
+  });
+
+  test('both classifiers verify the same modified paths and PR identity before skipping work', () => {
+    const ci = parseWorkflow('ci.yml').jobs;
+    const coverage = parseWorkflow('coverage-gate.yml').jobs['coverage-classifier'];
+    for (const job of [ci.changes, coverage]) {
+      expect(job.if).toBeUndefined();
+      expect(job.permissions).toEqual({ contents: 'read', 'pull-requests': 'read' });
+      const filter = job.steps.find(step => step.id === 'changes');
+      expect(filter.with['list-files']).toBe('json');
+      expect(safeLoad(filter.with.filters).modified).toEqual([{ modified: '**' }]);
+      const guard = job.steps.find(step => step.id === 'release-pr');
+      expect(job.steps.indexOf(guard)).toBeGreaterThan(job.steps.indexOf(filter));
+      expect(guard.if).toBe("github.event_name == 'pull_request'");
+      expect(guard.env.BASE_SHA).toBe('${{ github.event.pull_request.base.sha }}');
+      const checkout = job.steps.find(step => step.uses?.startsWith('actions/checkout@'));
+      expect([0, 2]).toContain(checkout.with['fetch-depth']);
+      expect(guard.run.trim()).toBe(
+        [
+          'if [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]] && git show "$BASE_SHA:tools/check-release-pr.mjs" > "$RUNNER_TEMP/check-release-pr.mjs"; then',
+          '  node "$RUNNER_TEMP/check-release-pr.mjs" < "$GITHUB_EVENT_PATH" >> "$GITHUB_OUTPUT"',
+          'else',
+          `  echo 'release-pr=false' >> "$GITHUB_OUTPUT"`,
+          'fi',
+        ].join('\n')
+      );
+      expect(guard.env.MODIFIED_FILES).toBe(
+        "${{ github.event.pull_request.changed_files == 5 && steps.changes.outputs.modified_files || '[]' }}"
+      );
+    }
+    expect(ci.changes.outputs['release-pr']).toBe('${{ steps.release-pr.outputs.release-pr }}');
+    expect(ci.build.if).toContain("needs.changes.outputs.release-pr != 'true'");
+    expect(ci.test.if).toBe('always()');
+    expect(runs(coverage)).toContain('steps.release-pr.outputs.release-pr');
+    expect(runs(coverage)).not.toContain('github.head_ref');
+  });
+
+  test('Coverage Gate classifier routes Vitest and merge policy changes', () => {
     const workflow = parseWorkflow('coverage-gate.yml');
     const filters = safeLoad(
       workflow.jobs['coverage-classifier'].steps.find(step => step.id === 'changes').with.filters
@@ -191,7 +298,14 @@ describe('CI policy contract', () => {
     expect(filters['coverage-relevant']).toEqual(
       expect.arrayContaining([
         'vitest.config.mjs',
+        '.github/actions/setup-ci-runtime/action.yml',
         'tools/merge-vitest-coverage.mjs',
+        'vitest.shard.config.mjs',
+        'tools/check-release-pr.mjs',
+        'tools/check-release-readiness.mjs',
+        '.github/workflows/release-please.yml',
+        '.github/workflows/pr-title-check.yml',
+        'release-please-config.json',
         '.github/workflows/coverage-gate.yml',
         'package.json',
       ])
@@ -228,7 +342,7 @@ describe('CI policy contract', () => {
 
     test('PRs run changed Vitest tests once; non-PR runs list suites; Test & Build aggregates', () => {
       expect(vitestJob.if).toBe(
-        "needs.changes.outputs.test-changed == 'true' || needs.changes.outputs.ci-changed == 'true'"
+        "needs.changes.outputs.release-pr != 'true' && (needs.changes.outputs.test-changed == 'true' || needs.changes.outputs.ci-changed == 'true')"
       );
       const checkout = vitestSteps.find(step => step.name === 'Checkout repository');
       expect(checkout.with['fetch-depth']).toBe(0);
@@ -259,7 +373,7 @@ describe('CI policy contract', () => {
       expect(vitestConfig.test.forceRerunTriggers).toEqual(
         expect.arrayContaining([
           '**/rollup/**',
-          '**/.github/workflows/{ci,coverage-gate,release-please}.yml',
+          '**/vitest.shard.config.mjs',
           '**/package.json',
           '**/tools/merge-vitest-coverage.mjs',
         ])

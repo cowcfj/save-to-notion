@@ -22,6 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      pull-requests: read
     outputs:
       should-run: ${{ steps.decision.outputs.should-run }}
     steps:
@@ -29,7 +30,7 @@ jobs:
         if: github.event_name == 'pull_request'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          fetch-depth: 1
+          fetch-depth: 2 # Include the base parent of the PR merge commit.
           persist-credentials: false
 
       - name: 偵測覆蓋率相關變更
@@ -37,19 +38,43 @@ jobs:
         if: github.event_name == 'pull_request'
         uses: dorny/paths-filter@d1c1ffe0248fe513906c8e24db8ea791d46f8590
         with:
+          list-files: json
           filters: |
+            modified:
+              - modified: '**'
             coverage-relevant:
+              - '.github/actions/setup-ci-runtime/action.yml'
               - 'scripts/**'
               - 'pages/**'
               - 'tests/**'
               - 'vitest.config.mjs'
+              - 'vitest.shard.config.mjs'
               - 'tools/merge-vitest-coverage.mjs'
+              - 'tools/check-release-pr.mjs'
+              - 'tools/check-release-readiness.mjs'
+              - '.github/workflows/release-please.yml'
+              - '.github/workflows/pr-title-check.yml'
+              - 'release-please-config.json'
+              - '.github/workflows/branch-protection.yml'
               - 'package.json'
               - 'package-lock.json'
               - 'sonar-project.properties'
               - 'codecov.yml'
               - '.github/workflows/ci.yml'
               - '.github/workflows/coverage-gate.yml'
+
+      - name: Verify Release Please PR identity and file set
+        id: release-pr
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          MODIFIED_FILES: ${{ github.event.pull_request.changed_files == 5 && steps.changes.outputs.modified_files || '[]' }}
+        run: |
+          if [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]] && git show "$BASE_SHA:tools/check-release-pr.mjs" > "$RUNNER_TEMP/check-release-pr.mjs"; then
+            node "$RUNNER_TEMP/check-release-pr.mjs" < "$GITHUB_EVENT_PATH" >> "$GITHUB_OUTPUT"
+          else
+            echo 'release-pr=false' >> "$GITHUB_OUTPUT"
+          fi
 
       - name: 判斷是否需要完整覆蓋率
         id: decision
@@ -58,7 +83,7 @@ jobs:
 
           if [ "${{ github.event_name }}" != "pull_request" ]; then
             SHOULD_RUN=true
-          elif [ "${{ startsWith(github.head_ref, 'release-please--') }}" = "true" ]; then
+          elif [ "${{ steps.release-pr.outputs.release-pr }}" = "true" ]; then
             SHOULD_RUN=false
           elif [ "${{ steps.changes.outputs.coverage-relevant }}" = "true" ]; then
             SHOULD_RUN=true
@@ -87,28 +112,8 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      - name: 設定 Node.js
-        uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238
-        with:
-          node-version: 26.x
-          cache: npm
-
-      - name: 升級 npm
-        run: |
-          if [ "$(npm --version)" != "11.8.0" ]; then
-            npm install -g npm@11.8.0 --ignore-scripts
-          fi
-
-      - name: 確認正式 runtime
-        id: runtime
-        run: |
-          NODE_VERSION="$(node -p 'process.versions.node')"
-          NPM_VERSION="$(npm --version)"
-          node -e "if (process.versions.node.split('.')[0] !== '26') process.exit(1)"
-          test "$NPM_VERSION" = '11.8.0'
-          echo "node-version=$NODE_VERSION" >> "$GITHUB_OUTPUT"
-          echo "Node.js version: $NODE_VERSION"
-          echo "npm version: $NPM_VERSION"
+      - id: runtime
+        uses: ./.github/actions/setup-ci-runtime
 
       - name: 安裝依賴
         env:
@@ -138,6 +143,7 @@ jobs:
         with:
           name: vitest-coverage-shard-${{ strategy.job-index }}
           path: .tmp/coverage-shards/shard-${{ strategy.job-index }}/coverage-final.json
+          if-no-files-found: error
           retention-days: 1
 
   vitest-coverage:
@@ -161,17 +167,8 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      - name: 設定 Node.js
-        uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238
-        with:
-          node-version: 26.x
-          cache: npm
-
-      - name: 升級 npm
-        run: |
-          if [ "$(npm --version)" != "11.8.0" ]; then
-            npm install -g npm@11.8.0 --ignore-scripts
-          fi
+      - id: runtime
+        uses: ./.github/actions/setup-ci-runtime
 
       - name: 安裝依賴
         env:
