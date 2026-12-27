@@ -4,7 +4,7 @@ This directory contains repo-local automation used by tests, CI, release packagi
 
 ## Active Tools
 
-`check-release-readiness.mjs` verifies main push runs before Release Please, resolves a published tag to a verified commit, and checks the measured ZIP and version before upload. The `source` command emits `sha=<commit>` on stdout. Release metadata and the ZIP must be at their expected checkout paths, not symlinks. It never creates tags or uploads files.
+`check-release-readiness.mjs` checks main push runs before Release Please. `source` verifies the bot draft ID and commit for automatic releases, or the published tag for manual ZIP repair, and emits `sha=<commit>`. `verify` checks the checkout, version and measured ZIP before upload. Metadata and the ZIP must be at their expected checkout paths, not symlinks. Only `publish` writes to GitHub: on a main push it verifies the gates again, checks the single uploaded ZIP digest and promotes the same draft by ID. GitHub creates the tag on publication.
 
 `check-release-pr.mjs` reads the event JSON on stdin, checks the PR author, repository, branch and five modified release files (`MODIFIED_FILES` from `paths-filter`), and emits `release-pr=true` or `release-pr=false` on stdout. CI and Coverage Gate run the verifier from the PR base SHA in the runner's temporary directory. If the base lacks the verifier or the paths do not match, normal PR routing applies.
 
@@ -19,6 +19,12 @@ This directory contains repo-local automation used by tests, CI, release packagi
 | `inject-manifest-key.mjs`             | Active packaging helper     | Copies `manifest.json` and injects an optional local development extension key.                                                                                        | `tools/package-extension.sh`                                                          |
 | `package-extension.sh`                | Active packaging helper     | Builds release/unpacked extension package contents from `dist/`, `pages/`, `styles/`, and static assets.                                                               | `npm run package:local-unpacked`, release workflows                                   |
 | `static-import-parser.mjs`            | Active helper module        | Parses static import/export specifiers for boundary and bundle-shape checks.                                                                                           | Boundary tooling and contract tests                                                   |
+
+## Release recovery
+
+- An unfinished bot draft blocks new automatic releases. Inspect the original run and draft ID. After correcting a transient failure, use **Re-run failed jobs** in that run, not a fresh dispatch or a rerun of all jobs.
+- If upload already succeeded and only `publish` failed, retry that job with its original inputs after confirming the draft, target SHA and ZIP digest. An existing asset is never overwritten.
+- If the creation or upload outcome is ambiguous, the original run cannot be resumed, or the tag already exists, stop and inspect the release, tag, asset and PR labels before taking any manual action. Do not retag, delete or publish a draft to bypass verification. Manual dispatch only repairs a missing ZIP on an already published release.
 
 ## Retired Surfaces
 

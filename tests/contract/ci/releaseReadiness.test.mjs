@@ -1,5 +1,5 @@
 /** @vitest-environment node */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync, renameSync, symlinkSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -101,6 +101,130 @@ describe('same-revision release policy', () => {
     const checked = [];
     await expect(policy.preflight(sha, api, id => checked.push(id))).rejects.toThrow(/main/u);
     expect(checked.sort()).toEqual([sha, previous]);
+  });
+
+  describe('draft publication', () => {
+    const digest = `sha256:${'a'.repeat(64)}`;
+    const candidate = { id: '42', sha, tag, digest };
+    const asset = { name: path.basename(file), state: 'uploaded', digest };
+    const draft = {
+      id: 42,
+      tag_name: tag,
+      target_commitish: sha,
+      author: { login: 'github-actions[bot]' },
+      draft: true,
+      prerelease: false,
+      assets: [asset],
+    };
+
+    function scenario(overrides = {}, refs = []) {
+      const writes = [];
+      const request = (route, ...args) => {
+        if (route === 'releases/42') {
+          if (!args.length) return { ...draft, ...overrides };
+          writes.push([route, ...args]);
+          return { ...draft, draft: false };
+        }
+        if (route === `git/matching-refs/tags/${tag}`) return refs;
+        if (route === `compare/${sha}...main`) return { merge_base_commit: { sha } };
+        if (route === `commits?sha=refs%2Ftags%2F${tag}&per_page=1`) return [{ sha }];
+        throw new Error(route);
+      };
+      return { request, writes };
+    }
+
+    test('source accepts only the exact empty draft, not a published release or already uploaded ZIP', () => {
+      const { request } = scenario({ assets: [] });
+      expect(policy.resolveDraft(candidate, request)).toBe(sha);
+      expect(() => policy.resolveDraft(candidate, scenario().request)).toThrow(/asset/iu);
+      expect(() => policy.resolveDraft({ ...candidate, id: '' }, request)).toThrow(/ID/u);
+      expect(() => policy.resolveDraft({ ...candidate, sha: '' }, request)).toThrow(/SHA/u);
+    });
+
+    test('checks the candidate commit and promotes only that ID, tag and SHA', async () => {
+      const { request, writes } = scenario();
+      const check = vi.fn();
+      await policy.publishDraft(candidate, request, check);
+      expect(check).toHaveBeenCalledWith(sha, request);
+      expect(writes).toEqual([
+        [
+          'releases/42',
+          '--method',
+          'PATCH',
+          '-F',
+          'draft=false',
+          '-f',
+          `tag_name=${tag}`,
+          '-f',
+          `target_commitish=${sha}`,
+        ],
+      ]);
+    });
+
+    test.each([
+      ['different draft', { id: 43 }],
+      ['different version', { tag_name: 'v2.84.1' }],
+      ['different commit after preflight', { target_commitish: 'c'.repeat(40) }],
+      ['wrong author', { author: { login: 'other' } }],
+      ['already published', { draft: false }],
+      ['prerelease', { prerelease: true }],
+      ['no asset', { assets: [] }],
+      ['unexpected asset', { assets: [asset, asset] }],
+      ['wrong ZIP', { assets: [{ ...asset, name: 'another.zip' }] }],
+      ['unfinished upload', { assets: [{ ...asset, state: 'open' }] }],
+      ['digest mismatch', { assets: [{ ...asset, digest: null }] }],
+      ['existing tag', {}, [{ ref: `refs/tags/${tag}` }]],
+    ])('never publishes on %s', async (_, changes, refs) => {
+      const { request, writes } = scenario(changes, refs);
+      await expect(policy.publishDraft(candidate, request, vi.fn())).rejects.toThrow(
+        /draft|asset|tag/iu
+      );
+      expect(writes).toEqual([]);
+    });
+
+    test('a failed rerun or missing digest blocks promotion', async () => {
+      const { request, writes } = scenario();
+      const failed = vi.fn().mockRejectedValue(new Error('failed gate'));
+      await expect(policy.publishDraft(candidate, request, failed)).rejects.toThrow('failed gate');
+      await expect(
+        policy.publishDraft({ ...candidate, digest: '' }, request, vi.fn())
+      ).rejects.toThrow(/digest/iu);
+      expect(writes).toEqual([]);
+    });
+
+    test.each([
+      ['workflow_dispatch', 'refs/heads/main'],
+      ['push', 'refs/heads/develop'],
+    ])('rejects publish from %s on %s before calling GitHub', (event, ref) => {
+      const result = spawnSync(process.execPath, ['tools/check-release-readiness.mjs', 'publish'], {
+        env: { GITHUB_EVENT_NAME: event, GITHUB_REF: ref },
+        encoding: 'utf8',
+      });
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('Only a main push can publish');
+    });
+
+    test('rejects a non-main draft before publishing', async () => {
+      const { request, writes } = scenario();
+      const diverged = (route, ...args) =>
+        route.startsWith('compare/')
+          ? { merge_base_commit: { sha: 'b'.repeat(40) } }
+          : request(route, ...args);
+      await expect(policy.publishDraft(candidate, diverged, vi.fn())).rejects.toThrow(
+        /not on main/u
+      );
+      expect(writes).toEqual([]);
+    });
+
+    test('reports unexpected tag resolution after PATCH without retrying the write', async () => {
+      const { request, writes } = scenario();
+      const moved = (route, ...args) =>
+        route.startsWith('commits?') ? [{ sha: 'c'.repeat(40) }] : request(route, ...args);
+      await expect(policy.publishDraft(candidate, moved, vi.fn())).rejects.toThrow(
+        /inspect before retrying/u
+      );
+      expect(writes).toHaveLength(1);
+    });
   });
 
   test('tag must correspond to an existing release on main without the target asset', () => {

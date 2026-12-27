@@ -335,7 +335,7 @@ PR 需要跑測試時，[CI 工作流程](.github/workflows/ci.yml) 會依變更
 
 分片設定、Release Please 設定與流程、PR title 流程及發布檢查工具的變更也會觸發契約測試與完整覆蓋率。只有同一 repo 的 `github-actions[bot]` 從指定 Release Please 分支送往 `main`、且恰好只修改五份[版本檔](tools/check-release-pr.mjs)時，才適用發布豁免。PR 標題仍須合規；資料不全或混入其他變更時依一般 PR 分類。
 
-自動發布要先確認同一 `main` 提交的 CI 與 Coverage Gate 成功。手動補發僅為既有正式 Release 補上缺少的 ZIP，從該 tag 的 commit 建置，不覆寫既有資產。分支保護與合併偏好由 GitHub 設定管理，CI 不再寫入。
+自動發布先由 Release Please 建立草稿，不預建 tag。工作流程會驗證草稿實際指向的 `main` 提交已通過 CI 與 Coverage Gate，從該提交建置、檢查並上傳 ZIP，再核對草稿 ID、SHA 和 ZIP digest 才公開。若發布中斷，請先查閱[復原步驟](tools/README.md#release-recovery)。手動補發只為既有正式 Release 補上缺少的 ZIP，不公開草稿或覆寫資產。分支保護與合併偏好由 GitHub 設定管理，CI 不再寫入。
 
 ### 🔌 自訂 Notion OAuth (適用於二次開發)
 

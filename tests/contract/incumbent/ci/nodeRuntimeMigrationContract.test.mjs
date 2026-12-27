@@ -203,6 +203,8 @@ describe('Node 26 migration Phase B', () => {
       pinnedActions.codecov,
     ]);
     expect(actionRefs(release.jobs['release-please'])).toEqual([pinnedActions.releasePlease]);
+    expect(actionRefs(release.jobs['release-pr'])).toEqual([pinnedActions.releasePlease]);
+    expect(actionRefs(release.jobs.publish)).toEqual([pinnedActions.checkout]);
     expect(actionRefs(release.jobs['release-assets'])).toEqual([
       pinnedActions.checkout,
       pinnedActions.checkout,
@@ -212,6 +214,26 @@ describe('Node 26 migration Phase B', () => {
 });
 
 describe('release safety boundary', () => {
+  test('only a successful automatic draft upload can reach publication', () => {
+    const { publish, 'release-assets': assets } = release.jobs;
+    expect(publish.needs).toEqual(['release-please', 'release-assets']);
+    expect(publish.if).toBe(
+      "success() && github.event_name == 'push' && needs.release-please.outputs.release_created == 'true'"
+    );
+    expect(publish.permissions).toEqual({ contents: 'write', actions: 'read' });
+    expect(publish.steps[0].with['persist-credentials']).toBe(false);
+    expect(publish.steps.at(-1).run).toBe('node tools/check-release-readiness.mjs publish');
+    expect(publish.steps.at(-1).env).toMatchObject({
+      DRAFT_ID: '${{ needs.release-please.outputs.draft_id }}',
+      RELEASE_SHA: '${{ needs.release-please.outputs.sha }}',
+      TAG_NAME: '${{ needs.release-please.outputs.tag_name }}',
+      ZIP_DIGEST: '${{ needs.release-assets.outputs.digest }}',
+    });
+    expect(assets.env.DRAFT_ID).toBe('${{ needs.release-please.outputs.draft_id }}');
+    expect(assets.outputs.digest).toBe('${{ steps.upload.outputs.digest }}');
+    expect(assets.steps.find(step => step.id === 'upload').run).toContain('sha256sum');
+  });
+
   test('發布仍由 release-please 管理，保留 manual dispatch 與 always guard', () => {
     const preflight = release.jobs['release-preflight'];
     expect(actionRefs(preflight)).toEqual([pinnedActions.checkout]);

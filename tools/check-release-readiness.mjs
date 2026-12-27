@@ -19,10 +19,10 @@ function githubCliPath() {
   return '/usr/local/bin/gh';
 }
 
-function api(route) {
+function api(route, ...options) {
   const output = execFileSync(
     githubCliPath(),
-    ['api', `repos/${process.env.GITHUB_REPOSITORY}/${route}`],
+    ['api', `repos/${process.env.GITHUB_REPOSITORY}/${route}`, ...options],
     {
       env: commandEnv,
       encoding: 'utf8',
@@ -107,6 +107,17 @@ function assetName(tag) {
   return `notion-smart-clipper-${tag}.zip`;
 }
 
+function tagCommit(tag, read) {
+  const [{ sha }] = read(`commits?sha=refs%2Ftags%2F${tag}&per_page=1`);
+  assertSha(sha);
+  return sha;
+}
+
+function requireMainCommit(sha, read) {
+  if (read(`compare/${sha}...main`).merge_base_commit.sha !== sha)
+    throw new Error('Release commit is not on main');
+}
+
 export function resolveSource(tag, expectedSha, read = api) {
   const name = assetName(tag);
   const release = read(`releases/tags/${tag}`);
@@ -114,11 +125,69 @@ export function resolveSource(tag, expectedSha, read = api) {
     throw new Error('Expected a published release');
   if (release.assets.some(asset => asset.name === name))
     throw new Error('Release asset already exists');
-  const [{ sha }] = read(`commits?sha=refs%2Ftags%2F${tag}&per_page=1`);
-  assertSha(sha);
+  const sha = tagCommit(tag, read);
   if (expectedSha && expectedSha !== sha) throw new Error('Release SHA mismatch');
-  if (read(`compare/${sha}...main`).merge_base_commit.sha !== sha)
-    throw new Error('Tag is not on main');
+  requireMainCommit(sha, read);
+  return sha;
+}
+
+function draftAssets({ id, sha, tag }, read) {
+  if (!/^[1-9]\d*$/u.test(id)) throw new Error('Invalid draft ID');
+  assertSha(sha);
+  assetName(tag);
+  const release = read(`releases/${id}`);
+  if (
+    String(release.id) !== id ||
+    release.draft !== true ||
+    release.prerelease !== false ||
+    release.author?.login !== 'github-actions[bot]' ||
+    release.tag_name !== tag ||
+    release.target_commitish !== sha
+  )
+    throw new Error('Unexpected release draft');
+  requireMainCommit(sha, read);
+  // GitHub ignores target_commitish if the tag already exists.
+  const refs = read(`git/matching-refs/tags/${tag}`);
+  if (refs.some(entry => entry.ref === `refs/tags/${tag}`))
+    throw new Error('Release tag already exists');
+  return release.assets;
+}
+
+export function resolveDraft(candidate, read = api) {
+  if (draftAssets(candidate, read).length !== 0) throw new Error('Draft already has assets');
+  return candidate.sha;
+}
+
+export async function publishDraft(candidate, request = api, check = checkGates) {
+  const { id, tag, sha, digest } = candidate;
+  if (!/^sha256:[a-f0-9]{64}$/u.test(digest)) throw new Error('Invalid ZIP digest');
+  await check(sha, request);
+  const assets = draftAssets(candidate, request);
+  if (
+    assets.length !== 1 ||
+    assets[0].name !== assetName(tag) ||
+    assets[0].state !== 'uploaded' ||
+    assets[0].digest !== digest
+  )
+    throw new Error('Unexpected draft asset');
+  const published = request(
+    `releases/${id}`,
+    '--method',
+    'PATCH',
+    '-F',
+    'draft=false',
+    '-f',
+    `tag_name=${tag}`,
+    '-f',
+    `target_commitish=${sha}`
+  );
+  if (
+    String(published.id) !== id ||
+    published.draft !== false ||
+    published.tag_name !== tag ||
+    tagCommit(tag, request) !== sha
+  )
+    throw new Error('Published release or tag mismatch; inspect before retrying');
   return sha;
 }
 
@@ -162,14 +231,21 @@ export function verifyPackage(tag, file, root = process.cwd()) {
 async function main(command) {
   const { TAG_NAME: tag, RELEASE_SHA: expected, GITHUB_EVENT_NAME: event } = process.env;
   if (command === 'preflight') return preflight(process.env.GITHUB_SHA);
+  const candidate = { id: process.env.DRAFT_ID, tag, sha: expected };
+  if (command === 'publish') {
+    if (event !== 'push' || process.env.GITHUB_REF !== 'refs/heads/main')
+      throw new Error('Only a main push can publish');
+    return publishDraft({ ...candidate, digest: process.env.ZIP_DIGEST });
+  }
+  const source = () =>
+    event === 'workflow_dispatch' ? resolveSource(tag, expected) : resolveDraft(candidate);
   if (command === 'source') {
-    if (event !== 'workflow_dispatch') assertSha(expected);
-    const sha = resolveSource(tag, expected);
+    const sha = source();
     await checkGates(sha);
     process.stdout.write(`sha=${sha}\n`);
     return;
   }
-  if (command !== 'verify') throw new Error('Expected preflight, source or verify');
+  if (command !== 'verify') throw new Error('Expected preflight, source, verify or publish');
   assertSha(expected);
   const head = execFileSync('/usr/bin/git', ['--no-optional-locks', 'rev-parse', 'HEAD'], {
     env: commandEnv,
@@ -177,7 +253,7 @@ async function main(command) {
   }).trim();
   if (head !== expected) throw new Error('Checkout SHA mismatch');
   verifyPackage(tag, process.env.ZIP_FILE);
-  resolveSource(tag, expected);
+  source();
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

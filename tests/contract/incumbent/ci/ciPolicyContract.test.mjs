@@ -127,6 +127,28 @@ describe('CI policy contract', () => {
     expect(activeWorkflowSources).not.toContain('SonarCloud Scan');
   });
 
+  test('release-please only creates drafts without pre-creating tags', () => {
+    expect(rootReleaseConfig()).toMatchObject({ draft: true, 'force-tag-creation': false });
+    const jobs = parseWorkflow('release-please.yml').jobs;
+    const create = jobs['release-please'];
+    expect(create.steps.find(step => step.id === 'release').with['skip-github-pull-request']).toBe(
+      true
+    );
+    expect(create.outputs.draft_id).toBe('${{ steps.release.outputs.id }}');
+    expect(runs(create)).toContain('--paginate');
+    const next = jobs['release-pr'];
+    expect(next.needs).toEqual(['release-please', 'publish']);
+    expect(
+      next.steps.find(step => step.uses === releasePleaseNode24ActionRef).with[
+        'skip-github-release'
+      ]
+    ).toBe(true);
+    expect(next.if.replace(/\s+/gu, ' ').trim()).toBe(
+      "always() && !cancelled() && github.event_name == 'push' && needs.release-please.result == 'success' && " +
+        "(needs.release-please.outputs.releases_created == 'false' || needs.publish.result == 'success')"
+    );
+  });
+
   test('release-please keeps test commits hidden from release notes', () => {
     const packageConfig = rootReleaseConfig();
     const testSection = packageConfig['changelog-sections'].find(
