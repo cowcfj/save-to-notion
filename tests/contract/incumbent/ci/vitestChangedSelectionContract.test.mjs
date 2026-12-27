@@ -42,6 +42,7 @@ describe('Vitest changed selection contract', () => {
     expect(vitestConfig.test.forceRerunTriggers).toEqual(
       expect.arrayContaining([
         '**/rollup/**',
+        '**/.github/actions/setup-ci-runtime/action.yml',
         '**/.github/workflows/{ci,coverage-gate,release-please}.yml',
         '**/package.json',
         '**/codecov.yml',
@@ -54,10 +55,14 @@ describe('Vitest changed selection contract', () => {
     );
   });
 
-  test('runner and line-hit policy files activate the test and CI filters', () => {
+  test('runner and merge policy files activate the test and CI filters', () => {
     for (const filterName of ['test-changed', 'ci-changed']) {
       expect(pathFilters[filterName]).toEqual(
-        expect.arrayContaining(['vitest.config.mjs', 'tools/merge-vitest-coverage.mjs'])
+        expect.arrayContaining([
+          'vitest.config.mjs',
+          'tools/merge-vitest-coverage.mjs',
+          '.github/actions/setup-ci-runtime/action.yml',
+        ])
       );
     }
     expect(pathFilters['test-changed']).toEqual(

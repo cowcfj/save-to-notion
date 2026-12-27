@@ -117,6 +117,7 @@ export default defineConfig({
       '**/scripts/config/env/**',
       '**/tools/merge-vitest-coverage.mjs',
       '**/rollup/**',
+      '**/.github/actions/setup-ci-runtime/action.yml',
       '**/.github/workflows/{ci,coverage-gate,release-please}.yml',
       '**/package.json',
       '**/package-lock.json',

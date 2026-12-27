@@ -76,8 +76,8 @@
       "id": "coverage_authority_drift",
       "severity": "critical",
       "title": "Coverage Authority Drift",
-      "trigger": "Vitest production coverage scope diverges, official thresholds or required line hits weaken, or a second coverage producer or upload is introduced.",
-      "enforcement": "Check coverageExclusionsContract and ciPolicyContract. Keep Vitest V8 as the sole official coverage owner. Use npm run test:coverage locally and npm run test:ci in the Coverage Gate. Require one Codecov unit upload of coverage/native-esm/lcov.info."
+      "trigger": "Vitest production coverage scope diverges, global or per-glob thresholds weaken, shards are missing, or a second coverage producer or upload is introduced.",
+      "enforcement": "Check coverageExclusionsContract, ciPolicyContract and mergeVitestCoverage. Use npm run test:coverage locally. CI must merge both test:coverage:shard reports via test:coverage:merge before the sole Codecov unit upload of coverage/native-esm/lcov.info."
     }
   ]
 }

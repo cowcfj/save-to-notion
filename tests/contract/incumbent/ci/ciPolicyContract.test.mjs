@@ -186,7 +186,7 @@ describe('CI policy contract', () => {
     expect(source).not.toContain('native-esm-parity');
   });
 
-  test('Coverage Gate classifier routes Vitest and line-hit policy changes', () => {
+  test('Coverage Gate classifier routes Vitest and merge policy changes', () => {
     const workflow = parseWorkflow('coverage-gate.yml');
     const filters = safeLoad(
       workflow.jobs['coverage-classifier'].steps.find(step => step.id === 'changes').with.filters
@@ -194,6 +194,7 @@ describe('CI policy contract', () => {
     expect(filters['coverage-relevant']).toEqual(
       expect.arrayContaining([
         'vitest.config.mjs',
+        '.github/actions/setup-ci-runtime/action.yml',
         'tools/merge-vitest-coverage.mjs',
         '.github/workflows/coverage-gate.yml',
         'package.json',

@@ -15,10 +15,20 @@ const workflow = name => safeLoad(read(`.github/workflows/${name}.yml`));
 const ci = workflow('ci');
 const coverage = workflow('coverage-gate');
 const release = workflow('release-please');
-const runs = job => job.steps.map(step => step.run || '').join('\n');
-const setup = job => job.steps.find(step => step.uses?.startsWith('actions/setup-node@'));
-const runtime = job => job.steps.find(step => step.id === 'runtime');
-const actionRefs = job => job.steps.filter(step => step.uses).map(step => step.uses);
+const shared = './.github/actions/setup-ci-runtime';
+const composite = () => safeLoad(read(`${shared}/action.yml`));
+const steps = job =>
+  job.steps.flatMap(step => (step.uses === shared ? composite().runs.steps : [step]));
+const runs = job =>
+  steps(job)
+    .map(step => step.run || '')
+    .join('\n');
+const setup = job => steps(job).find(step => step.uses?.startsWith('actions/setup-node@'));
+const runtime = job => steps(job).find(step => step.id === 'runtime');
+const actionRefs = job =>
+  steps(job)
+    .filter(step => step.uses)
+    .map(step => step.uses);
 
 const pinnedActions = {
   checkout: 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1',
@@ -32,6 +42,28 @@ const pinnedActions = {
 };
 
 describe('Node 26 migration Phase B', () => {
+  test('CI shares verified setup after checkout; tag builds keep standalone setup', () => {
+    for (const job of [
+      ci.jobs.vitest,
+      ci.jobs.build,
+      coverage.jobs['vitest-coverage-shard'],
+      coverage.jobs['vitest-coverage'],
+    ]) {
+      const checkout = job.steps.findIndex(step => step.uses === pinnedActions.checkout);
+      expect(checkout).toBeGreaterThanOrEqual(0);
+      expect(job.steps[checkout + 1]).toMatchObject({ uses: shared, id: 'runtime' });
+    }
+    expect(composite().outputs['node-version'].value).toBe(
+      '${{ steps.runtime.outputs.node-version }}'
+    );
+    expect(release.jobs['release-assets'].steps.some(step => step.uses === shared)).toBe(false);
+  });
+
+  test('project and lockfile agree on compatible Node engines', () => {
+    const engines = JSON.parse(read('package.json')).engines;
+    expect(engines.node).toBe('^22.22.2 || ^24.15.0 || >=26.0.0');
+    expect(JSON.parse(read('package-lock.json')).packages[''].engines).toEqual(engines);
+  });
   test('final profile promotes every formal runner job and removes the candidate', () => {
     for (const job of [
       ci.jobs.vitest,
@@ -62,7 +94,7 @@ describe('Node 26 migration Phase B', () => {
       expect(step.run).not.toContain('printenv');
     }
     expect(runs(ci.jobs.vitest)).not.toContain('Node.js 24.x');
-    expect(ci.jobs.vitest.steps.find(step => step.name === 'Node.js runtime check').id).toBe(
+    expect(steps(ci.jobs.vitest).find(step => step.name === 'Node.js runtime check').id).toBe(
       'runtime'
     );
   });
@@ -148,7 +180,6 @@ describe('Node 26 migration Phase B', () => {
       pinnedActions.checkout,
       pinnedActions.setupNode,
       pinnedActions.cache,
-      pinnedActions.uploadArtifact,
     ]);
     expect(actionRefs(ci.jobs.build)).toEqual([
       pinnedActions.checkout,

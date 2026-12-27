@@ -142,7 +142,7 @@ const result = await chrome.storage.sync.get(['key']);
 - Background 與 Pages 不共用輸出 chunk。檢查正式產物是否剔除 `scripts/background.js` 的 `TEST_EXPOSURE` 區段與 lifecycle test surface。保留測試所需的 ESM 介面，避免為測試在產品程式碼加入 `module.exports`。
 - `content.bundle.js` 由 Background 按需注入。常駐腳本僅載入 `preloader.js`，公開資源僅保留限定來源的 `pages/auth/auth.html`。
 - PR correctness 由 `.github/workflows/ci.yml` 的單一 Vitest changed selector 執行；Coverage Gate 執行唯一 V8 coverage owner。
-- 確認 Vitest production source coverage、thresholds、line-hit assertions 與 Codecov 單一 `unit` upload 保持一致。
+- 確認兩份 Vitest V8 分片完整合併，production source coverage、全域與核心目錄門檻及 Codecov 單一 `unit` upload 保持一致。
 - 維持 Vitest mock 和測試隔離契約；新增測試檔遵循現有 runner 選取規則。
 
 ### 2. 文件結構

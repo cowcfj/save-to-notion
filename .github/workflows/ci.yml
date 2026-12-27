@@ -38,6 +38,7 @@ jobs:
         with:
           filters: |
             test-changed:
+              - '.github/actions/setup-ci-runtime/action.yml'
               - 'scripts/**'
               - 'pages/**'
               - 'tests/**'
@@ -66,6 +67,7 @@ jobs:
               - 'package-lock.json'
               - '.github/workflows/ci.yml'
             ci-changed:
+              - '.github/actions/setup-ci-runtime/action.yml'
               - '.github/workflows/ci.yml'
               - 'vitest.config.mjs'
               - 'tools/merge-vitest-coverage.mjs'
@@ -149,17 +151,8 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Setup Node.js 26.x
-        uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6
-        with:
-          node-version: 26.x
-          cache: 'npm'
-
-      - name: Upgrade npm
-        run: |
-          if [ "$(npm --version)" != "11.8.0" ]; then
-            npm install -g npm@11.8.0 --ignore-scripts
-          fi
+      - id: runtime
+        uses: ./.github/actions/setup-ci-runtime
 
       - name: Install dependencies
         env:
@@ -167,17 +160,8 @@ jobs:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
         run: npm ci --ignore-scripts
 
-      - name: Node.js runtime check
-        id: runtime
-        run: |
-          NODE_VERSION="$(node -p 'process.versions.node')"
-          NPM_VERSION="$(npm --version)"
-          node -e "if (process.versions.node.split('.')[0] !== '26') process.exit(1)"
-          test "$NPM_VERSION" = '11.8.0'
-          echo "node-version=$NODE_VERSION" >> "$GITHUB_OUTPUT"
-          echo "Node.js version: $NODE_VERSION"
-          echo "npm version: $NPM_VERSION"
-          echo "Vitest version: $(npx vitest --version)"
+      - name: Vitest version
+        run: npx vitest --version
 
       - name: Lint (non-blocking)
         run: npm run lint
@@ -210,14 +194,6 @@ jobs:
       # Extension E2E 僅於本 repo 本機執行，目前未納入 CI。
       # 未經目標 runner 實測前，不以 headless Service Worker 支援作為停用 CI E2E 的理由。
 
-      - name: Upload Test Artifacts (Action Report)
-        if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: junit-report
-          path: junit.xml
-          if-no-files-found: ignore
-
   build:
     name: Production Build & Size Gate
     needs: changes
@@ -232,17 +208,8 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Setup Node.js 26.x
-        uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6
-        with:
-          node-version: 26.x
-          cache: 'npm'
-
-      - name: Upgrade npm
-        run: |
-          if [ "$(npm --version)" != "11.8.0" ]; then
-            npm install -g npm@11.8.0 --ignore-scripts
-          fi
+      - id: runtime
+        uses: ./.github/actions/setup-ci-runtime
 
       - name: Install dependencies
         env:

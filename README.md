@@ -275,6 +275,8 @@ npm install
 npm run package:local-unpacked
 ```
 
+正式 CI 驗證環境為 Node.js 26.x 和 npm 11.8.0。`engines.node` 描述依賴相容範圍，不代表每個版本都有 CI 驗證。
+
 `npm install` 會透過 `postinstall` 準備 `scripts/config/env/build.js` 並執行 `npm run build`。打包指令會把 `dist/` 和擴充功能所需的其他檔案複製到 `.tmp/extension-unpacked/`。
 
 開啟 `chrome://extensions/`，啟用「開發人員模式」，點選「載入未封裝項目」，選取 **`.tmp/extension-unpacked/`**。請勿直接載入專案根目錄，以免將開發依賴和測試產物一併載入。
@@ -314,8 +316,8 @@ flowchart LR
     vitest --> v8["V8 Coverage"]
     tests --> pw["Playwright"]
     vitest --> correctness["單元、整合與 PR 相關測試"]
-    v8 --> hits["正式覆蓋率與指定行驗證"]
-    hits -->|CI 上傳| codecov["Codecov"]
+    v8 --> merged["CI 合併兩個分片並檢查覆蓋率門檻"]
+    merged -->|單次上傳 LCOV| codecov["Codecov"]
     pw --> browser["Chromium 端到端測試"]
 ```
 
