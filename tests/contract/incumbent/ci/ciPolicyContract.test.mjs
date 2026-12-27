@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseAst } from 'rollup/parseAst';
 import vitestConfig from '../../../../vitest.config.mjs';
 
 const rootDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
@@ -21,6 +22,8 @@ function readWorkflow(name) {
       return fs.readFileSync('.github/workflows/ci.yml', 'utf8');
     case 'coverage-gate.yml':
       return fs.readFileSync('.github/workflows/coverage-gate.yml', 'utf8');
+    case 'pr-title-check.yml':
+      return fs.readFileSync('.github/workflows/pr-title-check.yml', 'utf8');
     case 'release-please.yml':
       return fs.readFileSync('.github/workflows/release-please.yml', 'utf8');
     default:
@@ -33,7 +36,55 @@ const rootReleaseConfig = () =>
   JSON.parse(fs.readFileSync('release-please-config.json', 'utf8')).packages['.'];
 const runs = job => job.steps.map(step => step.run || '').join('\n');
 
+// 只解析此 job 使用的布林運算，不把 workflow 內容當作 JavaScript 執行。
+function evaluateTitleGuard(condition, event, headRef) {
+  const expression = condition.trim().replace(/^\$\{\{|\}\}$/gu, '');
+  const predicates = new Map([
+    ["startsWith(github.head_ref, 'release-please--')", headRef.startsWith('release-please--')],
+    ["github.event.action != 'edited'", event.action !== 'edited'],
+    ['github.event.changes.title', Boolean(event.changes?.title)],
+    ['github.event.changes.body', Boolean(event.changes?.body)],
+  ]);
+
+  function evaluate(node) {
+    if (node.operator === '&&') return evaluate(node.left) && evaluate(node.right);
+    if (node.operator === '||') return evaluate(node.left) || evaluate(node.right);
+    if (node.operator === '!') return !evaluate(node.argument);
+    const predicate = expression.slice(node.start, node.end);
+    if (!predicates.has(predicate)) throw new Error(`Unsupported PR title predicate: ${predicate}`);
+    return predicates.get(predicate);
+  }
+
+  const { body } = parseAst(expression);
+  expect(body).toHaveLength(1);
+  return evaluate(body[0].expression);
+}
+
 describe('CI policy contract', () => {
+  describe('PR title validation', () => {
+    const workflow = parseWorkflow('pr-title-check.yml');
+    const { types } = workflow.on.pull_request;
+    const job = workflow.jobs['validate-pr-title'];
+    const title = { from: 'fix: previous title' };
+    const body = { from: 'previous description' };
+
+    test.each([
+      ['runs on open', { action: 'opened' }, true],
+      ['runs on reopen', { action: 'reopened' }, true],
+      ['skips description-only edits', { action: 'edited', changes: { body } }, false],
+      ['runs on title edits', { action: 'edited', changes: { title } }, true],
+      ['runs on title and description edits', { action: 'edited', changes: { title, body } }, true],
+    ])('%s', (_label, event, expected) => {
+      expect(types).toContain(event.action);
+      expect(evaluateTitleGuard(job.if, event, 'feature/example')).toBe(expected);
+    });
+
+    test('release-please branches skip validation even after a title edit', () => {
+      const event = { action: 'edited', changes: { title } };
+      expect(evaluateTitleGuard(job.if, event, 'release-please--main')).toBe(false);
+    });
+  });
+
   test('SonarCloud GitHub Action stays out of the active workflow directory', () => {
     const activeWorkflows = fs.readdirSync('.github/workflows');
     expect(activeWorkflows.some(fileName => fileName.toLowerCase().startsWith('sonarcloud'))).toBe(
