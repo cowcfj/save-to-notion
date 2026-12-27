@@ -9,12 +9,27 @@ const gates = new Map([
   ['coverage-gate.yml', ['Coverage Gate Classifier', 'Vitest Full Coverage']],
 ]);
 
+const commandEnv = { ...process.env, PATH: '/usr/bin:/bin:/usr/sbin:/sbin' };
+
+function githubCliPath() {
+  if (fs.existsSync('/usr/bin/gh')) return '/usr/bin/gh';
+  if (process.platform === 'darwin' && fs.existsSync('/opt/homebrew/bin/gh')) {
+    return '/opt/homebrew/bin/gh';
+  }
+  return '/usr/local/bin/gh';
+}
+
 function api(route) {
-  const output = execFileSync('gh', ['api', `repos/${process.env.GITHUB_REPOSITORY}/${route}`], {
-    encoding: 'utf8',
-    timeout: 30_000,
-    maxBuffer: 16 * 1024 * 1024,
-  });
+  const output = execFileSync(
+    githubCliPath(),
+    ['api', `repos/${process.env.GITHUB_REPOSITORY}/${route}`],
+    {
+      env: commandEnv,
+      encoding: 'utf8',
+      timeout: 30_000,
+      maxBuffer: 16 * 1024 * 1024,
+    }
+  );
   return JSON.parse(output);
 }
 
@@ -44,6 +59,16 @@ export function evaluateRuns(runs, sha) {
   return latest.every(run => run?.status === 'completed') ? 'ready' : 'wait';
 }
 
+// A successful workflow may still have skipped a required job in this attempt.
+function requireSuccessfulJobs(run, sha, read) {
+  const { jobs } = read(`actions/runs/${run.id}/attempts/${run.run_attempt}/jobs`);
+  for (const name of gates.get(path.basename(run.path))) {
+    if (!jobs.some(job => job.name === name && job.conclusion === 'success')) {
+      throw new Error(`${name} not successful for ${sha} (run ${run.id})`);
+    }
+  }
+}
+
 export async function checkGates(sha, read = api, attempts = 41) {
   assertSha(sha);
   for (let attempt = 0; attempt < attempts; attempt++) {
@@ -56,15 +81,7 @@ export async function checkGates(sha, read = api, attempts = 41) {
     if (state === 'failed') throw new Error(`Failed main push checks for ${sha}`);
     if (state !== 'ready') continue;
 
-    // A successful workflow may still have skipped its required jobs.
-    for (const run of latestRuns(runs, sha)) {
-      const { jobs } = read(`actions/runs/${run.id}/attempts/${run.run_attempt}/jobs`);
-      for (const name of gates.get(path.basename(run.path))) {
-        if (!jobs.some(job => job.name === name && job.conclusion === 'success')) {
-          throw new Error(`${name} not successful for ${sha} (run ${run.id})`);
-        }
-      }
-    }
+    for (const run of latestRuns(runs, sha)) requireSuccessfulJobs(run, sha, read);
     return;
   }
   throw new Error(`Timeout waiting for main push checks for ${sha}`);
@@ -118,7 +135,11 @@ export function verifyPackage(tag, file, root = process.cwd()) {
     throw new Error('Release ZIP does not match size gate');
   }
   const manifest = JSON.parse(
-    execFileSync('unzip', ['-p', file, 'manifest.json'], { cwd: root, encoding: 'utf8' })
+    execFileSync('/usr/bin/unzip', ['-p', file, 'manifest.json'], {
+      cwd: root,
+      encoding: 'utf8',
+      env: commandEnv,
+    })
   );
   const versions = [
     read('package.json').version,
@@ -142,7 +163,8 @@ async function main(command) {
   }
   if (command !== 'verify') throw new Error('Expected preflight, source or verify');
   assertSha(expected);
-  const head = execFileSync('git', ['--no-optional-locks', 'rev-parse', 'HEAD'], {
+  const head = execFileSync('/usr/bin/git', ['--no-optional-locks', 'rev-parse', 'HEAD'], {
+    env: commandEnv,
     encoding: 'utf8',
   }).trim();
   if (head !== expected) throw new Error('Checkout SHA mismatch');

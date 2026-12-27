@@ -27,6 +27,15 @@ test('release creation requires a successful preflight, even before asset packag
   expect(release.jobs['release-preflight']['continue-on-error']).toBeUndefined();
 });
 
+test('release commands use fixed executables and a restricted child PATH', () => {
+  const source = fs.readFileSync('tools/check-release-readiness.mjs', 'utf8');
+  expect(source).not.toMatch(/execFileSync\(\s*['"](?:gh|unzip|git)['"]/u);
+  for (const name of ['git', 'gh', 'unzip']) {
+    expect(source).toContain(`'/usr/bin/${name}'`);
+  }
+  expect(source).toContain("PATH: '/usr/bin:/bin:/usr/sbin:/sbin'");
+});
+
 test('rechecks main after the release job has been queued', () => {
   const steps = release.jobs['release-please'].steps;
   const releaseIndex = steps.findIndex(step => step.id === 'release');
@@ -56,7 +65,8 @@ describe('same-revision release policy', () => {
     expect(policy.evaluateRuns(input, sha)).toBe(expected);
   });
 
-  test('does not trust a green workflow when the full gate is skipped or timed out', async () => {
+  test('requires every job in the same workflow attempt and rejects timeouts', async () => {
+    let fullGate = 'skipped';
     const api = route => {
       if (route.includes('ci.yml/runs?')) return { workflow_runs: [runs[0]] };
       if (route.includes('coverage-gate.yml/runs?')) return { workflow_runs: [runs[1]] };
@@ -66,12 +76,14 @@ describe('same-revision release policy', () => {
         return {
           jobs: [
             { name: 'Coverage Gate Classifier', conclusion: 'success' },
-            { name: 'Vitest Full Coverage', conclusion: 'skipped' },
+            { name: 'Vitest Full Coverage', conclusion: fullGate },
           ],
         };
       throw new Error(`Unexpected route ${route}`);
     };
     await expect(policy.checkGates(sha, api, 1)).rejects.toThrow(/Vitest Full Coverage/u);
+    fullGate = 'success';
+    await expect(policy.checkGates(sha, api, 1)).resolves.toBeUndefined();
     await expect(policy.checkGates(sha, () => ({ workflow_runs: [] }), 1)).rejects.toThrow(
       /timeout/iu
     );
