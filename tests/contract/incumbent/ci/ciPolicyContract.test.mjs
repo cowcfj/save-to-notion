@@ -239,7 +239,9 @@ describe('CI policy contract', () => {
       const guard = job.steps.find(step => step.id === 'release-pr');
       expect(job.steps.indexOf(guard)).toBeGreaterThan(job.steps.indexOf(filter));
       expect(guard.if).toBe("github.event_name == 'pull_request'");
-      expect(guard.run).toBe('node tools/check-release-pr.mjs');
+      expect(guard.run).toBe(
+        'node tools/check-release-pr.mjs < "$GITHUB_EVENT_PATH" >> "$GITHUB_OUTPUT"'
+      );
       expect(guard.env.MODIFIED_FILES).toBe(
         "${{ github.event.pull_request.changed_files == 5 && steps.changes.outputs.modified_files || '[]' }}"
       );

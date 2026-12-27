@@ -57,7 +57,7 @@ function readShards(root) {
   }
 
   return files.map(file => {
-    const map = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const map = JSON.parse(fs.readFileSync(assertPathInsideRoot(file, root), 'utf8'));
     const entries = Object.entries(map ?? {});
     if (
       !entries.length ||

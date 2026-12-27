@@ -1,5 +1,6 @@
 /** @vitest-environment node */
 
+import { spawnSync } from 'node:child_process';
 import { isReleasePleasePr } from '../../../tools/check-release-pr.mjs';
 
 const repo = { full_name: 'owner/project' };
@@ -19,6 +20,19 @@ const pr = {
 const event = { repository: repo, pull_request: pr };
 
 describe('Release Please PR exemption', () => {
+  test.each([
+    ['complete', files, true],
+    ['incomplete', files.slice(1), false],
+  ])('CLI reads the event from stdin and emits only the %s decision', (_, changes, expected) => {
+    const result = spawnSync(process.execPath, ['tools/check-release-pr.mjs'], {
+      input: JSON.stringify(event),
+      encoding: 'utf8',
+      env: { MODIFIED_FILES: JSON.stringify(changes) },
+    });
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toBe(`release-pr=${expected}\n`);
+  });
+
   test('accepts only the complete version file set, regardless of order or event sender', () => {
     expect(
       isReleasePleasePr({ ...event, sender: { login: 'maintainer' } }, [...files].reverse())

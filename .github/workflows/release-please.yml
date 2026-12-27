@@ -85,7 +85,7 @@ jobs:
           RELEASE_SHA: ${{ needs.release-please.outputs.sha }}
         run: |
           cp tools/check-release-readiness.mjs "$RUNNER_TEMP/check-release-readiness.mjs"
-          node tools/check-release-readiness.mjs source
+          node tools/check-release-readiness.mjs source >> "$GITHUB_OUTPUT"
 
       - name: Checkout verified release commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6

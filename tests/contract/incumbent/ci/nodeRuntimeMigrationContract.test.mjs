@@ -225,6 +225,9 @@ describe('release safety boundary', () => {
     expect(release.jobs['release-please'].outputs.sha).toBe('${{ steps.release.outputs.sha }}');
     expect(release.jobs['release-please'].if).toBe("${{ github.event_name == 'push' }}");
     const assets = release.jobs['release-assets'];
+    expect(assets.steps.find(step => step.id === 'source').run).toContain(
+      'node tools/check-release-readiness.mjs source >> "$GITHUB_OUTPUT"'
+    );
     expect(assets.needs).toBe('release-please');
     expect(assets.if).toContain('always() && !cancelled()');
     expect(assets.if).toContain(

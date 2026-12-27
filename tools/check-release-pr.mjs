@@ -1,4 +1,4 @@
-import fs from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -30,7 +30,7 @@ export function isReleasePleasePr(event, files) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const event = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
+  const event = JSON.parse(readFileSync(0, 'utf8'));
   const files = JSON.parse(process.env.MODIFIED_FILES || '[]');
-  fs.appendFileSync(process.env.GITHUB_OUTPUT, `release-pr=${isReleasePleasePr(event, files)}\n`);
+  process.stdout.write(`release-pr=${isReleasePleasePr(event, files)}\n`);
 }

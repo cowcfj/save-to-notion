@@ -141,6 +141,13 @@ describe('same-revision release policy', () => {
         });
       report(file);
       expect(() => policy.verifyPackage(tag, file, root)).not.toThrow();
+      const metadata = path.join(root, 'package.json');
+      const alias = path.join(root, 'alias.json');
+      fs.renameSync(metadata, alias);
+      fs.symlinkSync(alias, metadata);
+      expect(() => policy.verifyPackage(tag, file, root)).toThrow(/release file/iu);
+      fs.unlinkSync(metadata);
+      fs.renameSync(alias, metadata);
       report('releases/aaa.zip');
       expect(() => policy.verifyPackage(tag, file, root)).toThrow(/size/iu);
       report(file);

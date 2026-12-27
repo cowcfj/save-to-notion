@@ -96,7 +96,7 @@ jobs:
         if: github.event_name == 'pull_request'
         env:
           MODIFIED_FILES: ${{ github.event.pull_request.changed_files == 5 && steps.changes.outputs.modified_files || '[]' }}
-        run: node tools/check-release-pr.mjs
+        run: node tools/check-release-pr.mjs < "$GITHUB_EVENT_PATH" >> "$GITHUB_OUTPUT"
 
       - name: Enforce minimatch security floor (ReDoS guard)
         if: steps.changes.outputs.test-changed == 'true' || steps.changes.outputs.bundle-changed == 'true' || steps.changes.outputs.ci-changed == 'true'

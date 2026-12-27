@@ -4,9 +4,9 @@ This directory contains repo-local automation used by tests, CI, release packagi
 
 ## Active Tools
 
-`check-release-readiness.mjs` verifies main push runs before Release Please, resolves a published tag to a verified commit, and checks the measured ZIP and version before upload. It never creates tags or uploads files.
+`check-release-readiness.mjs` verifies main push runs before Release Please, resolves a published tag to a verified commit, and checks the measured ZIP and version before upload. The `source` command emits `sha=<commit>` on stdout. Release metadata and the ZIP must be at their expected checkout paths, not symlinks. It never creates tags or uploads files.
 
-`check-release-pr.mjs` checks PR author, repository, branch and the complete set of five modified release files from `paths-filter`. Both CI and Coverage Gate use its result; missing or unexpected paths get normal PR routing.
+`check-release-pr.mjs` reads the event JSON on stdin, checks the PR author, repository, branch and five modified release files (`MODIFIED_FILES` from `paths-filter`), and emits `release-pr=true` or `release-pr=false` on stdout. CI and Coverage Gate redirect this result to the Actions output file. Missing or unexpected paths get normal PR routing.
 
 | Tool                                  | Status                      | Purpose                                                                                                                                                                | Primary caller / owner                                                                |
 | ------------------------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |

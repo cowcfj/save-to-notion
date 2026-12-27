@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import fs from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
@@ -12,8 +12,8 @@ const gates = new Map([
 const commandEnv = { ...process.env, PATH: '/usr/bin:/bin:/usr/sbin:/sbin' };
 
 function githubCliPath() {
-  if (fs.existsSync('/usr/bin/gh')) return '/usr/bin/gh';
-  if (process.platform === 'darwin' && fs.existsSync('/opt/homebrew/bin/gh')) {
+  if (existsSync('/usr/bin/gh')) return '/usr/bin/gh';
+  if (process.platform === 'darwin' && existsSync('/opt/homebrew/bin/gh')) {
     return '/opt/homebrew/bin/gh';
   }
   return '/usr/local/bin/gh';
@@ -124,7 +124,15 @@ export function resolveSource(tag, expectedSha, read = api) {
 
 export function verifyPackage(tag, file, root = process.cwd()) {
   if (file !== `releases/${assetName(tag)}`) throw new Error('Unexpected release ZIP path');
-  const read = name => JSON.parse(fs.readFileSync(path.join(root, name), 'utf8'));
+  // Resolve the workspace once: a checkout or temp root can itself be an alias.
+  const workspace = realpathSync.native(root);
+  const releasePath = name => {
+    const expected = path.join(workspace, name);
+    if (realpathSync.native(expected) !== expected)
+      throw new Error(`Unexpected release file: ${name}`);
+    return expected;
+  };
+  const read = name => JSON.parse(readFileSync(releasePath(name), 'utf8'));
   const report = read('.tmp/release-size-report.json');
   const zip = report.checks.find(check => check.key === 'release_zip');
   if (
@@ -135,7 +143,7 @@ export function verifyPackage(tag, file, root = process.cwd()) {
     throw new Error('Release ZIP does not match size gate');
   }
   const manifest = JSON.parse(
-    execFileSync('/usr/bin/unzip', ['-p', file, 'manifest.json'], {
+    execFileSync('/usr/bin/unzip', ['-p', releasePath(file), 'manifest.json'], {
       cwd: root,
       encoding: 'utf8',
       env: commandEnv,
@@ -158,7 +166,7 @@ async function main(command) {
     if (event !== 'workflow_dispatch') assertSha(expected);
     const sha = resolveSource(tag, expected);
     await checkGates(sha);
-    fs.appendFileSync(process.env.GITHUB_OUTPUT, `sha=${sha}\n`);
+    process.stdout.write(`sha=${sha}\n`);
     return;
   }
   if (command !== 'verify') throw new Error('Expected preflight, source or verify');

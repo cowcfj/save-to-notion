@@ -68,7 +68,7 @@ jobs:
         if: github.event_name == 'pull_request'
         env:
           MODIFIED_FILES: ${{ github.event.pull_request.changed_files == 5 && steps.changes.outputs.modified_files || '[]' }}
-        run: node tools/check-release-pr.mjs
+        run: node tools/check-release-pr.mjs < "$GITHUB_EVENT_PATH" >> "$GITHUB_OUTPUT"
 
       - name: 判斷是否需要完整覆蓋率
         id: decision
