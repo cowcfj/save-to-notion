@@ -333,6 +333,10 @@ flowchart LR
 
 PR 需要跑測試時，[CI 工作流程](.github/workflows/ci.yml) 會依變更平行執行 Vitest 測試與生產建置檢查。[Coverage Gate](.github/workflows/coverage-gate.yml) 透過 `npm run test:coverage:shard` 分片平行收集 V8 覆蓋率，再以 `npm run test:coverage:merge` 合併並套用與本地 `npm run test:coverage` 相同的全域（80% / 70%）與核心目錄 per-glob（85% / 75%）門檻。驗證通過後，CI 會將 `coverage/native-esm/lcov.info` 上傳至 Codecov。
 
+分片設定、Release Please 設定與流程、PR title 流程及發布檢查工具的變更也會觸發契約測試與完整覆蓋率。只有同一 repo 的 `github-actions[bot]` 從指定 Release Please 分支送往 `main`、且恰好只修改五份[版本檔](tools/check-release-pr.mjs)時，才適用發布豁免。PR 標題仍須合規；資料不全或混入其他變更時依一般 PR 分類。
+
+自動發布要先確認同一 `main` 提交的 CI 與 Coverage Gate 成功。手動補發僅為既有正式 Release 補上缺少的 ZIP，從該 tag 的 commit 建置，不覆寫既有資產。分支保護與合併偏好由 GitHub 設定管理，CI 不再寫入。
+
 ### 🔌 自訂 Notion OAuth (適用於二次開發)
 
 開源版與官方生產版的建置環境已完全分離。為避免依賴無法公開的官方後端代理，開源版預設會隱藏 OAuth 按鈕（僅顯示傳統的「手動填寫 Integration Token」）。

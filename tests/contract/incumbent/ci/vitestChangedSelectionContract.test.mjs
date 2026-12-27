@@ -43,7 +43,11 @@ describe('Vitest changed selection contract', () => {
       expect.arrayContaining([
         '**/rollup/**',
         '**/.github/actions/setup-ci-runtime/action.yml',
-        '**/.github/workflows/{ci,coverage-gate,release-please}.yml',
+        '**/.github/workflows/{ci,coverage-gate,release-please,pr-title-check,branch-protection}.yml',
+        '**/vitest.shard.config.mjs',
+        '**/tools/check-release-pr.mjs',
+        '**/tools/check-release-readiness.mjs',
+        '**/release-please-config.json',
         '**/package.json',
         '**/codecov.yml',
         '**/sonar-project.properties',
@@ -60,6 +64,12 @@ describe('Vitest changed selection contract', () => {
       expect(pathFilters[filterName]).toEqual(
         expect.arrayContaining([
           'vitest.config.mjs',
+          'vitest.shard.config.mjs',
+          '.github/workflows/release-please.yml',
+          '.github/workflows/pr-title-check.yml',
+          'release-please-config.json',
+          'tools/check-release-pr.mjs',
+          'tools/check-release-readiness.mjs',
           'tools/merge-vitest-coverage.mjs',
           '.github/actions/setup-ci-runtime/action.yml',
         ])

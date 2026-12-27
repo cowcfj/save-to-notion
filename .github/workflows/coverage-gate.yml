@@ -22,6 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      pull-requests: read
     outputs:
       should-run: ${{ steps.decision.outputs.should-run }}
     steps:
@@ -37,20 +38,37 @@ jobs:
         if: github.event_name == 'pull_request'
         uses: dorny/paths-filter@d1c1ffe0248fe513906c8e24db8ea791d46f8590
         with:
+          list-files: json
           filters: |
+            modified:
+              - modified: '**'
             coverage-relevant:
               - '.github/actions/setup-ci-runtime/action.yml'
               - 'scripts/**'
               - 'pages/**'
               - 'tests/**'
               - 'vitest.config.mjs'
+              - 'vitest.shard.config.mjs'
               - 'tools/merge-vitest-coverage.mjs'
+              - 'tools/check-release-pr.mjs'
+              - 'tools/check-release-readiness.mjs'
+              - '.github/workflows/release-please.yml'
+              - '.github/workflows/pr-title-check.yml'
+              - 'release-please-config.json'
+              - '.github/workflows/branch-protection.yml'
               - 'package.json'
               - 'package-lock.json'
               - 'sonar-project.properties'
               - 'codecov.yml'
               - '.github/workflows/ci.yml'
               - '.github/workflows/coverage-gate.yml'
+
+      - name: Verify Release Please PR identity and file set
+        id: release-pr
+        if: github.event_name == 'pull_request'
+        env:
+          MODIFIED_FILES: ${{ github.event.pull_request.changed_files == 5 && steps.changes.outputs.modified_files || '[]' }}
+        run: node tools/check-release-pr.mjs
 
       - name: 判斷是否需要完整覆蓋率
         id: decision
@@ -59,7 +77,7 @@ jobs:
 
           if [ "${{ github.event_name }}" != "pull_request" ]; then
             SHOULD_RUN=true
-          elif [ "${{ startsWith(github.head_ref, 'release-please--') }}" = "true" ]; then
+          elif [ "${{ steps.release-pr.outputs.release-pr }}" = "true" ]; then
             SHOULD_RUN=false
           elif [ "${{ steps.changes.outputs.coverage-relevant }}" = "true" ]; then
             SHOULD_RUN=true

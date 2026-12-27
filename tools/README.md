@@ -6,6 +6,8 @@ This directory contains repo-local automation used by tests, CI, release packagi
 
 `check-release-readiness.mjs` verifies main push runs before Release Please, resolves a published tag to a verified commit, and checks the measured ZIP and version before upload. It never creates tags or uploads files.
 
+`check-release-pr.mjs` checks PR author, repository, branch and the complete set of five modified release files from `paths-filter`. Both CI and Coverage Gate use its result; missing or unexpected paths get normal PR routing.
+
 | Tool                                  | Status                      | Purpose                                                                                                                                                                | Primary caller / owner                                                                |
 | ------------------------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | `merge-vitest-coverage.mjs`           | Active coverage gate        | Requires `coverage-final.json` in both `shard-0` and `shard-1` (CI: `vitest-coverage-shard-0` and `-1`), checks thresholds and writes `coverage/native-esm/lcov.info`. | `npm run test:coverage:merge`                                                         |

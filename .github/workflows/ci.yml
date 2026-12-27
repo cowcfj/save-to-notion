@@ -17,14 +17,15 @@ env:
 jobs:
   changes:
     name: Detect Changes
-    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      pull-requests: read
     outputs:
       test-changed: ${{ steps.changes.outputs.test-changed }}
       bundle-changed: ${{ steps.changes.outputs.bundle-changed }}
       ci-changed: ${{ steps.changes.outputs.ci-changed }}
+      release-pr: ${{ steps.release-pr.outputs.release-pr }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
@@ -36,7 +37,10 @@ jobs:
         id: changes
         uses: dorny/paths-filter@d1c1ffe0248fe513906c8e24db8ea791d46f8590 # v3
         with:
+          list-files: json
           filters: |
+            modified:
+              - modified: '**'
             test-changed:
               - '.github/actions/setup-ci-runtime/action.yml'
               - 'scripts/**'
@@ -44,7 +48,13 @@ jobs:
               - 'tests/**'
               - 'rollup/**'
               - 'vitest.config.mjs'
+              - 'vitest.shard.config.mjs'
               - 'tools/merge-vitest-coverage.mjs'
+              - 'tools/check-release-pr.mjs'
+              - 'tools/check-release-readiness.mjs'
+              - '.github/workflows/release-please.yml'
+              - '.github/workflows/pr-title-check.yml'
+              - 'release-please-config.json'
               - '.github/workflows/coverage-gate.yml'
               - 'package.json'
               - 'package-lock.json'
@@ -70,9 +80,23 @@ jobs:
               - '.github/actions/setup-ci-runtime/action.yml'
               - '.github/workflows/ci.yml'
               - 'vitest.config.mjs'
+              - 'vitest.shard.config.mjs'
               - 'tools/merge-vitest-coverage.mjs'
+              - 'tools/check-release-pr.mjs'
+              - 'tools/check-release-readiness.mjs'
+              - '.github/workflows/release-please.yml'
+              - '.github/workflows/pr-title-check.yml'
+              - 'release-please-config.json'
+              - '.github/workflows/branch-protection.yml'
               - 'sonar-project.properties'
               - 'codecov.yml'
+
+      - name: Verify Release Please PR identity and file set
+        id: release-pr
+        if: github.event_name == 'pull_request'
+        env:
+          MODIFIED_FILES: ${{ github.event.pull_request.changed_files == 5 && steps.changes.outputs.modified_files || '[]' }}
+        run: node tools/check-release-pr.mjs
 
       - name: Enforce minimatch security floor (ReDoS guard)
         if: steps.changes.outputs.test-changed == 'true' || steps.changes.outputs.bundle-changed == 'true' || steps.changes.outputs.ci-changed == 'true'
@@ -140,7 +164,9 @@ jobs:
   vitest:
     name: Vitest Changed Tests
     needs: changes
-    if: needs.changes.outputs.test-changed == 'true' || needs.changes.outputs.ci-changed == 'true'
+    if: >-
+      needs.changes.outputs.release-pr != 'true' &&
+      (needs.changes.outputs.test-changed == 'true' || needs.changes.outputs.ci-changed == 'true')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -197,7 +223,9 @@ jobs:
   build:
     name: Production Build & Size Gate
     needs: changes
-    if: needs.changes.outputs.bundle-changed == 'true' || needs.changes.outputs.ci-changed == 'true'
+    if: >-
+      needs.changes.outputs.release-pr != 'true' &&
+      (needs.changes.outputs.bundle-changed == 'true' || needs.changes.outputs.ci-changed == 'true')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -292,15 +320,15 @@ jobs:
   test:
     name: Test & Build
     needs: [changes, vitest, build]
-    if: always() && !startsWith(github.head_ref, 'release-please--')
+    if: always()
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
       - name: Verify required CI jobs
         run: |
+          test "${{ needs.changes.result }}" = success
           for result in \
-            "${{ needs.changes.result }}" \
             "${{ needs.vitest.result }}" \
             "${{ needs.build.result }}"; do
             if [ "$result" != "success" ] && [ "$result" != "skipped" ]; then
