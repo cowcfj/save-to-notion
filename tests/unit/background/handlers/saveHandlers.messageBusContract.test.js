@@ -23,6 +23,7 @@ const SAVE_SUCCESS_CONTRACT_FIELDS = [
   'notionPageId',
   'notionUrl',
 ];
+const MANAGED_SAVE_FAILURE_FIELDS = ['success', 'operationId', 'appendResult', 'errorCode'];
 
 const CHECK_STATUS_CONTRACT_FIELDS = [
   'success',
@@ -123,6 +124,60 @@ describe('saveHandlers message_bus.json response contracts', () => {
 
   beforeEach(() => {
     setupDefaultActionMocks(context.mockServices);
+  });
+
+  test('managed partial response exposes operation identity and continuation progress', async () => {
+    context.mockServices.tabService.resolveTabUrl.mockResolvedValue({
+      stableUrl: 'https://example.com',
+      originalUrl: 'https://example.com',
+      migrated: false,
+      hasStableUrl: true,
+    });
+    context.mockServices.destinationProfileResolver.resolveProfileForSave.mockResolvedValue({
+      id: 'managed-profile',
+      managedProfileId: 'managed-server-profile',
+      managedStorageEnabled: true,
+      notionDataSourceId: 'parent',
+      notionDataSourceType: 'database',
+    });
+    context.mockServices.storageService.getSavedPageData.mockResolvedValue({
+      notionPageId: 'existing-page',
+      destinationProfileId: 'another-profile',
+    });
+    context.mockServices.storageService.setSavedPageData.mockImplementation(async (_url, updater) =>
+      updater({
+        notionPageId: null,
+        managedOperationId: 'managed-operation-1',
+        managedOperationProfileId: 'managed-server-profile',
+      })
+    );
+    context.mockServices.notionProxyClient.save.mockResolvedValue({
+      outcome: 'partial',
+      page_id: 'partial-page',
+      url: 'https://notion.so/partial-page',
+      next_block_index: 25,
+    });
+    const sendResponse = vi.fn();
+    await context.handlers.savePage({}, validSender, sendResponse);
+
+    const response = getLastResponse(sendResponse);
+    expect(response).toEqual(
+      expect.objectContaining({
+        success: false,
+        operationId: expect.any(String),
+        appendResult: expect.objectContaining({
+          success: false,
+          outcome: 'partial',
+          nextBlockIndex: 25,
+        }),
+      })
+    );
+    expectMessageBusResponseContract({
+      group: 'save',
+      actionName: 'savePage',
+      declaredFields: MANAGED_SAVE_FAILURE_FIELDS,
+      response,
+    });
   });
 
   test('contract helper reports missing save action by name', () => {

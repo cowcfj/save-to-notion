@@ -154,6 +154,8 @@ describe('Drive Snapshot Canonicalization & Serialization', () => {
               title: 'Page 1',
               savedAt: 111,
               lastVerifiedAt: 222,
+              managedOperationId: 'local-only-operation',
+              managedOperationProfileId: 'local-only-target',
             },
             highlights: [],
           },
@@ -403,6 +405,113 @@ describe('Drive Snapshot Canonicalization & Serialization', () => {
         expect.objectContaining({ id: 'remote-highlight', text: 'remote highlight' }),
       ]);
       expect(toWrite[`${SAVED_PREFIX}url-with-local-notion`].pageId).toBe('local-notion');
+    });
+
+    it.each([
+      { managedOperationProfileId: 'managed-profile' },
+      { destinationProfileId: 'legacy-profile' },
+    ])('preserves the local pending managed operation for %o', async target => {
+      const pageKey = 'pending-managed-page';
+      mockStorageLocal.get.mockResolvedValue({
+        [`${PAGE_PREFIX}${pageKey}`]: {
+          notion: {
+            pageId: '',
+            url: '',
+            title: 'Pending',
+            savedAt: 123,
+            managedOperationId: 'operation-stable',
+            ...target,
+          },
+          highlights: [],
+        },
+      });
+      const snapshot = {
+        metadata: { updated_at: new Date().toISOString() },
+        payload: {
+          saved_states: [
+            {
+              page_key: pageKey,
+              notion_page_id: null,
+              notion_url: null,
+              title: 'Remote title',
+              saved_at: 456,
+            },
+          ],
+          highlights: [],
+          url_aliases: {},
+        },
+      };
+
+      await applyDriveSnapshotToLocalStorage(snapshot);
+
+      const writtenPage = mockStorageLocal.set.mock.calls[0][0][`${PAGE_PREFIX}${pageKey}`];
+      expect(writtenPage.notion).toMatchObject({
+        title: 'Remote title',
+        managedOperationId: 'operation-stable',
+        ...target,
+      });
+      const mirror = mockStorageLocal.set.mock.calls[0][0][`${SAVED_PREFIX}${pageKey}`];
+      expect(mirror).not.toHaveProperty('managedOperationId');
+      expect(mirror).not.toHaveProperty('managedOperationProfileId');
+    });
+
+    it.each([
+      { pageId: 'completed-page', managedOperationId: 'completed-operation' },
+      { managedOperationId: '   ', managedOperationProfileId: 'local-profile' },
+      { managedOperationId: 'invalid-target', managedOperationProfileId: '  ' },
+    ])(
+      'ignores completed or invalid local operations and remote retry fields: %o',
+      async notion => {
+        mockStorageLocal.get.mockResolvedValue({
+          [`${PAGE_PREFIX}page`]: { notion },
+        });
+        await applyDriveSnapshotToLocalStorage({
+          metadata: { updated_at: new Date().toISOString() },
+          payload: {
+            saved_states: [
+              {
+                page_key: 'page',
+                notion_page_id: 'restored-page',
+                managedOperationId: 'remote-operation',
+                managedOperationProfileId: 'remote-target',
+              },
+            ],
+            highlights: [],
+            url_aliases: {},
+          },
+        });
+
+        const restored = mockStorageLocal.set.mock.calls[0][0][`${PAGE_PREFIX}page`].notion;
+        expect(restored.pageId).toBe('restored-page');
+        expect(restored).not.toHaveProperty('managedOperationId');
+        expect(restored).not.toHaveProperty('managedOperationProfileId');
+      }
+    );
+
+    it('keeps the previous destination paired with its page during a pending save to another target', async () => {
+      const notion = {
+        pageId: 'previous-page',
+        destinationProfileId: 'previous-target',
+        managedOperationId: 'pending-operation',
+        managedOperationProfileId: 'new-target',
+      };
+      mockStorageLocal.get.mockResolvedValue({ [`${PAGE_PREFIX}page`]: { notion } });
+      await applyDriveSnapshotToLocalStorage({
+        metadata: { updated_at: new Date().toISOString() },
+        payload: {
+          saved_states: [{ page_key: 'page', notion_page_id: 'other-page' }],
+          highlights: [],
+          url_aliases: {},
+        },
+      });
+      const patch = mockStorageLocal.set.mock.calls[0][0];
+      expect(patch[`${PAGE_PREFIX}page`].notion).toMatchObject({
+        pageId: 'previous-page',
+        destinationProfileId: 'previous-target',
+        managedOperationId: 'pending-operation',
+        managedOperationProfileId: 'new-target',
+      });
+      expect(patch[`${SAVED_PREFIX}page`].pageId).toBe('previous-page');
     });
 
     it('should throw error on invalid snapshot', async () => {

@@ -619,6 +619,20 @@ function _getOrCreateSnapshotPageState(pageStates, pageKey, existingLocalState =
   return state;
 }
 
+function _preservePendingManagedOperation(downloaded, local) {
+  if (typeof local?.managedOperationId !== 'string' || !local.managedOperationId.trim()) {
+    return downloaded;
+  }
+  // 儲存成功後仍有 operation ID，但會清除 pending profile。舊版僅在尚無頁面時以本機目標重試。
+  const pendingTarget =
+    local.managedOperationProfileId ?? (!local.pageId && local.destinationProfileId);
+  if (typeof pendingTarget !== 'string' || !pendingTarget.trim()) {
+    return downloaded;
+  }
+  // 舊頁面會讓重試被誤判為更新；不可拆開覆蓋本機頁面與保存目標。
+  return local.pageId || downloaded.pageId ? local : { ...local, ...downloaded };
+}
+
 /**
  * 將下載下來的 Notion state 格式化
  *
@@ -682,7 +696,10 @@ function _buildSavedStateWriteEntries(savedStates, existingLocalState = {}) {
     }
 
     const pageState = _getOrCreateSnapshotPageState(pageStates, entry.page_key, existingLocalState);
-    pageState.notion = _formatDownloadedNotionState(entry, now);
+    pageState.notion = _preservePendingManagedOperation(
+      _formatDownloadedNotionState(entry, now),
+      pageState.notion
+    );
   }
 
   return { now, pageStates };

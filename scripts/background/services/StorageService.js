@@ -65,6 +65,18 @@ const PUBLIC_NOTION_FIELD_MAPPINGS = [
   ['destinationProfileId', 'destinationProfileId'],
 ];
 
+function managedOperationFields(source) {
+  const managedOperationId = pickFirstNonEmptyString(source.managedOperationId);
+  if (!managedOperationId) {
+    return {};
+  }
+  const managedOperationProfileId = pickFirstNonEmptyString(source.managedOperationProfileId);
+  return {
+    managedOperationId,
+    ...(managedOperationProfileId ? { managedOperationProfileId } : {}),
+  };
+}
+
 /**
  * 取第一個有效的非空字串候選值
  *
@@ -292,6 +304,7 @@ class StorageService {
       title: this._nullishEmptyValue(savedData.title),
       savedAt: pickFirstNonNullish(savedData.savedAt, savedData.lastUpdated, now),
       lastVerifiedAt: pickFirstNonNullish(savedData.lastVerifiedAt, null),
+      ...managedOperationFields(savedData),
     };
   }
 
@@ -446,6 +459,7 @@ class StorageService {
       savedAt: pickFirstNonNullish(data.savedAt, fallback.savedAt, now),
       lastVerifiedAt: pickFirstNonNullish(data.lastVerifiedAt, fallback.lastVerifiedAt, null),
       destinationProfileId: this._resolveDestinationProfileId(data, fallback),
+      ...managedOperationFields(data.managedOperationId ? data : fallback),
     };
   }
 
@@ -678,6 +692,7 @@ class StorageService {
     return {
       ...this._mapNullableFields(notion, PUBLIC_NOTION_FIELD_MAPPINGS),
       title: this._nullishEmptyValue(notion.title),
+      ...managedOperationFields(notion),
     };
   }
 
@@ -1101,8 +1116,8 @@ class StorageService {
    * 設置頁面保存狀態（Phase 3：partial update page_*.notion 子欄位，含互斥鎖）
    *
    * @param {string} pageUrl - 頁面 URL
-   * @param {object} data - 保存數據（原 saved_* 格式）
-   * @returns {Promise<void>}
+   * @param {object|Function} data - 保存數據，或在鎖內依最新保存狀態同步產生更新的函式
+   * @returns {Promise<object|null|undefined>} 函式模式回傳已寫入的更新，null 表示取消
    */
   async setSavedPageData(pageUrl, data) {
     if (!this.storage) {
@@ -1125,6 +1140,11 @@ class StorageService {
 
         // current 優先取 canonical;若 canonical 尚不存在,fallback 至 _getPageState 命中的 page_*。
         const current = this._resolveCurrentPageState(existing, state, targetKey, fallbackPageKey);
+        const update =
+          typeof data === 'function' ? data(this._mapNotionToPublic(current.notion)) : data;
+        if (update === null) {
+          return null;
+        }
 
         // 保留現有 highlights;若 page_* 不存在,從舊格式 highlights_* 取回
         const legacyArray = this._resolveLegacyHighlights(existing, fallbackHlKey, normalizedHlKey);
@@ -1133,7 +1153,7 @@ class StorageService {
         );
 
         // 將傳入的 data 轉換為 notion 子欄位格式
-        const notionData = this._buildNotionField(data, Date.now(), current.notion);
+        const notionData = this._buildNotionField(update, Date.now(), current.notion);
 
         const newData = {
           ...current,
@@ -1157,6 +1177,7 @@ class StorageService {
         );
 
         await this._runLegacyKeyCleanup(targetKey, candidateKeys, existing, [SAVED_PREFIX]);
+        return typeof data === 'function' ? update : undefined;
       } catch (error) {
         this.logger.error?.('[StorageService] setSavedPageData failed', { error });
         throw error;

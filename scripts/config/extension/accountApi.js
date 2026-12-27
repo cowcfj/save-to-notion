@@ -28,4 +28,16 @@ export const ACCOUNT_API = Object.freeze({
   DRIVE_SNAPSHOTS: '/v1/account/drive/snapshots',
   /** Google Drive snapshot history retention */
   DRIVE_SNAPSHOT_HISTORY_SETTINGS: '/v1/account/drive/snapshot/history-settings',
+  /** Managed Notion pilot connection status */
+  NOTION_CONNECTION: '/v1/account/notion/connection',
+  /** Managed Notion pilot single registered profile */
+  NOTION_PROFILE: '/v1/account/notion/connection/profile',
+  /** Managed Notion pilot save */
+  NOTION_SAVE: '/v1/account/notion/save',
+  /** Managed Notion OAuth start */
+  NOTION_OAUTH_START: '/v1/account/notion/oauth/start',
+  /** Managed Notion OAuth completion */
+  NOTION_OAUTH_COMPLETE: '/v1/account/notion/oauth/complete',
+  /** Managed Notion OAuth completion with atomic profile registration */
+  NOTION_OAUTH_COMPLETE_PROFILE: '/v1/account/notion/oauth/complete-profile',
 });

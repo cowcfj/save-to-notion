@@ -436,7 +436,7 @@ describe('saveHandlers status and deletion', () => {
         expect.objectContaining({
           action: 'checkPageStatus',
           operation: 'resolveDeletionCleanupUrl',
-          url: expect.any(String),
+          hasFallbackUrl: true,
           error: refreshError,
         })
       );

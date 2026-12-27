@@ -17,6 +17,8 @@ const REFRESH_OAUTH_TOKEN_CONTRACT_FIELDS = ['success', 'token', 'error'];
 const SEARCH_NOTION_SUCCESS_FIELDS = ['success', 'data'];
 const SEARCH_NOTION_ERROR_FIELDS = ['success', 'error'];
 const REFRESH_OAUTH_TOKEN_FIELDS = ['success', 'token'];
+const MANAGED_NOTION_SETUP_FIELDS = ['success', 'profileId', 'accountUserId', 'errorCode', 'error'];
+const MANAGED_NOTION_DISCONNECT_FIELDS = ['success', 'errorCode', 'error'];
 
 const mockNotionAuth = {
   refreshOAuthToken: vi.fn(),
@@ -69,6 +71,7 @@ function expectRefreshOAuthTokenResponse(response, { success, token }) {
 describe('notionHandlers message_bus.json response contracts', () => {
   let handlers;
   let mockNotionService;
+  let mockNotionProxyClient;
   const refreshOAuthTokenCases = [
     {
       name: 'refreshOAuthToken success response matches contract fields',
@@ -99,7 +102,14 @@ describe('notionHandlers message_bus.json response contracts', () => {
     mockNotionService = {
       search: vi.fn(),
     };
-    handlers = createNotionHandlers({ notionService: mockNotionService });
+    mockNotionProxyClient = {
+      setupProfile: vi.fn(),
+      disconnect: vi.fn(),
+    };
+    handlers = createNotionHandlers({
+      notionService: mockNotionService,
+      notionProxyClient: mockNotionProxyClient,
+    });
   });
 
   afterEach(() => {
@@ -175,5 +185,92 @@ describe('notionHandlers message_bus.json response contracts', () => {
     const response = getLastResponse(sendResponse);
     expectRefreshOAuthTokenContract(response);
     expectRefreshOAuthTokenResponse(response, expectedResponse);
+  });
+
+  test('managed_notion_setup success response matches contract fields', async () => {
+    const sendResponse = vi.fn();
+    mockNotionProxyClient.setupProfile.mockResolvedValue({
+      profile_id: 'managed-profile-1',
+      account_user_id: 'account-user-1',
+    });
+
+    await handlers.managed_notion_setup({}, { id: 'mock-extension-id' }, sendResponse);
+
+    const response = getLastResponse(sendResponse);
+    expectMessageBusResponseContract({
+      group: 'auth',
+      actionName: 'managed_notion_setup',
+      declaredFields: MANAGED_NOTION_SETUP_FIELDS,
+      actualFields: ['success', 'profileId', 'accountUserId'],
+      response,
+    });
+    expect(response).toEqual({
+      success: true,
+      profileId: 'managed-profile-1',
+      accountUserId: 'account-user-1',
+    });
+  });
+
+  test.each([
+    [{ profile_id: ' ' }, 'PROFILE_ID_INVALID'],
+    [{ profile_id: 'x'.repeat(101) }, 'PROFILE_ID_INVALID'],
+    [{ profile_id: 'managed-profile-1' }, 'PROFILE_OWNER_INVALID'],
+    [new Error('registration failed'), 'MANAGED_NOTION_SETUP_FAILED'],
+  ])('managed_notion_setup failure exposes errorCode %s', async (setupResult, errorCode) => {
+    const sendResponse = vi.fn();
+    if (setupResult instanceof Error) {
+      mockNotionProxyClient.setupProfile.mockRejectedValue(setupResult);
+    } else {
+      mockNotionProxyClient.setupProfile.mockResolvedValue(setupResult);
+    }
+
+    await handlers.managed_notion_setup({}, { id: 'mock-extension-id' }, sendResponse);
+
+    const response = getLastResponse(sendResponse);
+    expectMessageBusResponseContract({
+      group: 'auth',
+      actionName: 'managed_notion_setup',
+      declaredFields: MANAGED_NOTION_SETUP_FIELDS,
+      actualFields: ['success', 'errorCode', 'error'],
+      response,
+    });
+    expect(response).toMatchObject({ success: false, errorCode });
+  });
+
+  test('managed_notion_disconnect success and failure match contract fields', async () => {
+    const sender = { id: 'mock-extension-id' };
+    const sendResponse = vi.fn();
+    mockNotionProxyClient.disconnect.mockResolvedValue(undefined);
+
+    await handlers.managed_notion_disconnect(
+      { profileId: 'managed-profile-1' },
+      sender,
+      sendResponse
+    );
+
+    let response = getLastResponse(sendResponse);
+    expectMessageBusResponseContract({
+      group: 'auth',
+      actionName: 'managed_notion_disconnect',
+      declaredFields: MANAGED_NOTION_DISCONNECT_FIELDS,
+      actualFields: ['success'],
+      response,
+    });
+    expect(response).toEqual({ success: true });
+
+    const error = new Error('profile not found');
+    error.code = 'PROFILE_NOT_FOUND';
+    mockNotionProxyClient.disconnect.mockRejectedValueOnce(error);
+    await handlers.managed_notion_disconnect({ profileId: 'stale-profile' }, sender, sendResponse);
+
+    response = getLastResponse(sendResponse);
+    expectMessageBusResponseContract({
+      group: 'auth',
+      actionName: 'managed_notion_disconnect',
+      declaredFields: MANAGED_NOTION_DISCONNECT_FIELDS,
+      actualFields: ['success', 'errorCode', 'error'],
+      response,
+    });
+    expect(response).toMatchObject({ success: false, errorCode: 'PROFILE_NOT_FOUND' });
   });
 });
