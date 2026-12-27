@@ -14,7 +14,9 @@ env:
 jobs:
   validate-pr-title:
     name: Validate PR Title
-    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
+    if: >-
+      ${{ !startsWith(github.head_ref, 'release-please--') &&
+          (github.event.action != 'edited' || github.event.changes.title) }}
     runs-on: ubuntu-latest
     permissions:
       pull-requests: read
