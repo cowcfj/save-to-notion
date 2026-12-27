@@ -174,6 +174,7 @@ describe('Node 26 migration Phase B', () => {
     expect(actionRefs(release.jobs['release-please'])).toEqual([pinnedActions.releasePlease]);
     expect(actionRefs(release.jobs['release-assets'])).toEqual([
       pinnedActions.checkout,
+      pinnedActions.checkout,
       pinnedActions.setupNode,
     ]);
   });
@@ -181,12 +182,29 @@ describe('Node 26 migration Phase B', () => {
 
 describe('release safety boundary', () => {
   test('發布仍由 release-please 管理，保留 manual dispatch 與 always guard', () => {
+    const preflight = release.jobs['release-preflight'];
+    expect(release.jobs['release-please'].needs).toBe('release-preflight');
+    expect(preflight.permissions).toEqual({
+      actions: 'read',
+      contents: 'read',
+      issues: 'read',
+      'pull-requests': 'read',
+    });
+    expect(runs(preflight)).toContain('check-release-readiness.mjs preflight');
+    expect(release.jobs['release-please'].outputs.sha).toBe('${{ steps.release.outputs.sha }}');
     expect(release.jobs['release-please'].if).toBe("${{ github.event_name == 'push' }}");
     const assets = release.jobs['release-assets'];
     expect(assets.needs).toBe('release-please');
-    expect(assets.if).toBe(
-      "${{ always() && (needs.release-please.outputs.release_created == 'true' || github.event_name == 'workflow_dispatch') }}"
+    expect(assets.if).toContain('always() && !cancelled()');
+    expect(assets.if).toContain(
+      "needs.release-please.result == 'success' && needs.release-please.outputs.release_created == 'true'"
     );
+    expect(assets.if).toContain(
+      "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'"
+    );
+    const checkouts = assets.steps.filter(step => step.uses === pinnedActions.checkout);
+    expect(checkouts[1].with.ref).toBe('${{ steps.source.outputs.sha }}');
+    expect(checkouts.every(step => step.with['persist-credentials'] === false)).toBe(true);
     expect(release.env).toBeUndefined();
     expect(setup(assets).with['node-version']).toBe('26.x');
     expect(assets.steps.find(step => step.name === 'Upgrade npm').run).toBe(
@@ -230,10 +248,15 @@ describe('release safety boundary', () => {
     expect(size).toContain('--mode=hard');
     expect(size).toContain('--scope=package');
     const upload = assets.steps.find(step => step.name === 'Upload Release Artifact');
-    expect(upload.env.TAG_NAME).toBe(
+    expect(assets.env.TAG_NAME).toBe(
       '${{ needs.release-please.outputs.tag_name || inputs.tag_name }}'
     );
-    expect(upload.run).toContain('gh release upload "$TAG_NAME" "$ZIP_FILE" --clobber');
+    expect(upload.env.ZIP_FILE).toBe('${{ steps.package.outputs.zip_path }}');
+    expect(upload.run).toContain('gh release upload "$TAG_NAME" "$ZIP_FILE"');
+    expect(upload.run).not.toContain('--clobber');
+    const verify = upload.run.indexOf('check-release-readiness.mjs" verify');
+    expect(verify).toBeGreaterThan(-1);
+    expect(upload.run.indexOf('gh release upload')).toBeGreaterThan(verify);
   });
 });
 

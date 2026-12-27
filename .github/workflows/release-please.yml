@@ -10,8 +10,31 @@ on:
         description: 'Tag name to release (e.g., v2.14.4)'
         required: true
 
+concurrency:
+  group: release-please-${{ github.event_name }}
+  cancel-in-progress: false
+
 jobs:
+  release-preflight:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Require successful main push checks before releasing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/check-release-readiness.mjs preflight
+
   release-please:
+    needs: release-preflight
     permissions:
       contents: write
       pull-requests: write
@@ -19,6 +42,11 @@ jobs:
     if: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-latest
     steps:
+      - name: Reject a stale preflight after queueing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"
+
       - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         id: release
         with:
@@ -29,22 +57,42 @@ jobs:
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
-      upload_url: ${{ steps.release.outputs.upload_url }}
+      sha: ${{ steps.release.outputs.sha }}
 
   release-assets:
     permissions:
       contents: write
+      actions: read
     needs: release-please
-    # Run if release was just created OR if manually triggered.
-    # `always()` is required so this job can run when the upstream `release-please`
-    # job is skipped on workflow_dispatch (its `if:` excludes non-push events).
-    if: ${{ always() && (needs.release-please.outputs.release_created == 'true' || github.event_name == 'workflow_dispatch') }}
+    if: >-
+      always() && !cancelled() &&
+      ((needs.release-please.result == 'success' && needs.release-please.outputs.release_created == 'true') ||
+       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-latest
+    env:
+      TAG_NAME: ${{ needs.release-please.outputs.tag_name || inputs.tag_name }}
     steps:
-      - name: Checkout
+      - name: Checkout release policy
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
+          persist-credentials: false
+
+      - name: Resolve verified release commit
+        id: source
+        timeout-minutes: 10
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ needs.release-please.outputs.sha }}
+        run: |
+          cp tools/check-release-readiness.mjs "$RUNNER_TEMP/check-release-readiness.mjs"
+          node tools/check-release-readiness.mjs source
+
+      - name: Checkout verified release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          ref: ${{ steps.source.outputs.sha }}
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6
@@ -211,8 +259,6 @@ jobs:
 
       - name: Package Extension
         id: package
-        env:
-          TAG_NAME: ${{ needs.release-please.outputs.tag_name || inputs.tag_name }}
         run: |
           chmod +x tools/package-extension.sh
           ./tools/package-extension.sh "$TAG_NAME" --unpacked-dir=".tmp/release-extension"
@@ -231,8 +277,9 @@ jobs:
 
       - name: Upload Release Artifact
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG_NAME: ${{ needs.release-please.outputs.tag_name || inputs.tag_name }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ steps.source.outputs.sha }}
+          ZIP_FILE: ${{ steps.package.outputs.zip_path }}
         run: |
-          ZIP_FILE=$(ls releases/*.zip | head -n 1)
-          gh release upload "$TAG_NAME" "$ZIP_FILE" --clobber
+          node "$RUNNER_TEMP/check-release-readiness.mjs" verify
+          gh release upload "$TAG_NAME" "$ZIP_FILE"
