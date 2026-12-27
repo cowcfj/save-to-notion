@@ -41,6 +41,10 @@ function evaluateTitleGuard(condition, event, headRef) {
   const expression = condition.trim().replace(/^\$\{\{|\}\}$/gu, '');
   const predicates = new Map([
     ["startsWith(github.head_ref, 'release-please--')", headRef.startsWith('release-please--')],
+    [
+      "github.event.pull_request.user.login != 'dependabot[bot]'",
+      event.pull_request?.user.login !== 'dependabot[bot]',
+    ],
     ["github.event.action != 'edited'", event.action !== 'edited'],
     ['github.event.changes.title', Boolean(event.changes?.title)],
     ['github.event.changes.body', Boolean(event.changes?.body)],
@@ -82,6 +86,20 @@ describe('CI policy contract', () => {
     test('release-please branches skip validation even after a title edit', () => {
       const event = { action: 'edited', changes: { title } };
       expect(evaluateTitleGuard(job.if, event, 'release-please--main')).toBe(false);
+    });
+
+    test.each([
+      { action: 'opened', sender: { login: 'dependabot[bot]' } },
+      { action: 'reopened', sender: { login: 'maintainer' } },
+      { action: 'edited', changes: { title }, sender: { login: 'maintainer' } },
+    ])('skips Dependabot PRs on $action regardless of sender', event => {
+      const payload = { ...event, pull_request: { user: { login: 'dependabot[bot]' } } };
+      expect(evaluateTitleGuard(job.if, payload, 'dependabot/npm/example')).toBe(false);
+    });
+
+    test('validates a human PR even on a dependabot-prefixed branch', () => {
+      const event = { action: 'opened', pull_request: { user: { login: 'contributor' } } };
+      expect(evaluateTitleGuard(job.if, event, 'dependabot/npm/example')).toBe(true);
     });
   });
 
