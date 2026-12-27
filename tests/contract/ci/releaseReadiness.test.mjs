@@ -1,12 +1,12 @@
 /** @vitest-environment node */
 import { execFileSync } from 'node:child_process';
-import fs from 'node:fs';
-import os from 'node:os';
+import { readFileSync, renameSync, symlinkSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { createCiFixture } from './ciFixture.mjs';
 
 const { safeLoad } = createRequire(import.meta.url)('js-yaml');
-const release = safeLoad(fs.readFileSync('.github/workflows/release-please.yml', 'utf8'));
+const release = safeLoad(readFileSync('.github/workflows/release-please.yml', 'utf8'));
 const sha = 'a'.repeat(40);
 const tag = 'v2.84.0';
 const file = 'releases/notion-smart-clipper-v2.84.0.zip';
@@ -28,7 +28,7 @@ test('release creation requires a successful preflight, even before asset packag
 });
 
 test('release commands use fixed executables and a restricted child PATH', () => {
-  const source = fs.readFileSync('tools/check-release-readiness.mjs', 'utf8');
+  const source = readFileSync('tools/check-release-readiness.mjs', 'utf8');
   expect(source).not.toMatch(/execFileSync\(\s*['"](?:gh|unzip|git)['"]/u);
   for (const name of ['git', 'gh', 'unzip']) {
     expect(source).toContain(`'/usr/bin/${name}'`);
@@ -118,11 +118,9 @@ describe('same-revision release policy', () => {
   });
 
   test('checks the packaged manifest and the exact ZIP measured, not the first ZIP', () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'release-zip-'));
+    const fixture = createCiFixture();
+    const { root, writeJson: write } = fixture;
     try {
-      fs.mkdirSync(path.join(root, 'releases'));
-      fs.mkdirSync(path.join(root, '.tmp'));
-      const write = (name, data) => fs.writeFileSync(path.join(root, name), JSON.stringify(data));
       write('package.json', { version: '2.84.0' });
       write('.release-please-manifest.json', { '.': '2.84.0' });
       write('manifest.json', { version: '2.84.0' });
@@ -135,19 +133,19 @@ describe('same-revision release policy', () => {
             {
               key: 'release_zip',
               status: 'pass',
-              currentMeta: { zipPath: path.join(root, target) },
+              currentMeta: { zipPath: fixture.path(target) },
             },
           ],
         });
       report(file);
       expect(() => policy.verifyPackage(tag, file, root)).not.toThrow();
-      const metadata = path.join(root, 'package.json');
-      const alias = path.join(root, 'alias.json');
-      fs.renameSync(metadata, alias);
-      fs.symlinkSync(alias, metadata);
+      const metadata = fixture.path('package.json');
+      const alias = fixture.path('alias.json');
+      renameSync(metadata, alias);
+      symlinkSync(alias, metadata);
       expect(() => policy.verifyPackage(tag, file, root)).toThrow(/release file/iu);
-      fs.unlinkSync(metadata);
-      fs.renameSync(alias, metadata);
+      unlinkSync(metadata);
+      renameSync(alias, metadata);
       report('releases/aaa.zip');
       expect(() => policy.verifyPackage(tag, file, root)).toThrow(/size/iu);
       report(file);
@@ -156,7 +154,7 @@ describe('same-revision release policy', () => {
       write('manifest.json', { version: '2.84.0' });
       expect(() => policy.verifyPackage(tag, file, root)).toThrow(/version/iu);
     } finally {
-      fs.rmSync(root, { recursive: true, force: true });
+      fixture.dispose();
     }
   });
 });

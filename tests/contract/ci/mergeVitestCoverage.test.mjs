@@ -1,8 +1,9 @@
 /** @vitest-environment node */
 
 import { spawnSync } from 'node:child_process';
-import fs from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { createCiFixture } from './ciFixture.mjs';
 import {
   assertPathInsideRoot,
   checkThresholds,
@@ -37,7 +38,7 @@ describe('merge-vitest-coverage', () => {
   };
 
   describe('CLI shard integrity', () => {
-    let root;
+    let fixture;
     const report = Object.fromEntries(
       ['background', 'sync', 'content'].map(group => {
         const file = `scripts/${group}/example.js`;
@@ -46,16 +47,20 @@ describe('merge-vitest-coverage', () => {
     );
 
     beforeEach(() => {
-      fs.mkdirSync('.tmp', { recursive: true });
-      root = fs.mkdtempSync('.tmp/coverage-contract-');
+      fixture = createCiFixture();
     });
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => fixture?.dispose());
+
+    test('fixture files must stay under their own temporary root', () => {
+      expect(() => fixture.path('../outside.json')).toThrow(/fixture path/iu);
+      expect(() => fixture.path('/absolute.json')).toThrow(/fixture path/iu);
+      expect(fixture.path('old/shard-1')).toBe(path.join(fixture.root, 'old/shard-1'));
+    });
 
     function merge(shards) {
+      const { root } = fixture;
       for (const [name, data] of Object.entries(shards)) {
-        const dir = path.join(root, name);
-        fs.mkdirSync(dir, { recursive: true });
-        fs.writeFileSync(path.join(dir, 'coverage-final.json'), JSON.stringify(data));
+        fixture.writeJson(`${name}/coverage-final.json`, data);
       }
       return spawnSync(
         process.execPath,
@@ -68,7 +73,7 @@ describe('merge-vitest-coverage', () => {
       const result = merge({ [`${prefix}0`]: report, [`${prefix}1`]: report });
       expect(result.stderr).toBe('');
       expect(result.status).toBe(0);
-      expect(fs.readFileSync(`${root}/out/lcov.info`, 'utf8')).toContain('DA:1,2');
+      expect(readFileSync(fixture.path('out/lcov.info'), 'utf8')).toContain('DA:1,2');
     });
 
     const pair = { 'shard-0': report, 'shard-1': report };
@@ -86,7 +91,7 @@ describe('merge-vitest-coverage', () => {
       const result = merge(shards);
       expect(result.status).toBe(1);
       expect(result.stderr).toMatch(/shard|no matching files/iu);
-      expect(fs.existsSync(`${root}/out/lcov.info`)).toBe(false);
+      expect(existsSync(fixture.path('out/lcov.info'))).toBe(false);
     });
   });
 
