@@ -227,6 +227,12 @@ describe('CI policy contract', () => {
     expect(matches(coverage['coverage-relevant'])).toBe(expected);
   });
 
+  test('the PR checklist defers heavy-gate applicability to the classifier', () => {
+    const template = fs.readFileSync('.github/pull_request_template.md', 'utf8');
+    expect(template).toContain('`should-run=false`');
+    expect(template).not.toContain('僅文件變更或');
+  });
+
   test('both classifiers verify the same modified paths and PR identity before skipping work', () => {
     const ci = parseWorkflow('ci.yml').jobs;
     const coverage = parseWorkflow('coverage-gate.yml').jobs['coverage-classifier'];
@@ -239,8 +245,17 @@ describe('CI policy contract', () => {
       const guard = job.steps.find(step => step.id === 'release-pr');
       expect(job.steps.indexOf(guard)).toBeGreaterThan(job.steps.indexOf(filter));
       expect(guard.if).toBe("github.event_name == 'pull_request'");
-      expect(guard.run).toBe(
-        'node tools/check-release-pr.mjs < "$GITHUB_EVENT_PATH" >> "$GITHUB_OUTPUT"'
+      expect(guard.env.BASE_SHA).toBe('${{ github.event.pull_request.base.sha }}');
+      const checkout = job.steps.find(step => step.uses?.startsWith('actions/checkout@'));
+      expect([0, 2]).toContain(checkout.with['fetch-depth']);
+      expect(guard.run.trim()).toBe(
+        [
+          'if [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]] && git show "$BASE_SHA:tools/check-release-pr.mjs" > "$RUNNER_TEMP/check-release-pr.mjs"; then',
+          '  node "$RUNNER_TEMP/check-release-pr.mjs" < "$GITHUB_EVENT_PATH" >> "$GITHUB_OUTPUT"',
+          'else',
+          `  echo 'release-pr=false' >> "$GITHUB_OUTPUT"`,
+          'fi',
+        ].join('\n')
       );
       expect(guard.env.MODIFIED_FILES).toBe(
         "${{ github.event.pull_request.changed_files == 5 && steps.changes.outputs.modified_files || '[]' }}"

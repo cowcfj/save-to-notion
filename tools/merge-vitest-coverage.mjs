@@ -44,20 +44,41 @@ function collectCoverageJsonFiles(dirPath, results = []) {
   return results;
 }
 
+function readShardMaps(root, hosted) {
+  // CLI only: keep literal reads relative to the validated input, including --input-dir.
+  const cwd = process.cwd();
+  try {
+    process.chdir(root);
+    if (hosted) {
+      return [
+        JSON.parse(fs.readFileSync('vitest-coverage-shard-0/coverage-final.json', 'utf8')),
+        JSON.parse(fs.readFileSync('vitest-coverage-shard-1/coverage-final.json', 'utf8')),
+      ];
+    }
+    return [
+      JSON.parse(fs.readFileSync('shard-0/coverage-final.json', 'utf8')),
+      JSON.parse(fs.readFileSync('shard-1/coverage-final.json', 'utf8')),
+    ];
+  } finally {
+    process.chdir(cwd);
+  }
+}
+
 function readShards(root) {
   const files = collectCoverageJsonFiles(root).sort();
   // download-artifact preserves the artifact name; local runs use shard-N.
-  const complete = ['vitest-coverage-shard-', 'shard-'].some(prefix =>
+  const layout = ['vitest-coverage-shard-', 'shard-'].find(prefix =>
     [0, 1].every(
       index => files[index] === path.join(root, `${prefix}${index}`, 'coverage-final.json')
     )
   );
-  if (files.length !== 2 || !complete) {
+  if (files.length !== 2 || !layout) {
     throw new Error('Expected exactly two coverage shards (0 and 1) in the same layout');
   }
 
-  return files.map(file => {
-    const map = JSON.parse(fs.readFileSync(assertPathInsideRoot(file, root), 'utf8'));
+  for (const file of files) assertPathInsideRoot(file, root);
+  const maps = readShardMaps(root, layout === 'vitest-coverage-shard-');
+  for (const [index, map] of maps.entries()) {
     const entries = Object.entries(map ?? {});
     if (
       !entries.length ||
@@ -73,10 +94,10 @@ function readShards(root) {
       ) ||
       !entries.some(([, value]) => Object.keys(value.s).length > 0)
     ) {
-      throw new Error(`Invalid or empty coverage shard: ${file}`);
+      throw new Error(`Invalid or empty coverage shard: ${files[index]}`);
     }
-    return map;
-  });
+  }
+  return maps;
 }
 
 export function mergeCoverageMaps(maps) {

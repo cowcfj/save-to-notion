@@ -95,8 +95,14 @@ jobs:
         id: release-pr
         if: github.event_name == 'pull_request'
         env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           MODIFIED_FILES: ${{ github.event.pull_request.changed_files == 5 && steps.changes.outputs.modified_files || '[]' }}
-        run: node tools/check-release-pr.mjs < "$GITHUB_EVENT_PATH" >> "$GITHUB_OUTPUT"
+        run: |
+          if [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]] && git show "$BASE_SHA:tools/check-release-pr.mjs" > "$RUNNER_TEMP/check-release-pr.mjs"; then
+            node "$RUNNER_TEMP/check-release-pr.mjs" < "$GITHUB_EVENT_PATH" >> "$GITHUB_OUTPUT"
+          else
+            echo 'release-pr=false' >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Enforce minimatch security floor (ReDoS guard)
         if: steps.changes.outputs.test-changed == 'true' || steps.changes.outputs.bundle-changed == 'true' || steps.changes.outputs.ci-changed == 'true'

@@ -1,7 +1,7 @@
 /** @vitest-environment node */
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, symlinkSync } from 'node:fs';
 import path from 'node:path';
 import { createCiFixture } from './ciFixture.mjs';
 import {
@@ -77,6 +77,19 @@ describe('merge-vitest-coverage', () => {
     });
 
     const pair = { 'shard-0': report, 'shard-1': report };
+    test('only reads literal shard filenames, never paths from directory entries', () => {
+      const source = readFileSync('tools/merge-vitest-coverage.mjs', 'utf8');
+      expect(source).not.toMatch(/fs\.readFileSync\(\s*[^\s'"]/u);
+    });
+
+    test('a symlink cannot substitute for the second shard directory', () => {
+      symlinkSync('shard-0', fixture.path('shard-1'), 'dir');
+      const result = merge({ 'shard-0': report });
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('Expected exactly two coverage shards');
+      expect(existsSync(fixture.path('out/lcov.info'))).toBe(false);
+    });
+
     const partial = { 'scripts/background/example.js': report['scripts/background/example.js'] };
     test.each([
       ['missing', { 'shard-0': report }],

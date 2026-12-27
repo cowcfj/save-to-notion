@@ -30,7 +30,7 @@ jobs:
         if: github.event_name == 'pull_request'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          fetch-depth: 1
+          fetch-depth: 2 # Include the base parent of the PR merge commit.
           persist-credentials: false
 
       - name: 偵測覆蓋率相關變更
@@ -67,8 +67,14 @@ jobs:
         id: release-pr
         if: github.event_name == 'pull_request'
         env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           MODIFIED_FILES: ${{ github.event.pull_request.changed_files == 5 && steps.changes.outputs.modified_files || '[]' }}
-        run: node tools/check-release-pr.mjs < "$GITHUB_EVENT_PATH" >> "$GITHUB_OUTPUT"
+        run: |
+          if [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]] && git show "$BASE_SHA:tools/check-release-pr.mjs" > "$RUNNER_TEMP/check-release-pr.mjs"; then
+            node "$RUNNER_TEMP/check-release-pr.mjs" < "$GITHUB_EVENT_PATH" >> "$GITHUB_OUTPUT"
+          else
+            echo 'release-pr=false' >> "$GITHUB_OUTPUT"
+          fi
 
       - name: 判斷是否需要完整覆蓋率
         id: decision

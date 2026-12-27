@@ -214,6 +214,9 @@ describe('Node 26 migration Phase B', () => {
 describe('release safety boundary', () => {
   test('發布仍由 release-please 管理，保留 manual dispatch 與 always guard', () => {
     const preflight = release.jobs['release-preflight'];
+    expect(actionRefs(preflight)).toEqual([pinnedActions.checkout]);
+    const checkout = preflight.steps.find(step => step.uses === pinnedActions.checkout);
+    expect(checkout.with['persist-credentials']).toBe(false);
     expect(release.jobs['release-please'].needs).toBe('release-preflight');
     expect(preflight.permissions).toEqual({
       actions: 'read',
@@ -229,12 +232,10 @@ describe('release safety boundary', () => {
       'node tools/check-release-readiness.mjs source >> "$GITHUB_OUTPUT"'
     );
     expect(assets.needs).toBe('release-please');
-    expect(assets.if).toContain('always() && !cancelled()');
-    expect(assets.if).toContain(
-      "needs.release-please.result == 'success' && needs.release-please.outputs.release_created == 'true'"
-    );
-    expect(assets.if).toContain(
-      "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'"
+    expect(assets.if.replace(/\s+/gu, ' ').trim()).toBe(
+      'always() && !cancelled() && ' +
+        "((needs.release-please.result == 'success' && needs.release-please.outputs.release_created == 'true') || " +
+        "(github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))"
     );
     const checkouts = assets.steps.filter(step => step.uses === pinnedActions.checkout);
     expect(checkouts[1].with.ref).toBe('${{ steps.source.outputs.sha }}');
