@@ -29,7 +29,7 @@
   },
   "actions": {
     "save": {
-      "$comment_managed_save": "savePage / SAVE_PAGE_FROM_RAIL / SAVE_PAGE_FROM_TOOLBAR: managed partial and outcome_unknown return success=false, errorCode=MANAGED_SAVE_PARTIAL or MANAGED_SAVE_UNKNOWN respectively; a pageId alone does not imply completion. OPERATION_CONTENT_CHANGED stops a mismatched resume without starting a new operation.",
+      "$comment_managed_save": "savePage / SAVE_PAGE_FROM_RAIL / SAVE_PAGE_FROM_TOOLBAR: managed partial and outcome_unknown return success=false, errorCode=MANAGED_SAVE_PARTIAL or MANAGED_SAVE_UNKNOWN respectively; a pageId alone does not imply completion. OPERATION_CONTENT_CHANGED and INVALID_OPERATION stop resume without replacing the pending ID or starting a new operation.",
       "savePage": {
         "description": "從 Popup 或 Side Panel 觸發頁面保存流程",
         "payload": {

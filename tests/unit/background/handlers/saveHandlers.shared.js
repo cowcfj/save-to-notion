@@ -166,6 +166,10 @@ export function createSaveHandlersTestContext() {
 
 export function setupDefaultActionMocks(mockServices) {
   chrome.tabs.query.mockResolvedValue([{ id: 1, url: 'https://example.com' }]);
+  mockServices.notionProxyClient.reserveOperation.mockResolvedValue({
+    operation_id: 'managed-operation-1',
+    expires_at: '2026-12-29T00:00:00.000Z',
+  });
   mockServices.storageService.getConfig.mockResolvedValue({
     notionApiKey: 'valid-key',
     notionDataSourceId: 'db-123',

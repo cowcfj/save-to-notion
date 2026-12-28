@@ -94,6 +94,7 @@ export function createMockServices() {
       setUrlAlias: vi.fn().mockResolvedValue(),
     },
     notionProxyClient: {
+      reserveOperation: vi.fn(),
       save: vi.fn(),
       setupProfile: vi.fn(),
       registerProfile: vi.fn(),

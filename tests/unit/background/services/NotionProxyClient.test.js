@@ -87,6 +87,17 @@ describe('NotionProxyClient', () => {
     });
   });
 
+  it('excludes raw error messages from managed requests', async () => {
+    provider.mockResolvedValueOnce(
+      Response.json({ error_code: 'INVALID_OPERATION', message: 'private-title' }, { status: 409 })
+    );
+    await expect(client.save({ profileId: 'profile', operationId: 'op' })).rejects.toMatchObject({
+      code: 'INVALID_OPERATION',
+      status: 409,
+      message: expect.not.stringContaining('private-title'),
+    });
+  });
+
   it('keeps a hostile profile identifier inside the configured Worker origin', async () => {
     provider.mockResolvedValueOnce(Response.json({ connected: false }));
     const profileId = 'https://attacker.example/path?x=1&profile_id=other#fragment';
@@ -135,6 +146,38 @@ describe('NotionProxyClient', () => {
       expect(provider).not.toHaveBeenCalled();
     }
   );
+
+  it.each(['', '   ', 'a'.repeat(101), null])(
+    'rejects invalid reservation profile %s locally',
+    async profileId => {
+      await expect(client.reserveOperation({ profileId })).rejects.toMatchObject({
+        code: 'INVALID_PROFILE',
+      });
+      expect(provider).not.toHaveBeenCalled();
+    }
+  );
+
+  it('reserves with just the authenticated profile and propagates a refusal', async () => {
+    const operation = { operation_id: 'reserved', expires_at: '2026-12-29T00:00:00Z' };
+    provider
+      .mockResolvedValueOnce(Response.json(operation))
+      .mockResolvedValueOnce(Response.json({ error_code: 'RESERVATION_LIMIT' }, { status: 429 }));
+    const input = { profileId: 'profile', operationId: 'ignored', blocks: ['private'] };
+    await expect(client.reserveOperation(input)).resolves.toEqual(operation);
+    expect(provider).toHaveBeenCalledWith(
+      new URL(`${base}/operations`),
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ profileId: 'profile' }),
+        headers: expect.objectContaining({ Authorization: 'Bearer synthetic-session' }),
+      })
+    );
+    await expect(client.reserveOperation(input)).rejects.toMatchObject({
+      code: 'RESERVATION_LIMIT',
+      status: 429,
+    });
+    expect(provider).toHaveBeenCalledTimes(2);
+  });
 
   it('limits disconnect to the registered profile and requires connected: false from the Worker', async () => {
     provider.mockResolvedValueOnce(Response.json({ connected: false }));

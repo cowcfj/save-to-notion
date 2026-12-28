@@ -534,18 +534,32 @@ function applyExistingPageSuccessStatus(result, savedData, extra) {
   );
 }
 
-function reserveManagedOperation(savedData, destinationProfile) {
+async function requestManagedOperation(client, profileId) {
+  const reservation = await client.reserveOperation({ profileId });
+  const operationId = reservation?.operation_id;
+  if (typeof operationId !== 'string' || !operationId.trim()) {
+    throw new Error('Invalid operation ID');
+  }
+  return operationId;
+}
+
+async function reserveManagedOperation(savedData, destinationProfile, client) {
   if (!shouldCreatePageForDestination(savedData, destinationProfile)) {
     return null;
   }
+
   const { managedOperationProfileId, managedOperationId, notionPageId, destinationProfileId } =
     savedData ?? {};
+  const profileId = destinationProfile.managedProfileId;
   const sameTarget = managedOperationProfileId
-    ? managedOperationProfileId === destinationProfile.managedProfileId
+    ? managedOperationProfileId === profileId
     : !notionPageId && destinationProfileId === destinationProfile.id;
+  const operationId =
+    (sameTarget && managedOperationId) || (await requestManagedOperation(client, profileId));
+
   return {
-    managedOperationId: (sameTarget && managedOperationId) || crypto.randomUUID(),
-    managedOperationProfileId: destinationProfile.managedProfileId,
+    managedOperationId: operationId,
+    managedOperationProfileId: profileId,
     ...(!notionPageId && { destinationProfileId: destinationProfile.id }),
   };
 }
@@ -882,9 +896,8 @@ export function createSaveHandlers(services) {
 
   async function performManagedCreatePage({ params, destinationProfile, contentResult, normUrl }) {
     const { originalUrl, activeTabId } = params;
-    // Popup 和 Rail 可能同時擷取完畢；在 canonical URL 鎖內分配 ID，鎖外才發請求。
     const pending = await storageService.setSavedPageData(normUrl, current =>
-      reserveManagedOperation(current ?? params.savedData, destinationProfile)
+      reserveManagedOperation(current ?? params.savedData, destinationProfile, notionProxyClient)
     );
     if (!pending) {
       return { success: false, errorCode: 'MANAGED_UPDATE_UNSUPPORTED' };

@@ -32,6 +32,8 @@ export const ACCOUNT_API = Object.freeze({
   NOTION_CONNECTION: '/v1/account/notion/connection',
   /** Managed Notion pilot single registered profile */
   NOTION_PROFILE: '/v1/account/notion/connection/profile',
+  /** Managed Notion pilot operation reservation */
+  NOTION_OPERATION_RESERVATION: '/v1/account/notion/operations',
   /** Managed Notion pilot save */
   NOTION_SAVE: '/v1/account/notion/save',
   /** Managed Notion OAuth start */
