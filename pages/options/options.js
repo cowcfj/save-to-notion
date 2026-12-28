@@ -1002,7 +1002,8 @@ async function initDestinationProfilesUI(ui) {
       const confirmed = await confirmDialog({
         title: '解除託管連線？',
         message:
-          '將刪除本帳號在伺服器上的 Notion 憑證與託管儲存紀錄，所有裝置都需要重新連接。已建立的 Notion 頁面會保留，Notion 端的授權不會撤銷。',
+          '伺服器會刪除本帳號的託管憑證、目標和操作紀錄。此操作無法復原，所有裝置都需要重新連接。已建立的 Notion 頁面會保留。\n\n' +
+          '伺服器會嘗試撤銷 Notion 授權，但不保證成功。請到 Notion 確認，必要時手動移除連線。',
         confirmLabel: '解除託管連線',
         danger: true,
       });

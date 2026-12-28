@@ -162,6 +162,9 @@ describe('Destination profile options UI', () => {
     expect(button).not.toBeNull();
     button.click();
     await flushAsyncClick();
+    const { message } = confirmDisconnect.mock.lastCall[0];
+    expect(message).toMatch(/嘗試撤銷 Notion 授權.*不保證成功/);
+    expect(message).toMatch(/到 Notion 確認.*手動移除/);
     const payload = { action: 'managed_notion_disconnect', profileId: 'managed-profile' };
     if (confirmed) {
       expect(chrome.runtime.sendMessage).toHaveBeenCalledWith(payload);
