@@ -153,6 +153,7 @@ describe('NotionProxyClient', () => {
       await expect(client.reserveOperation({ profileId })).rejects.toMatchObject({
         code: 'INVALID_PROFILE',
       });
+      expect(buildAccountAuthHeaders).not.toHaveBeenCalled();
       expect(provider).not.toHaveBeenCalled();
     }
   );
