@@ -219,7 +219,7 @@
                 "savedAt": "number (timestamp ms)",
                 "lastVerifiedAt": "number (timestamp ms)",
                 "destinationProfileId": "string | null",
-                "managedOperationId": "string | null (opaque operation ID retained before managed save; no content or provider response)",
+                "managedOperationId": "string | null (Worker-issued ID persisted before managed save; reuse legacy pending IDs, never replace on INVALID_OPERATION; no content or provider response)",
                 "managedOperationProfileId": "string | null (pending operation's Worker profile; independent of the last saved destination, cleared on success)"
               }
             },

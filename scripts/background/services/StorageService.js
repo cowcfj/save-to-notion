@@ -1116,7 +1116,7 @@ class StorageService {
    * 設置頁面保存狀態（Phase 3：partial update page_*.notion 子欄位，含互斥鎖）
    *
    * @param {string} pageUrl - 頁面 URL
-   * @param {object|Function} data - 保存數據，或在鎖內依最新保存狀態同步產生更新的函式
+   * @param {object|Function} data - 保存數據，或在鎖內依最新保存狀態產生更新的函式（可為 async）
    * @returns {Promise<object|null|undefined>} 函式模式回傳已寫入的更新，null 表示取消
    */
   async setSavedPageData(pageUrl, data) {
@@ -1141,7 +1141,7 @@ class StorageService {
         // current 優先取 canonical;若 canonical 尚不存在,fallback 至 _getPageState 命中的 page_*。
         const current = this._resolveCurrentPageState(existing, state, targetKey, fallbackPageKey);
         const update =
-          typeof data === 'function' ? data(this._mapNotionToPublic(current.notion)) : data;
+          typeof data === 'function' ? await data(this._mapNotionToPublic(current.notion)) : data;
         if (update === null) {
           return null;
         }

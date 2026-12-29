@@ -6,11 +6,17 @@ const REQUEST_TIMEOUT_MS = 15_000;
 const WORKER_ORIGIN = 'https://save-to-notion-api.bulldrive.workers.dev';
 
 export class NotionProxyClientError extends Error {
-  constructor(message, code, status = 0) {
-    super(message);
+  constructor(code, status = 0) {
+    super(code);
     this.name = 'NotionProxyClientError';
     this.code = code;
     this.status = status;
+  }
+}
+
+function assertProfile(profileId) {
+  if (typeof profileId !== 'string' || !profileId.trim() || profileId.length > 100) {
+    throw new NotionProxyClientError('INVALID_PROFILE');
   }
 }
 
@@ -25,12 +31,12 @@ function parseUrl(value) {
 function getWorkerPrefix() {
   const baseUrl = BUILD_ENV.OAUTH_SERVER_URL;
   if (typeof baseUrl !== 'string' || !baseUrl || BUILD_ENV.ENABLE_ACCOUNT !== true) {
-    throw new NotionProxyClientError('Managed Notion is disabled', 'PILOT_DISABLED');
+    throw new NotionProxyClientError('PILOT_DISABLED');
   }
   const endpoint = parseUrl(baseUrl);
   // 完整比對只允許指定的 HTTPS origin 和路徑，排除帳密、query 和 fragment。
   if (!endpoint || endpoint.href !== WORKER_ORIGIN + endpoint.pathname) {
-    throw new NotionProxyClientError('Bad URL', 'INVALID_ENDPOINT');
+    throw new NotionProxyClientError('INVALID_ENDPOINT');
   }
   let prefix = endpoint.pathname;
   while (prefix.endsWith('/')) {
@@ -44,9 +50,9 @@ function toProxyError(error) {
     return error;
   }
   if (error?.name === 'AbortError') {
-    return new NotionProxyClientError('Managed Notion request timed out', 'TIMEOUT');
+    return new NotionProxyClientError('TIMEOUT');
   }
-  return new NotionProxyClientError('Managed Notion network request failed', 'NETWORK_ERROR');
+  return new NotionProxyClientError('NETWORK_ERROR');
 }
 
 async function readProxyResponse(response) {
@@ -60,7 +66,6 @@ async function readProxyResponse(response) {
     return null;
   });
   throw new NotionProxyClientError(
-    typeof body?.message === 'string' ? body.message : 'Managed Notion request failed',
     typeof body?.error_code === 'string' ? body.error_code : 'PROXY_REQUEST_FAILED',
     response.status
   );
@@ -77,7 +82,7 @@ function managedRoute(path, method = 'GET') {
     try {
       const headers = await buildAccountAuthHeaders();
       if (!headers.Authorization) {
-        throw new NotionProxyClientError('請先登入帳號。', 'UNAUTHORIZED');
+        throw new NotionProxyClientError('UNAUTHORIZED');
       }
       const response = await fetch(endpoint, {
         method,
@@ -102,6 +107,7 @@ function managedRoute(path, method = 'GET') {
 
 const readConnection = managedRoute(ACCOUNT_API.NOTION_CONNECTION);
 const deleteConnection = managedRoute(ACCOUNT_API.NOTION_CONNECTION, 'DELETE');
+const reserveOperation = managedRoute(ACCOUNT_API.NOTION_OPERATION_RESERVATION, 'POST');
 const savePage = managedRoute(ACCOUNT_API.NOTION_SAVE, 'POST');
 const startOAuth = managedRoute(ACCOUNT_API.NOTION_OAUTH_START);
 const completeProfile = managedRoute(ACCOUNT_API.NOTION_OAUTH_COMPLETE_PROFILE, 'POST');
@@ -111,17 +117,14 @@ async function getManagedOAuthTicket(startResult, extensionRuntime, identity) {
     typeof identity?.launchWebAuthFlow !== 'function' ||
     typeof identity.getRedirectURL !== 'function'
   ) {
-    throw new NotionProxyClientError(
-      'OAuth Identity API is unavailable',
-      'OAUTH_IDENTITY_UNAVAILABLE'
-    );
+    throw new NotionProxyClientError('OAUTH_IDENTITY_UNAVAILABLE');
   }
   const callbackUrl = await identity.launchWebAuthFlow({
     url: startResult.authorization_url,
     interactive: true,
   });
   if (!callbackUrl) {
-    throw new NotionProxyClientError('Managed Notion OAuth was cancelled', 'OAUTH_CANCELLED');
+    throw new NotionProxyClientError('OAUTH_CANCELLED');
   }
 
   const callback = parseUrl(callbackUrl);
@@ -137,10 +140,7 @@ async function getManagedOAuthTicket(startResult, extensionRuntime, identity) {
       return ticket;
     }
   }
-  throw new NotionProxyClientError(
-    'Managed Notion OAuth callback is invalid',
-    'OAUTH_CALLBACK_INVALID'
-  );
+  throw new NotionProxyClientError('OAUTH_CALLBACK_INVALID');
 }
 
 export class NotionProxyClient {
@@ -149,15 +149,10 @@ export class NotionProxyClient {
   }
 
   async disconnect(profileId) {
-    if (typeof profileId !== 'string' || !profileId.trim() || profileId.length > 100) {
-      throw new NotionProxyClientError('Invalid managed profile', 'INVALID_PROFILE');
-    }
+    assertProfile(profileId);
     const result = await deleteConnection({ query: { profile_id: profileId } });
     if (result?.connected !== false) {
-      throw new NotionProxyClientError(
-        'Managed disconnect was not confirmed',
-        'DISCONNECT_UNCONFIRMED'
-      );
+      throw new NotionProxyClientError('DISCONNECT_UNCONFIRMED');
     }
     return result;
   }
@@ -166,14 +161,16 @@ export class NotionProxyClient {
     return savePage({ body: { profileId, operationId, title, sourceUrl, blocks } });
   }
 
+  async reserveOperation({ profileId }) {
+    assertProfile(profileId);
+    return reserveOperation({ body: { profileId } });
+  }
+
   async setupProfile() {
     const extensionRuntime = globalThis.chrome?.runtime;
     const identity = globalThis.chrome?.identity;
     if (typeof extensionRuntime?.id !== 'string' || !extensionRuntime.id) {
-      throw new NotionProxyClientError(
-        'Extension identity is unavailable',
-        'EXTENSION_ID_UNAVAILABLE'
-      );
+      throw new NotionProxyClientError('EXTENSION_ID_UNAVAILABLE');
     }
 
     const startResult = await startOAuth({ query: { ext_id: extensionRuntime.id } });
