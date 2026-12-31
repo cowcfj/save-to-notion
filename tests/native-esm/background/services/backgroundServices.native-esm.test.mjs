@@ -161,6 +161,7 @@ describe('background services native ESM diagnostics', () => {
       {
         notionPageId: 'page-id',
         notionUrl: 'https://notion.so/page-id',
+        destinationProfileId: 'local-profile',
         savedAt: 100,
         title: 'Saved title',
       },
@@ -176,6 +177,7 @@ describe('background services native ESM diagnostics', () => {
         migratedFrom: 'saved_https://example.com/article',
       },
       notion: {
+        destinationProfileId: 'local-profile',
         lastVerifiedAt: null,
         pageId: 'page-id',
         savedAt: 100,

@@ -134,6 +134,30 @@ describe('Destination profile domain services', () => {
     expect(chromeStorage.local.set).not.toHaveBeenCalled();
   });
 
+  it('編輯其他目的地後仍可解析舊未決目標，且一般更新不能覆寫映射', async () => {
+    storageData.destinationProfiles = [
+      buildProfile({ managedProfileId: 'pending-target' }),
+      buildSecondProfile(),
+    ];
+
+    await manager.updateProfile('second', {
+      name: 'Renamed',
+      managedProfileId: 'injected-target',
+    });
+    expect(await resolver.resolveLegacyTarget('pending-target')).toBe('default');
+    expect(await resolver.resolveLegacyTarget('injected-target')).toBeNull();
+    expect(storageData.destinationProfiles[1]).not.toHaveProperty('managedProfileId');
+
+    const updated = await manager.updateProfile('default', {
+      managedProfileId: 'replacement-target',
+      managedDisconnected: true,
+    });
+    expect(updated).not.toHaveProperty('managedProfileId');
+    expect(await resolver.resolveLegacyTarget('pending-target')).toBe('default');
+    expect(await resolver.resolveLegacyTarget('replacement-target')).toBeNull();
+    expect(storageData.destinationProfiles[0]).not.toHaveProperty('managedDisconnected');
+  });
+
   it('舊單一保存目標存在時會建立 Default profile 並記錄 last-used', async () => {
     storageData.notionDataSourceId = 'legacy-source';
     storageData.notionDataSourceType = 'page';
@@ -294,7 +318,7 @@ describe('Destination profile domain services', () => {
     );
   });
 
-  it('舊版目標保留本機設定，讀取及重新儲存時不帶託管連線欄位', async () => {
+  it('舊版目標僅在 storage 保留 recovery 映射，一般 profile 不帶託管欄位', async () => {
     const local = buildProfile({ createdAt: 101, updatedAt: 202 });
     storageData.destinationProfiles = [
       {
@@ -308,7 +332,9 @@ describe('Destination profile domain services', () => {
     const profile = await resolver.resolveProfileForSave();
     expect(profile).toMatchObject(local);
     await manager.updateProfile(local.id, { name: 'Renamed' });
-    for (const field of ['managedProfileId', 'managedAccountUserId', 'managedDisconnected']) {
+    expect(profile).not.toHaveProperty('managedProfileId');
+    expect(storageData.destinationProfiles[0].managedProfileId).toBe('server-id');
+    for (const field of ['managedAccountUserId', 'managedDisconnected']) {
       expect(profile).not.toHaveProperty(field);
       expect(storageData.destinationProfiles[0]).not.toHaveProperty(field);
     }

@@ -390,6 +390,32 @@ describe('popupActions', () => {
       });
     });
 
+    test.each([
+      [true, true],
+      [false, false],
+      [undefined, false],
+    ])('建立復原只轉送明確的風險確認：%s', async (consent, expectedConsent) => {
+      chrome.runtime.sendMessage.mockResolvedValue({ success: true });
+      await recoverLegacyManagedSave({
+        mode: 'create',
+        profileId: 'default',
+        operationId: 'pending',
+        targetProfileId: 'old',
+        stableUrl: 'https://example.com',
+        acknowledgeDuplicateRisk: consent,
+        notionPageUrl: 'https://notion.so/unused',
+      });
+      expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({
+        action: 'recoverLegacyManagedSave',
+        mode: 'create',
+        profileId: 'default',
+        operationId: 'pending',
+        targetProfileId: 'old',
+        stableUrl: 'https://example.com',
+        acknowledgeDuplicateRisk: expectedConsent,
+      });
+    });
+
     test('只在本次手動選擇後標記明確選取', async () => {
       chrome.runtime.sendMessage.mockResolvedValue({ success: true });
       await savePage('work', true);

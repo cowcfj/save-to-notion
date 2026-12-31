@@ -43,7 +43,7 @@
 3. 進入擴展 `⚙️ 設定`，將您的 Token 貼至輸入框並點擊連接。
 4. **【重要】**進入您的 Notion 目標資料庫頁面，點擊右上角 `...` →「**Connections**」→ 搜尋並加入您剛才創建的 Integration，確保擴展有權限存取。
 
-Notion 連線不需要先登入擴展帳號，也不需要為不同保存目標再次授權。Notion 憑證保存在擴展本機，網頁保存與標註同步由擴展直接呼叫 Notion API。擴展帳號與 Google Drive 備份是另外的功能，不會取代這條 Notion 連線。
+Notion 連線不需要先登入擴展帳號，也不需要為不同保存目標再次授權。OAuth access token 與 refresh token 儲存在此裝置的 `chrome.storage.local`；手動輸入的 Integration Token 儲存在 `chrome.storage.sync`，可隨 Chrome 同步設定傳至同一 Chrome 帳號的其他裝置。網頁保存與標註同步由擴展直接呼叫 Notion API。擴展帳號與 Google Drive 備份是另外的功能，不會取代這條 Notion 連線。
 
 **舊版未完成的保存**
 

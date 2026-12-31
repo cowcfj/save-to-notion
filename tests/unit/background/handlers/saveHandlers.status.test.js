@@ -47,6 +47,8 @@ describe('saveHandlers status and deletion', () => {
     expect(sendResponse).toHaveBeenCalledWith(
       expect.objectContaining({
         statusKind: 'unsaved',
+        canSave: false,
+        canSyncHighlights: false,
         legacyManagedSaveRecovery: {
           operationId: 'pending-operation',
           targetProfileId: 'managed-target',
@@ -72,6 +74,8 @@ describe('saveHandlers status and deletion', () => {
     expect(sendResponse).toHaveBeenCalledWith(
       expect.objectContaining({
         statusKind: 'unverified_saved',
+        canSave: false,
+        canSyncHighlights: false,
         notionPageId: 'previous-page',
         legacyManagedSaveRecovery: {
           operationId: 'pending-operation',

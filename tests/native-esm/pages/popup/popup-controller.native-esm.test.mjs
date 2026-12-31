@@ -568,6 +568,23 @@ describe('popup.js Controller', () => {
       expect(checkPageStatus).toHaveBeenCalledTimes(1);
     });
 
+    it('明選其他目的地後可保存，並傳送 explicit selection', async () => {
+      const elements = setupRecovery();
+      await initPopup();
+      expect(elements.saveButton.disabled).toBe(true);
+      const menuClick = elements.destinationMenu.addEventListener.mock.calls.find(
+        ([event]) => event === 'click'
+      )[1];
+
+      await menuClick({ target: { dataset: { profileId: 'other' } } });
+
+      expect(elements.saveButton.style.display).toBe('block');
+      expect(elements.saveButton.disabled).toBe(false);
+      expect(setPopupTempProfile).toHaveBeenCalledWith('other');
+      await triggerEvent(elements.saveButton);
+      expect(savePage).toHaveBeenCalledWith('other', true);
+    });
+
     it('確認重複風險才建立，處理期間不得重複提交或切換目的地', async () => {
       const elements = setupRecovery();
       const pending = createDeferred();
@@ -582,6 +599,14 @@ describe('popup.js Controller', () => {
       const first = triggerEvent(elements.legacySaveRecoveryCreateButton);
       await triggerEvent(ack, 'change');
       await triggerEvent(elements.legacySaveRecoveryBindButton);
+      const menuClick = elements.destinationMenu.addEventListener.mock.calls.find(
+        ([event]) => event === 'click'
+      )[1];
+      setPopupTempProfile.mockClear();
+      renderDestinationSelector.mockClear();
+      await menuClick({ target: { dataset: { profileId: 'other' } } });
+      expect(setPopupTempProfile).not.toHaveBeenCalled();
+      expect(renderDestinationSelector).not.toHaveBeenCalled();
       expect(elements.legacySaveRecoveryCreateButton.disabled).toBe(true);
       expect(elements.destinationToggle.disabled).toBe(true);
       expect(recover).toHaveBeenCalledExactlyOnceWith({

@@ -1045,9 +1045,9 @@ export function createSaveHandlers(services) {
           normUrl,
           createdPageMapping(contentResult, result, destinationProfile)
         );
-        await recordUrlAlias(originalUrl, normUrl);
-        await removeStaleOriginalSavedData(originalUrl, normUrl, result.pageId);
       }
+      await recordUrlAlias(originalUrl, normUrl);
+      await removeStaleOriginalSavedData(originalUrl, normUrl, result.pageId);
       applyCreatedPageSuccessStatus(result, params);
 
       // [New] 混合式推播 (Hybrid Push) 策略：主動通知 Toolbar 刷新 UI

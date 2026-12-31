@@ -304,6 +304,7 @@ class StorageService {
       title: this._nullishEmptyValue(savedData.title),
       savedAt: pickFirstNonNullish(savedData.savedAt, savedData.lastUpdated, now),
       lastVerifiedAt: pickFirstNonNullish(savedData.lastVerifiedAt, null),
+      destinationProfileId: savedData.destinationProfileId ?? null,
       ...managedOperationFields(savedData),
     };
   }

@@ -356,6 +356,7 @@ describe('StorageService - Legacy Managed recovery marker', () => {
       managedOperationId: 'pending-operation',
       managedOperationProfileId: 'managed-target',
       notionPageId: 'previous-page',
+      destinationProfileId: 'previous-profile',
       lastVerifiedAt: 123,
     });
 

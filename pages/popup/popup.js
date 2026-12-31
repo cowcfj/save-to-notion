@@ -398,6 +398,7 @@ function registerPopupEventListeners(elements, context) {
         settings.valid
       ) {
         elements.saveButton.style.display = 'block';
+        setButtonState(elements.saveButton, false);
       }
       void setPopupTempProfile(profileId);
       renderDestinationSelector(elements, {

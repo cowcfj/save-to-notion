@@ -47,10 +47,10 @@
           "enum": ["database", "page"],
           "default": "database"
         },
-        "$comment_destinationProfiles": "=== Destination Profile Keys (Multi Destination Frontend Foundation) ===\n來源：scripts/background/services/DestinationProfileService.js",
+        "$comment_destinationProfiles": "=== Destination Profile Keys (Multi Destination Frontend Foundation) ===\n來源：scripts/destinations/ProfileStore.js, ProfileManager.js, ProfileResolver.js",
         "destinationProfiles": {
           "type": "array",
-          "description": "Local destination profiles for Notion save targets. UI/background MUST access through DestinationProfileService.",
+          "description": "Local Notion save targets. UI uses ProfileManager; background uses ProfileResolver; writes belong to LocalDestinationProfileRepository. Only the repository preserves pre-existing managedProfileId by local profile ID for legacy pending recovery; normal profile reads and updates do not expose, create or replace it. Other retired Managed connection fields are not retained on rewrite.",
           "items": {
             "id": "string",
             "name": "string",
@@ -58,6 +58,7 @@
             "color": "string",
             "notionDataSourceId": "string",
             "notionDataSourceType": "database | page",
+            "managedProfileId": "string (optional; legacy recovery-only mapping to managedOperationProfileId)",
             "createdAt": "number (timestamp ms)",
             "updatedAt": "number (timestamp ms)"
           }

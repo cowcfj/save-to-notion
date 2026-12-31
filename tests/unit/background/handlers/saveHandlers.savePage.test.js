@@ -3,7 +3,6 @@
  */
 
 import { ERROR_MESSAGES } from '../../../../scripts/config/shared/messages.js';
-import { PAGE_SAVE_ACTIONS } from '../../../../scripts/config/runtimeActions/pageSaveActions.js';
 import { StorageService } from '../../../../scripts/background/services/StorageService.js';
 import {
   createStorageServiceHarness,
@@ -79,7 +78,7 @@ describe('saveHandlers savePage', () => {
     await service.setSavedPageData('https://example.com', savedData);
     const reply = vi.fn();
 
-    await context.handlers[PAGE_SAVE_ACTIONS.RECOVER_LEGACY_MANAGED_SAVE](
+    await context.handlers.recoverLegacyManagedSave(
       {
         mode: 'bind',
         stableUrl: 'https://example.com',
@@ -120,7 +119,7 @@ describe('saveHandlers savePage', () => {
     });
     const reply = vi.fn();
 
-    await context.handlers[PAGE_SAVE_ACTIONS.RECOVER_LEGACY_MANAGED_SAVE](
+    await context.handlers.recoverLegacyManagedSave(
       {
         mode: 'bind',
         stableUrl: 'https://example.com',
@@ -169,7 +168,7 @@ describe('saveHandlers savePage', () => {
     };
     const firstReply = vi.fn();
     const secondReply = vi.fn();
-    const recover = context.handlers[PAGE_SAVE_ACTIONS.RECOVER_LEGACY_MANAGED_SAVE];
+    const recover = context.handlers.recoverLegacyManagedSave;
     const first = recover(request, validSender, firstReply);
     await vi.waitFor(() => expect(services.notionService.createPage).toHaveBeenCalledTimes(1));
     const second = recover(request, validSender, secondReply);
@@ -209,7 +208,7 @@ describe('saveHandlers savePage', () => {
     });
     const reply = vi.fn();
 
-    await context.handlers[PAGE_SAVE_ACTIONS.RECOVER_LEGACY_MANAGED_SAVE](
+    await context.handlers.recoverLegacyManagedSave(
       {
         mode: 'create',
         acknowledgeDuplicateRisk: true,
@@ -308,6 +307,60 @@ describe('saveHandlers savePage', () => {
       expect(await service.getSavedPageData(originalUrl)).toMatchObject({
         notionPageId: 'different-destination-page',
         destinationProfileId: 'different-local-profile',
+        managedOperationId: 'pending-operation',
+        managedOperationProfileId: 'managed-target',
+      });
+    }
+  );
+
+  test.each([false, true])(
+    '另存目的地後記錄 alias，僅清理沒有未決操作的原網址記錄：pending=%s',
+    async originalPending => {
+      const service = usePageStorage();
+      const stableUrl = 'https://example.com';
+      const originalUrl = 'https://example.com/original';
+      const pending = {
+        managedOperationId: 'pending-operation',
+        managedOperationProfileId: 'managed-target',
+        destinationProfileId: 'pending-local',
+      };
+      await service.setSavedPageData(stableUrl, pending);
+      await service.setSavedPageData(originalUrl, {
+        notionPageId: 'stale-page',
+        ...(originalPending ? pending : {}),
+      });
+      const alias = vi.spyOn(service, 'setUrlAlias');
+      const remove = vi.spyOn(service, 'removeSavedPageData');
+      const services = context.mockServices;
+      services.tabService.resolveTabUrl.mockResolvedValue({
+        stableUrl,
+        originalUrl,
+        hasStableUrl: true,
+        migrated: false,
+      });
+      services.destinationProfileResolver.resolveProfileForSave.mockResolvedValue(
+        buildDestinationProfile({ id: 'other' })
+      );
+      services.notionService.createPage.mockResolvedValue(
+        buildCreatePageResult({ pageId: 'other-page' })
+      );
+      const reply = vi.fn();
+
+      await context.handlers.savePage(
+        { profileId: 'other', explicitProfileSelection: true },
+        validSender,
+        reply
+      );
+
+      expect(reply).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
+      expect(alias).toHaveBeenCalledWith(originalUrl, stableUrl);
+      expect(remove).toHaveBeenCalledTimes(originalPending ? 0 : 1);
+      if (!originalPending) {
+        expect(remove).toHaveBeenCalledWith(originalUrl);
+      }
+      expect(await service.getSavedPageData(stableUrl)).toMatchObject({
+        notionPageId: 'other-page',
+        destinationProfileId: 'other',
         managedOperationId: 'pending-operation',
         managedOperationProfileId: 'managed-target',
       });

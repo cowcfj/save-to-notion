@@ -185,8 +185,18 @@ export class LocalDestinationProfileRepository {
 
   async writeProfiles(profiles, options = {}) {
     const storageLocal = this._requireStorage();
+    const state = await this.getRawState();
+    const previousProfiles = state[DESTINATION_PROFILE_STORAGE_KEYS.PROFILES];
+    const storedProfiles = profiles.map(profile => {
+      const previous = Array.isArray(previousProfiles)
+        ? previousProfiles.find(item => item?.id === profile.id)
+        : null;
+      const managedProfileId = pickNonEmptyString(previous?.managedProfileId);
+      // 保留舊操作的目標證據，但不讓一般 profile API 重建託管連線。
+      return managedProfileId ? { ...profile, managedProfileId } : profile;
+    });
     const values = {
-      [DESTINATION_PROFILE_STORAGE_KEYS.PROFILES]: profiles,
+      [DESTINATION_PROFILE_STORAGE_KEYS.PROFILES]: storedProfiles,
       [DESTINATION_PROFILE_STORAGE_KEYS.VERSION]: CURRENT_DESTINATION_PROFILE_VERSION,
     };
 

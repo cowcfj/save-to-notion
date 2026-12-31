@@ -50,9 +50,10 @@
       <h3>3.2 我們收集的必要資料</h3>
       <p>本服務依您選擇的保存路徑，在本地設備或受控服務中處理以下必要資訊：</p>
 
-      <h4>本地儲存的設定資料：</h4>
+      <h4>設定與憑證資料：</h4>
       <ul>
-        <li>直接連線使用的 Notion API 金鑰或 OAuth 憑證</li>
+        <li>Notion OAuth 憑證儲存在此裝置的 chrome.storage.local</li>
+        <li>手動 Integration Token 儲存在 chrome.storage.sync，可依 Chrome 設定跨裝置同步</li>
         <li
           >帳號登入使用的 access token、refresh token、使用者
           ID、email、顯示名稱與頭像資料（儲存在本地設備）</li
@@ -70,17 +71,17 @@
 
       <div class="highlight-box">
         <p
-          ><strong>重要說明：</strong>使用直接連線時，內容由擴充功能直接傳送至
-          Notion。受邀使用者選擇託管目標後，Cloudflare Worker
-          會接收所選網頁的標題、來源網址與內容區塊，並代您寫入
-          Notion。應用程式的操作紀錄不保存網頁正文、標題或來源網址；診斷日誌只記錄是否有可用的來源網址，不保存網址值。</p
+          ><strong>重要說明：</strong>現行保存與標註同步由擴充功能直接傳送至 Notion，不經 Managed
+          Worker。舊版 Managed Notion 試點曾由 Cloudflare Worker
+          接收使用者選擇保存的網頁標題、來源網址與內容區塊，再寫入 Notion；此流程已退役。
+          舊流程的操作紀錄不保存網頁正文、標題或來源網址；診斷日誌只記錄是否有可用的來源網址，不保存網址值。</p
         >
       </div>
       <p>
-        現行 direct OAuth 會把 Notion access token、refresh token 與頁面狀態儲存在您的 Extension
-        本機。舊版 GitHub Release 曾包含 Managed Notion compatibility flow；
-        若您曾主動使用該舊流程，Worker 可能仍保留其加密連線與 operation metadata，直到
-        相容性退場程序另行核准。這些舊資料不會在本次 Extension 回退中自動讀取、遷移或刪除。
+        若您曾主動使用舊版 GitHub Release 的 Managed Notion 試點，後端可能仍保留加密的 Notion OAuth
+        access token、refresh token（若曾核發）、擴展帳號與 Notion 工作區的關聯、保存目標映射，
+        以及操作識別碼、狀態與時間等 metadata。這些歷史資料的保留與清理需由後端另行確認； 本次
+        Extension 回退不會自動讀取、遷移或刪除它們，也不代表清理已完成。
       </p>
 
       <h2>4. 資料使用</h2>
@@ -148,9 +149,11 @@
         <li>手動清除 Notion 中保存的內容</li>
       </ol>
       <p>
-        若您曾使用舊版 Managed compatibility flow，相關資料的保留、解除或清理會依獨立的 rollout /
-        retention 程序處理；本次 Extension 回退不會自動撤銷 Notion 授權，也不會刪除 已建立的 Notion
-        頁面。
+        卸載擴充功能或刪除本機保存目標不會清除上述歷史 Managed 後端資料，也不會撤銷 Notion
+        授權。若需查詢或要求刪除歷史後端資料，請透過本頁第 12 節的電子郵件聯絡我們， 不要在公開
+        issue 提供 token 或其他憑證。後端資料的保留期限、現存範圍與清理結果需另行核實，
+        本頁不宣稱已完成刪除。您亦可在 Notion 管理整合授權；撤銷授權不等於刪除後端資料，
+        也不會刪除已建立的 Notion 頁面。
       </p>
 
       <h2>9. Notion 服務整合</h2>
