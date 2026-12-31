@@ -53,7 +53,10 @@
       <h4>設定與憑證資料：</h4>
       <ul>
         <li>Notion OAuth 憑證儲存在此裝置的 chrome.storage.local</li>
-        <li>手動 Integration Token 儲存在 chrome.storage.sync，可依 Chrome 設定跨裝置同步</li>
+        <li
+          >手動 Integration Token 儲存在 chrome.storage.sync；啟用 Chrome Sync 時可同步至登入相同
+          Google 帳戶的其他裝置</li
+        >
         <li
           >帳號登入使用的 access token、refresh token、使用者
           ID、email、顯示名稱與頭像資料（儲存在本地設備）</li
@@ -80,8 +83,10 @@
       <p>
         若您曾主動使用舊版 GitHub Release 的 Managed Notion 試點，後端可能仍保留加密的 Notion OAuth
         access token、refresh token（若曾核發）、擴展帳號與 Notion 工作區的關聯、保存目標映射，
-        以及操作識別碼、狀態與時間等 metadata。這些歷史資料的保留與清理需由後端另行確認； 本次
-        Extension 回退不會自動讀取、遷移或刪除它們，也不代表清理已完成。
+        以及舊操作記錄中的 Notion 頁面 ID、內容區塊摘要（blocks_digest，並非網頁正文）、寫入進度
+        （next_block_index）、狀態與時間等 metadata。這些欄位屬於舊版後端資料設計；目前是否仍有
+        相關歷史資料及其清理狀態尚未確認。本次 Extension 回退不會讀取、遷移或刪除後端歷史資料，
+        也不代表清理已完成。
       </p>
 
       <h2>4. 資料使用</h2>
@@ -125,21 +130,28 @@
       <h2>7. 資料安全</h2>
       <p>我們採取以下措施保護您的資料：</p>
       <ul>
-        <li>direct 路徑的設定與頁面狀態儲存在您的本地設備上</li>
-        <li>Notion API 金鑰使用 Chrome 的安全儲存機制</li>
+        <li>direct 路徑的 OAuth 憑證與保存頁面狀態儲存在此裝置的 chrome.storage.local</li>
+        <li
+          >部分設定與手動 Integration Token 儲存在 chrome.storage.sync；啟用 Chrome Sync
+          時可同步至登入相同 Google 帳戶的其他裝置</li
+        >
         <li>現行保存操作直接由 Extension 送往 Notion；不會因新版流程而新增 Worker 內容代理</li>
         <li>不會自動將您瀏覽的每個網頁送至託管服務</li>
       </ul>
 
       <h2>8. 資料保留與刪除</h2>
 
-      <h3>8.1 本地資料</h3>
-      <p>所有本地儲存的資料將保留在您的設備上，直到：</p>
+      <h3>8.1 本機與同步資料</h3>
+      <p>儲存在此裝置 chrome.storage.local 的資料將保留在此裝置上，直到：</p>
       <ul>
         <li>您卸載擴充功能</li>
         <li>您手動清除 Chrome 的本地儲存資料</li>
         <li>您手動刪除特定的設定資料</li>
       </ul>
+      <p>
+        儲存在 chrome.storage.sync 的手動 Integration Token 會先儲存在本機，並可在啟用 Chrome Sync
+        時同步至登入相同 Google 帳戶的其他裝置；因此不應視為只保留在單一裝置上的資料。
+      </p>
 
       <h3>8.2 資料刪除</h3>
       <p>您可以通過以下方式刪除您的資料：</p>
