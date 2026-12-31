@@ -28,7 +28,6 @@ import { ERROR_MESSAGES } from '../../config/messages/errorMessages.js';
 import { RUNTIME_ACTIONS } from '../../config/shared/runtimeActions.js';
 import { SAVE_STATUS_KINDS, createSaveStatusResponse } from '../../config/shared/saveStatus.js';
 import { isRestrictedInjectionUrl } from '../services/InjectionService.js';
-import { NotionProxyClient } from '../services/NotionProxyClient.js';
 import { resolveSaveStatus } from '../services/SaveStatusCoordinator.js';
 import {
   AccountGatedDestinationEntitlementProvider,
@@ -262,6 +261,139 @@ function shouldCreatePageForDestination(savedData, destinationProfile) {
 function isSavedDestinationProfile(savedData, destinationProfile) {
   const effectiveSavedDestinationId = savedData.destinationProfileId ?? DEFAULT_PROFILE_ID;
   return !destinationProfile?.id || effectiveSavedDestinationId === destinationProfile.id;
+}
+
+function createdPageMapping(contentResult, result, destinationProfile) {
+  return {
+    notionPageId: result.pageId,
+    notionUrl: result.url,
+    title: contentResult.title,
+    savedAt: Date.now(),
+    lastVerifiedAt: Date.now(),
+    destinationProfileId: destinationProfile?.id ?? null,
+  };
+}
+
+function buildLegacyManagedSaveRecoveryStatus(savedData, stableUrl) {
+  const hasPreviousPage = Boolean(savedData?.notionPageId);
+  return {
+    ...createSaveStatusResponse({
+      statusKind: hasPreviousPage ? SAVE_STATUS_KINDS.UNVERIFIED_SAVED : SAVE_STATUS_KINDS.UNSAVED,
+      stableUrl,
+      savedData,
+      extra: {
+        legacyManagedSaveRecovery: {
+          operationId: savedData.managedOperationId,
+          targetProfileId: savedData.managedOperationProfileId,
+          hasPreviousPage,
+        },
+      },
+    }),
+    canSave: false,
+    canSyncHighlights: false,
+  };
+}
+
+function hasPendingLegacyManagedSave(savedData) {
+  return Boolean(
+    savedData?.managedOperationId &&
+    (!savedData.notionPageId || savedData.managedOperationProfileId)
+  );
+}
+
+function sendUnknownSaveResponse(sendResponse) {
+  sendResponse({
+    success: false,
+    errorCode: 'MANAGED_SAVE_UNKNOWN',
+    error: ERROR_MESSAGES.PATTERNS.MANAGED_SAVE_UNKNOWN,
+  });
+}
+
+function matchesPendingLegacyManagedSave(current, expected) {
+  return Boolean(
+    hasPendingLegacyManagedSave(current) &&
+    current?.managedOperationId === expected?.managedOperationId &&
+    current?.managedOperationProfileId === expected?.managedOperationProfileId
+  );
+}
+
+function getNotionPageIdFromUrl(notionPageUrl) {
+  if (!isValidNotionUrl(notionPageUrl)) {
+    return null;
+  }
+  const url = new URL(notionPageUrl);
+  if (url.username || url.password || url.port) {
+    return null;
+  }
+  const match =
+    url.pathname.match(/[/-]([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i) ||
+    url.pathname.match(/[/-]([0-9a-f]{32})\/?$/i);
+  return match?.[1].replaceAll('-', '').toLowerCase() ?? null;
+}
+
+function trimLegacyRecoveryField(value) {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function normalizeLegacyRecoveryRequest(request, normUrl) {
+  const source = request ?? {};
+  const operationId = trimLegacyRecoveryField(source.operationId);
+  const targetProfileId = trimLegacyRecoveryField(source.targetProfileId);
+  const profileId = trimLegacyRecoveryField(source.profileId);
+  if (
+    !source.stableUrl ||
+    source.stableUrl !== normUrl ||
+    !operationId ||
+    !profileId ||
+    !['bind', 'create'].includes(source.mode)
+  ) {
+    return null;
+  }
+  return { ...source, operationId, targetProfileId, profileId };
+}
+
+function getLegacyRecoveryValidationError(request, boundPageId) {
+  if (request.mode === 'bind' && !boundPageId) {
+    return 'INVALID_NOTION_PAGE_URL';
+  }
+  if (request.mode === 'create' && request.acknowledgeDuplicateRisk !== true) {
+    return 'DUPLICATE_RISK_ACKNOWLEDGEMENT_REQUIRED';
+  }
+  return null;
+}
+
+function matchesLegacyRecoveryRequest(current, request) {
+  return (
+    current?.managedOperationId === request.operationId &&
+    (current?.managedOperationProfileId ?? '') === request.targetProfileId &&
+    hasPendingLegacyManagedSave(current)
+  );
+}
+
+function sendLegacyRecoveryResult(result, sendResponse) {
+  const { update, createResult, destinationProfile, activeTab } = result;
+  if (!update) {
+    if (createResult) {
+      sendResponse({
+        success: false,
+        errorCode: createResult.errorCode || 'MANAGED_SAVE_UNKNOWN',
+        error: createResult.error,
+      });
+      return;
+    }
+    sendResponse({ success: false, errorCode: 'LEGACY_MANAGED_SAVE_STALE' });
+    return;
+  }
+
+  sendResponse({
+    success: true,
+    notionPageId: update.notionPageId,
+    notionUrl: update.notionUrl,
+    ...(createResult?.appendResult?.success === false && { partial: true }),
+    destinationProfileId: destinationProfile.id,
+    destinationProfileName: destinationProfile.name,
+  });
+  sendPageSaveHint(activeTab.id, true);
 }
 
 function validateOpenNotionPageRequest(sender, request, sendResponse) {
@@ -534,55 +666,6 @@ function applyExistingPageSuccessStatus(result, savedData, extra) {
   );
 }
 
-async function requestManagedOperation(client, profileId) {
-  const reservation = await client.reserveOperation({ profileId });
-  const operationId = reservation?.operation_id;
-  if (typeof operationId !== 'string' || !operationId.trim()) {
-    throw new Error('Invalid operation ID');
-  }
-  return operationId;
-}
-
-async function reserveManagedOperation(savedData, destinationProfile, client) {
-  if (!shouldCreatePageForDestination(savedData, destinationProfile)) {
-    return null;
-  }
-
-  const { managedOperationProfileId, managedOperationId, notionPageId, destinationProfileId } =
-    savedData ?? {};
-  const profileId = destinationProfile.managedProfileId;
-  const sameTarget = managedOperationProfileId
-    ? managedOperationProfileId === profileId
-    : !notionPageId && destinationProfileId === destinationProfile.id;
-  const operationId =
-    (sameTarget && managedOperationId) || (await requestManagedOperation(client, profileId));
-
-  return {
-    managedOperationId: operationId,
-    managedOperationProfileId: profileId,
-    ...(!notionPageId && { destinationProfileId: destinationProfile.id }),
-  };
-}
-
-function buildManagedCreateResult(proxyResult, operationId) {
-  const { outcome, page_id: pageId, url, next_block_index: nextBlockIndex } = proxyResult ?? {};
-  const identity = { pageId, url, operationId };
-  if (outcome === 'completed' && pageId) {
-    return { ...identity, success: true };
-  }
-  const partial = outcome === 'partial';
-  return {
-    ...identity,
-    success: false,
-    appendResult: {
-      success: false,
-      outcome: partial ? 'partial' : 'outcome_unknown',
-      nextBlockIndex,
-    },
-    errorCode: partial ? 'MANAGED_SAVE_PARTIAL' : 'MANAGED_SAVE_UNKNOWN',
-  };
-}
-
 async function loadHighlightContentStyle() {
   try {
     const syncConfig = await chrome.storage.sync.get({
@@ -616,7 +699,6 @@ export function createSaveHandlers(services) {
     pageContentService,
     tabService,
     migrationService, // Added MigrationService
-    notionProxyClient = new NotionProxyClient(),
   } = services;
   const destinationProfileResolver = resolveDestinationProfileResolver(services);
 
@@ -741,18 +823,6 @@ export function createSaveHandlers(services) {
     if (!destinationProfile) {
       return null;
     }
-    if (destinationProfile.managedDisconnected) {
-      sendResponse({
-        success: false,
-        errorCode: 'RECONNECT_REQUIRED',
-        error: '此保存目標已暫停，請到設定重新連接託管 Notion。',
-      });
-      return null;
-    }
-    // 先判定目標，避免讀取或刷新不屬於託管連線的 direct 憑證。
-    if (destinationProfile.managedProfileId) {
-      return { activeTab, destinationProfile };
-    }
     const { token: apiKey } = await getActiveNotionToken();
     if (!apiKey) {
       sendResponse({
@@ -772,6 +842,12 @@ export function createSaveHandlers(services) {
     return {
       activeTab,
       destinationProfile,
+      explicitProfileId:
+        request?.explicitProfileSelection === true &&
+        typeof request?.profileId === 'string' &&
+        request.profileId.trim()
+          ? request.profileId.trim()
+          : null,
       apiKey,
       dataSourceId: destinationProfile.notionDataSourceId,
       dataSourceType: destinationProfile.notionDataSourceType,
@@ -882,50 +958,6 @@ export function createSaveHandlers(services) {
     }
   }
 
-  async function persistCreatedPage({ normUrl, contentResult, result, destinationProfile }) {
-    await storageService.setSavedPageData(normUrl, {
-      notionPageId: result.pageId,
-      notionUrl: result.url,
-      title: contentResult.title,
-      savedAt: Date.now(),
-      lastVerifiedAt: Date.now(),
-      destinationProfileId: destinationProfile?.id ?? null,
-      ...(result.operationId ? { managedOperationId: result.operationId } : {}),
-    });
-  }
-
-  async function performManagedCreatePage({ params, destinationProfile, contentResult, normUrl }) {
-    const { originalUrl, activeTabId } = params;
-    const pending = await storageService.setSavedPageData(normUrl, current =>
-      reserveManagedOperation(current ?? params.savedData, destinationProfile, notionProxyClient)
-    );
-    if (!pending) {
-      return { success: false, errorCode: 'MANAGED_UPDATE_UNSUPPORTED' };
-    }
-    const operationId = pending.managedOperationId;
-    const proxyResult = await notionProxyClient.save({
-      profileId: destinationProfile.managedProfileId,
-      operationId,
-      title: contentResult.title,
-      sourceUrl: normUrl,
-      blocks: contentResult.blocks,
-    });
-    const managedResult = buildManagedCreateResult(proxyResult, operationId);
-    if (managedResult.success) {
-      await persistCreatedPage({
-        normUrl,
-        contentResult,
-        result: managedResult,
-        destinationProfile,
-      });
-      await recordUrlAlias(originalUrl, normUrl);
-      await removeStaleOriginalSavedData(originalUrl, normUrl, managedResult.pageId);
-      applyCreatedPageSuccessStatus(managedResult, params);
-      sendPageSaveHint(activeTabId, managedResult.success);
-    }
-    return managedResult;
-  }
-
   async function recordUrlAlias(originalUrl, normUrl) {
     if (!originalUrl || originalUrl === normUrl) {
       return;
@@ -943,7 +975,7 @@ export function createSaveHandlers(services) {
       return;
     }
     const staleData = await storageService.getSavedPageData(originalUrl);
-    if (staleData && staleData.notionPageId !== pageId) {
+    if (staleData && !hasPendingLegacyManagedSave(staleData) && staleData.notionPageId !== pageId) {
       await storageService.removeSavedPageData(originalUrl).catch(error => {
         Logger.warn('清除 originalUrl 舊 savedData 失敗（不影響主流程）', {
           action: 'cleanStaleOriginalUrl',
@@ -951,6 +983,43 @@ export function createSaveHandlers(services) {
         });
       });
     }
+  }
+
+  async function createDirectPage(params) {
+    const { pageData } = notionService.buildPageData(buildCreatePageOptions(params));
+    return notionService.createPage(pageData, {
+      autoBatch: true,
+      allBlocks: params.contentResult.blocks,
+      apiKey: params.apiKey,
+    });
+  }
+
+  async function performPendingLegacyCreatePage(params) {
+    let createResult = null;
+    const update = await storageService.setSavedPageData(params.normUrl, async current => {
+      if (!matchesPendingLegacyManagedSave(current, params.savedData)) {
+        return null;
+      }
+
+      createResult = await createDirectPage(params);
+      if (!createResult?.success || !createResult.pageId) {
+        return null;
+      }
+
+      return createdPageMapping(params.contentResult, createResult, params.destinationProfile);
+    });
+
+    if (update) {
+      return createResult;
+    }
+    if (createResult && !createResult.success) {
+      return createResult;
+    }
+    return {
+      success: false,
+      errorCode: 'MANAGED_SAVE_UNKNOWN',
+      error: ERROR_MESSAGES.PATTERNS.MANAGED_SAVE_UNKNOWN,
+    };
   }
 
   /**
@@ -964,38 +1033,21 @@ export function createSaveHandlers(services) {
    * @returns {Promise<object>} 保存結果
    */
   async function performCreatePage(params) {
-    const { normUrl, originalUrl, contentResult, apiKey, activeTabId, destinationProfile } = params;
-
-    if (destinationProfile?.managedProfileId) {
-      try {
-        return await performManagedCreatePage({
-          params,
-          destinationProfile,
-          contentResult,
-          normUrl,
-        });
-      } catch (error) {
-        return {
-          success: false,
-          error: error instanceof Error ? error.message : 'Managed Notion save failed',
-          errorCode: error?.code || 'MANAGED_NOTION_SAVE_FAILED',
-        };
-      }
-    }
-
-    const buildOptions = buildCreatePageOptions(params);
-    const { pageData } = notionService.buildPageData(buildOptions);
-
-    const result = await notionService.createPage(pageData, {
-      autoBatch: true,
-      allBlocks: contentResult.blocks,
-      apiKey,
-    });
+    const { normUrl, originalUrl, contentResult, activeTabId, destinationProfile } = params;
+    const hasPendingSave = hasPendingLegacyManagedSave(params.savedData);
+    const result = hasPendingSave
+      ? await performPendingLegacyCreatePage(params)
+      : await createDirectPage(params);
 
     if (result.success) {
-      await persistCreatedPage({ normUrl, contentResult, result, destinationProfile });
-      await recordUrlAlias(originalUrl, normUrl);
-      await removeStaleOriginalSavedData(originalUrl, normUrl, result.pageId);
+      if (!hasPendingSave) {
+        await storageService.setSavedPageData(
+          normUrl,
+          createdPageMapping(contentResult, result, destinationProfile)
+        );
+        await recordUrlAlias(originalUrl, normUrl);
+        await removeStaleOriginalSavedData(originalUrl, normUrl, result.pageId);
+      }
       applyCreatedPageSuccessStatus(result, params);
 
       // [New] 混合式推播 (Hybrid Push) 策略：主動通知 Toolbar 刷新 UI
@@ -1187,6 +1239,10 @@ export function createSaveHandlers(services) {
 
   async function handleDeletedRemotePage(params, deletionCheck) {
     const { savedData, sendResponse, activeTabId } = params;
+    if (hasPendingLegacyManagedSave(savedData)) {
+      sendUnknownSaveResponse(sendResponse);
+      return;
+    }
     if (deletionCheck.shouldDelete) {
       const result = await _handlePageRecreation(params);
       if (result.success) {
@@ -1254,6 +1310,22 @@ export function createSaveHandlers(services) {
     return resolvePageData(activeTab);
   }
 
+  async function selectedOtherTarget(savedData, configData) {
+    const { explicitProfileId, destinationProfile } = configData;
+    if (
+      !explicitProfileId ||
+      explicitProfileId !== destinationProfile.id ||
+      !savedData.managedOperationProfileId
+    ) {
+      return false;
+    }
+    // 有舊頁時 destinationProfileId 屬於上次成功的保存，不一定是未決操作的目標。
+    const pendingId = savedData.notionPageId
+      ? await destinationProfileResolver.resolveLegacyTarget(savedData.managedOperationProfileId)
+      : savedData.destinationProfileId;
+    return Boolean(pendingId && pendingId !== explicitProfileId);
+  }
+
   /**
    * 執行完整的頁面保存流程（兩個保存入口共用）
    *
@@ -1269,18 +1341,11 @@ export function createSaveHandlers(services) {
     const { dataSourceId, dataSourceType, apiKey, destinationProfile } = configData;
 
     const { savedData, normUrl, originalUrl, resolvedUrl } = await resolvePageData(activeTab);
-    if (
-      destinationProfile.managedProfileId &&
-      !shouldCreatePageForDestination(savedData, destinationProfile)
-    ) {
-      sendResponse({
-        success: false,
-        errorCode: 'MANAGED_UPDATE_UNSUPPORTED',
-        error: ERROR_MESSAGES.PATTERNS.MANAGED_UPDATE_UNSUPPORTED,
-      });
+    const pending = hasPendingLegacyManagedSave(savedData);
+    if (pending && !(await selectedOtherTarget(savedData, configData))) {
+      sendUnknownSaveResponse(sendResponse);
       return;
     }
-
     const extractionData = await extractPageContent(activeTab, sendResponse);
     if (!extractionData) {
       return;
@@ -1292,7 +1357,7 @@ export function createSaveHandlers(services) {
 
     await determineAndExecuteSaveAction({
       savedData,
-      normUrl,
+      normUrl: pending ? resolvedUrl : normUrl,
       originalUrl,
       resolvedUrl,
       dataSourceId,
@@ -1304,6 +1369,151 @@ export function createSaveHandlers(services) {
       destinationProfile,
       sendResponse,
     });
+  }
+
+  async function recoverLegacyManagedSave(request, sender, sendResponse) {
+    const validationError = validateInternalRequest(sender);
+    if (validationError) {
+      sendResponse(validationError);
+      return;
+    }
+
+    try {
+      await runLegacyRecovery(request, sendResponse);
+    } catch (error) {
+      const safeMessage = sanitizeApiError(error, 'legacy_managed_save_recovery');
+      sendResponse({
+        success: false,
+        errorCode: error?.code || 'LEGACY_MANAGED_SAVE_RECOVERY_FAILED',
+        error: ErrorHandler.formatUserMessage(safeMessage),
+      });
+    }
+  }
+
+  async function resolveLegacyRecoveryDestination(profileId, sendResponse) {
+    try {
+      const profile = await destinationProfileResolver.resolveProfileForSave(profileId);
+      if (!profile) {
+        sendResponse({
+          success: false,
+          errorCode: 'LEGACY_MANAGED_SAVE_LOCAL_DESTINATION_REQUIRED',
+        });
+      }
+      return profile;
+    } catch (error) {
+      sendResponse({
+        success: false,
+        errorCode: getDestinationProfileErrorCode(error),
+        error: formatDestinationProfileResolveError(error),
+      });
+      return null;
+    }
+  }
+
+  async function prepareLegacyRecoveryCreate(destinationProfile, activeTab, sendResponse) {
+    if (!destinationProfile.notionDataSourceId) {
+      sendResponse({
+        success: false,
+        errorCode: 'DESTINATION_PROFILE_NOT_CONFIGURED',
+        error: DESTINATION_PROFILE_ERRORS.DESTINATION_PROFILE_NOT_CONFIGURED.message,
+      });
+      return null;
+    }
+    const token = await getActiveNotionToken();
+    const apiKey = token?.token;
+    if (!apiKey) {
+      sendResponse({
+        success: false,
+        error: ErrorHandler.formatUserMessage(ERROR_MESSAGES.TECHNICAL.MISSING_API_KEY),
+      });
+      return null;
+    }
+    const extractionData = await extractPageContent(activeTab, sendResponse);
+    if (!extractionData) {
+      return null;
+    }
+    const highlightContentStyle = await loadHighlightContentStyle();
+    return {
+      apiKey,
+      contentResult: processContentResult(
+        extractionData.result,
+        extractionData.highlights,
+        highlightContentStyle
+      ),
+    };
+  }
+
+  async function runLegacyRecovery(request, sendResponse) {
+    const activeTab = await getActiveTab();
+    if (isRestrictedInjectionUrl(activeTab.url)) {
+      sendRestrictedPageResponse(activeTab.url, sendResponse, { log: true });
+      return;
+    }
+
+    const pageContext = await resolvePageData(activeTab);
+    const recovery = normalizeLegacyRecoveryRequest(request, pageContext.normUrl);
+    if (!recovery) {
+      sendResponse({ success: false, errorCode: 'LEGACY_MANAGED_SAVE_STALE' });
+      return;
+    }
+    const destinationProfile = await resolveLegacyRecoveryDestination(
+      recovery.profileId,
+      sendResponse
+    );
+    if (!destinationProfile) {
+      return;
+    }
+    const { mode } = recovery;
+    const boundPageId = mode === 'bind' ? getNotionPageIdFromUrl(recovery.notionPageUrl) : null;
+    const validationError = getLegacyRecoveryValidationError(recovery, boundPageId);
+    if (validationError) {
+      sendResponse({ success: false, errorCode: validationError });
+      return;
+    }
+
+    let createParams = {};
+    if (mode === 'create') {
+      createParams = await prepareLegacyRecoveryCreate(destinationProfile, activeTab, sendResponse);
+      if (!createParams) {
+        return;
+      }
+    }
+
+    let createResult = null;
+    const update = await storageService.setSavedPageData(pageContext.resolvedUrl, async current => {
+      if (!matchesLegacyRecoveryRequest(current, recovery)) {
+        return null;
+      }
+
+      if (mode === 'bind') {
+        return {
+          notionPageId: boundPageId,
+          notionUrl: recovery.notionPageUrl,
+          title: current.title,
+          savedAt: current.savedAt ?? Date.now(),
+          lastVerifiedAt: null,
+          destinationProfileId: destinationProfile.id,
+          clearManagedOperation: true,
+        };
+      }
+
+      createResult = await createDirectPage({
+        normUrl: pageContext.normUrl,
+        dataSourceId: destinationProfile.notionDataSourceId,
+        dataSourceType: destinationProfile.notionDataSourceType,
+        ...createParams,
+      });
+      if (!createResult?.success || !createResult.pageId) {
+        return null;
+      }
+
+      return {
+        ...createdPageMapping(createParams.contentResult, createResult, destinationProfile),
+        clearManagedOperation: true,
+      };
+    });
+
+    sendLegacyRecoveryResult({ update, createResult, destinationProfile, activeTab }, sendResponse);
   }
 
   async function _handleContentScriptSave({
@@ -1360,6 +1570,7 @@ export function createSaveHandlers(services) {
         sendResponse({ success: false, error: ErrorHandler.formatUserMessage(safeMessage) });
       }
     },
+    [RUNTIME_ACTIONS.RECOVER_LEGACY_MANAGED_SAVE]: recoverLegacyManagedSave,
 
     /**
      * 從 Toolbar (Content Script) 保存頁面 (Legacy Alias)
@@ -1498,6 +1709,11 @@ export function createSaveHandlers(services) {
           migrated: migratedFromOldKey,
           resolvedUrl,
         } = await _loadStatusContext(activeTab);
+
+        if (hasPendingLegacyManagedSave(savedData)) {
+          sendResponse(buildLegacyManagedSaveRecoveryStatus(savedData, normUrl));
+          return;
+        }
 
         // Debug Log for forceRefresh
         if (request.forceRefresh) {

@@ -15,6 +15,7 @@ const mockPopupUiModule = {
   updateUIForLoggedInAccount: vi.fn(),
   updateUIForSavedPage: vi.fn(),
   updateUIForUnsavedPage: vi.fn(),
+  showLegacySaveRecovery: vi.fn(),
   renderDestinationSelector: vi.fn(),
   setAccountStatusError: vi.fn(),
   setStatus: vi.fn(),
@@ -26,6 +27,7 @@ const mockPopupActionsModule = {
   checkSettings: vi.fn(),
   checkPageStatus: vi.fn(),
   savePage: vi.fn(),
+  recoverLegacyManagedSave: vi.fn(),
   getDestinationState: vi.fn(),
   startHighlight: vi.fn(),
   openNotionPage: vi.fn(),
@@ -516,6 +518,164 @@ describe('popup.js Controller', () => {
     );
   });
 
+  describe('舊版未決保存', () => {
+    const recovery = {
+      operationId: 'pending',
+      targetProfileId: 'worker-profile',
+      stableUrl: 'https://example.com',
+    };
+    const recover = mockPopupActionsModule.recoverLegacyManagedSave;
+
+    function setupRecovery() {
+      const { mockElements } = setup();
+      checkPageStatus.mockResolvedValue({
+        success: true,
+        statusKind: 'unsaved',
+        stableUrl: recovery.stableUrl,
+        legacyManagedSaveRecovery: { ...recovery, hasPreviousPage: false },
+      });
+      Object.assign(mockElements, {
+        legacySaveRecovery: { hidden: false, dataset: { ...recovery } },
+        legacySaveRecoveryUrl: { value: ' https://notion.so/page ' },
+        legacySaveRecoveryAcknowledge: createPopupButton({ checked: false }),
+        legacySaveRecoveryBindButton: createPopupButton(),
+        legacySaveRecoveryCreateButton: createPopupButton({ disabled: true }),
+      });
+      return mockElements;
+    }
+
+    it('單一目的地無須切換選單即可補綁，未授權仍禁用保存與標註', async () => {
+      const elements = setupRecovery();
+      checkSettings.mockResolvedValue({ valid: false, missingReason: 'missing_auth' });
+      recover.mockResolvedValue({ success: true, notionUrl: 'https://notion.so/page' });
+      updateUIForSavedPage.mockImplementationOnce(ui => {
+        ui.highlightButton.disabled = false;
+      });
+      await initPopup();
+      expect(mockPopupUiModule.showLegacySaveRecovery).toHaveBeenCalledWith(elements, {
+        ...recovery,
+        hasPreviousPage: false,
+      });
+      await triggerEvent(elements.legacySaveRecoveryBindButton);
+      expect(recover).toHaveBeenCalledWith({
+        ...recovery,
+        mode: 'bind',
+        profileId: 'default',
+        notionPageUrl: 'https://notion.so/page',
+      });
+      expect(elements.highlightButton.disabled).toBe(true);
+      expect(elements.saveButton.disabled).toBe(true);
+      expect(checkPageStatus).toHaveBeenCalledTimes(1);
+    });
+
+    it('確認重複風險才建立，處理期間不得重複提交或切換目的地', async () => {
+      const elements = setupRecovery();
+      const pending = createDeferred();
+      recover.mockReturnValue(pending.promise);
+      await initPopup();
+      const ack = elements.legacySaveRecoveryAcknowledge;
+      await triggerEvent(elements.legacySaveRecoveryCreateButton);
+      expect(recover).not.toHaveBeenCalled();
+      ack.checked = true;
+      await triggerEvent(ack, 'change');
+      expect(elements.legacySaveRecoveryCreateButton.disabled).toBe(false);
+      const first = triggerEvent(elements.legacySaveRecoveryCreateButton);
+      await triggerEvent(ack, 'change');
+      await triggerEvent(elements.legacySaveRecoveryBindButton);
+      expect(elements.legacySaveRecoveryCreateButton.disabled).toBe(true);
+      expect(elements.destinationToggle.disabled).toBe(true);
+      expect(recover).toHaveBeenCalledExactlyOnceWith({
+        ...recovery,
+        mode: 'create',
+        profileId: 'default',
+        acknowledgeDuplicateRisk: true,
+      });
+      pending.resolve({ success: false, errorCode: 'LEGACY_MANAGED_SAVE_STALE' });
+      await first;
+      await flushAsyncHandlers();
+      expect(setStatus).toHaveBeenLastCalledWith(
+        elements,
+        UI_MESSAGES.POPUP.LEGACY_SAVE_RECOVERY_STALE,
+        '',
+        'error'
+      );
+      expect(ack.checked).toBe(false);
+      expect(elements.destinationToggle.disabled).toBe(false);
+      expect(elements.legacySaveRecoveryCreateButton.disabled).toBe(true);
+    });
+
+    it('復原建立只寫入部分內容時提示檢查新頁，不顯示為完整成功', async () => {
+      const elements = setupRecovery();
+      recover.mockResolvedValue({
+        success: true,
+        partial: true,
+        notionUrl: 'https://notion.so/page',
+      });
+      await initPopup();
+      const ack = elements.legacySaveRecoveryAcknowledge;
+      ack.checked = true;
+      await triggerEvent(ack, 'change');
+      await triggerEvent(elements.legacySaveRecoveryCreateButton);
+      expect(updateUIForSavedPage).toHaveBeenCalled();
+      expect(setStatus).toHaveBeenLastCalledWith(
+        elements,
+        UI_MESSAGES.POPUP.LEGACY_SAVE_RECOVERY_PARTIAL,
+        '',
+        'pending'
+      );
+    });
+
+    it('無可用目的地時提示設定，不送出請求', async () => {
+      const elements = setupRecovery();
+      getDestinationState.mockResolvedValue({ profiles: [], selectedProfileId: null });
+      await initPopup();
+      await triggerEvent(elements.legacySaveRecoveryBindButton);
+      expect(recover).not.toHaveBeenCalled();
+      expect(setStatus).toHaveBeenLastCalledWith(
+        elements,
+        ERROR_MESSAGES.USER_MESSAGES.SETUP_MISSING_DATA_SOURCE,
+        '',
+        'error'
+      );
+    });
+
+    it('授權有效時補綁成功會顯示確認狀態', async () => {
+      const elements = setupRecovery();
+      recover.mockResolvedValue({ success: true, notionUrl: 'https://notion.so/recovered' });
+      await initPopup();
+      await triggerEvent(elements.legacySaveRecoveryBindButton);
+      expect(setStatus).toHaveBeenLastCalledWith(
+        elements,
+        UI_MESSAGES.POPUP.LEGACY_SAVE_RECOVERY_BOUND,
+        '',
+        'success'
+      );
+    });
+
+    it.each([
+      ['INVALID_NOTION_PAGE_URL', UI_MESSAGES.POPUP.LEGACY_SAVE_RECOVERY_INVALID_URL],
+      [
+        'LEGACY_MANAGED_SAVE_LOCAL_DESTINATION_REQUIRED',
+        ERROR_MESSAGES.USER_MESSAGES.SETUP_MISSING_DATA_SOURCE,
+      ],
+      ['LEGACY_MANAGED_SAVE_RECOVERY_FAILED', undefined],
+    ])('復原失敗 %s 顯示錯誤，保留復原面板並還原控制項', async (errorCode, message) => {
+      const elements = setupRecovery();
+      recover.mockResolvedValue({ success: false, errorCode });
+      await initPopup();
+      await triggerEvent(elements.legacySaveRecoveryBindButton);
+      expect(setStatus).toHaveBeenLastCalledWith(
+        elements,
+        message || expect.any(String),
+        '',
+        'error'
+      );
+      expect(mockPopupUiModule.showLegacySaveRecovery).not.toHaveBeenCalledWith(elements, null);
+      expect(elements.legacySaveRecoveryBindButton.disabled).toBe(false);
+      expect(elements.legacySaveRecoveryCreateButton.disabled).toBe(true);
+    });
+  });
+
   describe('Event Handlers', () => {
     it('點擊 saveButton 時應保存頁面', async () => {
       const { mockElements } = setup();
@@ -538,7 +698,7 @@ describe('popup.js Controller', () => {
 
       expect(setStatus).toHaveBeenCalledWith(mockElements, UI_MESSAGES.POPUP.SAVING);
       expect(setStatus).toHaveBeenCalledWith(mockElements, ['儲存成功！'], '', 'success');
-      expect(savePage).toHaveBeenCalledWith('default');
+      expect(savePage).toHaveBeenCalledWith('default', false);
       expect(formatSaveSuccessMessage).toHaveBeenCalled();
       expect(updateUIForSavedPage).toHaveBeenCalledWith(mockElements, saveResponse);
     });
@@ -968,7 +1128,7 @@ describe('popup.js Controller', () => {
 
       savePage.mockResolvedValue({ success: false, error: 'Save failed' });
       await triggerEvent(mockElements.saveButton);
-      expect(savePage).toHaveBeenCalledWith('work');
+      expect(savePage).toHaveBeenCalledWith('work', true);
     });
   });
 });

@@ -22,6 +22,7 @@ async function renderScenario(page, scenario = {}) {
     if (scenario.saved) ui.updateUIForSavedPage(elements, { notionUrl: 'https://www.notion.so/test' });
     if (scenario.status) ui.setStatus(elements, scenario.status, scenario.color || '', scenario.tone);
     ui.renderDestinationSelector(elements, { profiles: scenario.profiles || [], selectedProfileId: 'selected' });
+    ui.showLegacySaveRecovery(elements, scenario.recovery || null);
   })(${JSON.stringify(scenario)})`);
 }
 
@@ -60,8 +61,7 @@ test.describe('Popup UI', () => {
 
   test('應該顯示初始狀態（提示設置）', async ({ page }) => {
     // 模擬未設置 API Key 的情況 (預設 storage 可能為空)
-    const statusText = await page.textContent('#status');
-    expect(statusText).toMatch(/Notion API Key/i);
+    await expect(page.locator('#status')).toHaveText(/設定|API Key|資料庫/i);
   });
 
   test('當設置完成後應該顯示保存按鈕', async ({ page, context, extensionId }) => {
@@ -217,6 +217,60 @@ for (const colorScheme of ['light', 'dark']) {
       await renderScenario(page, { status: '儲存失敗：自訂', color: 'purple' });
       await expect(page.locator('#status')).toHaveAttribute('data-tone', 'neutral');
       await expect(page.locator('#status')).toHaveCSS('color', 'rgb(128, 0, 128)');
+    });
+  }
+
+  for (const saved of [false, true]) {
+    test(`Popup legacy recovery ${colorScheme} saved=${saved}`, async ({
+      page,
+      context,
+      extensionId,
+    }, testInfo) => {
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+      await page.setViewportSize({ width: 320, height: 900 });
+      await setupStorage(context, extensionId);
+      await page.goto(`chrome-extension://${extensionId}/pages/popup/popup.html`);
+      await expect(page.locator('#status')).toHaveText('開始標註');
+      await renderScenario(page, {
+        saved,
+        profiles: [{ id: 'selected', name: '本機保存目的地' }],
+        recovery: {
+          operationId: 'legacy-operation',
+          targetProfileId: 'legacy-target',
+          stableUrl: 'https://example.invalid/article',
+          hasPreviousPage: saved,
+        },
+      });
+
+      const panel = page.locator('#legacy-save-recovery');
+      await expect(panel).toBeVisible();
+      await expect(panel.locator('h2')).not.toBeEmpty();
+      await expect(panel.locator('input[type="url"]')).toHaveAccessibleName(/Notion/);
+      await expect(page.locator('#legacy-save-recovery-bind')).toBeVisible();
+      await expect(page.locator('#legacy-save-recovery-create')).toBeDisabled();
+      await expect(panel.locator('input[type="checkbox"]')).not.toBeChecked();
+      const bounds = await panel.evaluate(el => {
+        const controls = [...el.querySelectorAll('h2, p, label, input, button')];
+        const rects = controls.map(control => control.getBoundingClientRect());
+        const panelRect = el.getBoundingClientRect();
+        return {
+          noHorizontalOverflow: document.documentElement.scrollWidth <= window.innerWidth,
+          controlsContained: rects.every(
+            rect => rect.left >= panelRect.left && rect.right <= panelRect.right
+          ),
+          textFits: controls
+            .filter(control => control.tagName !== 'INPUT')
+            .every(control => control.scrollWidth <= control.clientWidth),
+        };
+      });
+      expect(bounds).toEqual({
+        noHorizontalOverflow: true,
+        controlsContained: true,
+        textFits: true,
+      });
+      await page.screenshot({ path: testInfo.outputPath('legacy-recovery.png'), fullPage: true });
+      await renderScenario(page);
+      await expect(panel).toBeHidden();
     });
   }
 

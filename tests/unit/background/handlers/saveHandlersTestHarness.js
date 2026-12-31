@@ -93,12 +93,6 @@ export function createMockServices() {
       clearNotionStateWithRetry: vi.fn().mockResolvedValue({ cleared: true, attempts: 1 }),
       setUrlAlias: vi.fn().mockResolvedValue(),
     },
-    notionProxyClient: {
-      reserveOperation: vi.fn(),
-      save: vi.fn(),
-      setupProfile: vi.fn(),
-      registerProfile: vi.fn(),
-    },
     injectionService: {
       injectHighlighter: vi.fn(),
       collectHighlights: vi.fn(),

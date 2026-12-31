@@ -49,26 +49,9 @@ describe('notionHandlers', () => {
     delete globalThis.chrome;
   });
 
-  test('解除託管連線只接受內部訊息，且僅傳遞 profile ID', async () => {
-    const disconnect = vi.fn().mockResolvedValue({ connected: false });
-    const managed = createNotionHandlers({ notionProxyClient: { disconnect } });
-    const sendResponse = vi.fn();
-    const request = { profileId: 'server-profile', userId: 'ignored' };
-    const sender = { id: 'mock-extension-id' };
-    await managed.managed_notion_disconnect(
-      request,
-      {
-        ...sender,
-        tab: { id: 8 },
-        url: 'https://example.test/',
-      },
-      sendResponse
-    );
-    expect(disconnect).not.toHaveBeenCalled();
-    expect(sendResponse).toHaveBeenCalledWith(expect.objectContaining({ success: false }));
-    await managed.managed_notion_disconnect(request, sender, sendResponse);
-    expect(disconnect).toHaveBeenCalledWith('server-profile');
-    expect(sendResponse).toHaveBeenLastCalledWith({ success: true });
+  it('不再接受舊版託管授權或解除連線的訊息', () => {
+    expect(handlers).not.toHaveProperty('managed_notion_setup');
+    expect(handlers).not.toHaveProperty('managed_notion_disconnect');
   });
 
   describe('searchNotion', () => {

@@ -29,11 +29,11 @@
   },
   "actions": {
     "save": {
-      "$comment_managed_save": "savePage / SAVE_PAGE_FROM_RAIL / SAVE_PAGE_FROM_TOOLBAR: managed partial and outcome_unknown return success=false, errorCode=MANAGED_SAVE_PARTIAL or MANAGED_SAVE_UNKNOWN respectively; a pageId alone does not imply completion. OPERATION_CONTENT_CHANGED and INVALID_OPERATION stop resume without replacing the pending ID or starting a new operation.",
       "savePage": {
         "description": "從 Popup 或 Side Panel 觸發頁面保存流程",
         "payload": {
-          "profileId": "string (optional)"
+          "profileId": "string (optional)",
+          "explicitProfileSelection": "boolean (optional; true only when the popup user selected this destination during the current session)"
         },
         "response": {
           "success": "boolean",
@@ -49,17 +49,6 @@
           "title": "string (optional)",
           "destinationProfileId": "string (optional)",
           "destinationProfileName": "string (optional)",
-          "operationId": "string (optional)",
-          "appendResult": {
-            "type": "object",
-            "fields": {
-              "success": "boolean",
-              "outcome": "\"partial\" | \"outcome_unknown\"",
-              "nextBlockIndex": "number (optional)",
-              "errorCode": "string (optional)"
-            },
-            "notes": "Managed save continuation identity and progress; returned only when a managed save is incomplete."
-          },
           "errorCode": "string (optional)",
           "$comment_errorCode": "programmatic key aligned with ERROR_MESSAGES.PATTERNS; see docs/adr/0007-error-code-envelope.md",
           "error": "string (optional)",
@@ -83,22 +72,34 @@
           "title": "string (optional)",
           "destinationProfileId": "string (optional)",
           "destinationProfileName": "string (optional)",
-          "operationId": "string (optional)",
-          "appendResult": {
-            "type": "object",
-            "fields": {
-              "success": "boolean",
-              "outcome": "\"partial\" | \"outcome_unknown\"",
-              "nextBlockIndex": "number (optional)",
-              "errorCode": "string (optional)"
-            },
-            "notes": "Managed save continuation identity and progress; returned only when a managed save is incomplete."
-          },
           "errorCode": "string (optional)",
           "$comment_errorCode": "programmatic key aligned with ERROR_MESSAGES.PATTERNS; see docs/adr/0007-error-code-envelope.md",
           "error": "string (optional)",
           "$comment_error": "user-facing message"
         }
+      },
+      "recoverLegacyManagedSave": {
+        "description": "人工補綁或在明確承認重複風險後，恢復本機未決的舊 Managed 保存。",
+        "payload": {
+          "mode": "\"bind\" | \"create\"",
+          "stableUrl": "string",
+          "operationId": "string",
+          "targetProfileId": "string (optional)",
+          "profileId": "string",
+          "notionPageUrl": "string (bind only)",
+          "acknowledgeDuplicateRisk": "boolean (create only)"
+        },
+        "response": {
+          "success": "boolean",
+          "partial": "boolean (optional; page created but block append failed)",
+          "notionPageId": "string (optional)",
+          "notionUrl": "string (optional)",
+          "destinationProfileId": "string (optional)",
+          "destinationProfileName": "string (optional)",
+          "errorCode": "string (optional)",
+          "error": "string (optional)"
+        },
+        "notes": "Bind performs local storage only. Create rechecks the exact operation identity under the URL lock and clears the marker only after a successful direct Notion response with page ID."
       },
       "SAVE_PAGE_FROM_RAIL": {
         "description": "從 Floating Rail 觸發保存流程 (Canonical Path)",
@@ -117,17 +118,6 @@
           "title": "string (optional)",
           "destinationProfileId": "string (optional)",
           "destinationProfileName": "string (optional)",
-          "operationId": "string (optional)",
-          "appendResult": {
-            "type": "object",
-            "fields": {
-              "success": "boolean",
-              "outcome": "\"partial\" | \"outcome_unknown\"",
-              "nextBlockIndex": "number (optional)",
-              "errorCode": "string (optional)"
-            },
-            "notes": "Managed save continuation identity and progress; returned only when a managed save is incomplete."
-          },
           "errorCode": "string (optional)",
           "$comment_errorCode": "programmatic key aligned with ERROR_MESSAGES.PATTERNS; see docs/adr/0007-error-code-envelope.md",
           "error": "string (optional)",
@@ -174,6 +164,12 @@
           "stableUrl": "string (optional)",
           "wasDeleted": "boolean (optional)",
           "deletionPending": "boolean (optional)",
+          "legacyManagedSaveRecovery": {
+            "operationId": "string",
+            "targetProfileId": "string (optional)",
+            "hasPreviousPage": "boolean"
+          },
+          "$comment_legacyManagedSaveRecovery": "Present only for an unresolved legacy Managed save; status checks do not query or replay its operation.",
           "errorCode": "string (optional)",
           "$comment_errorCode": "programmatic key aligned with ERROR_MESSAGES.PATTERNS; see docs/adr/0007-error-code-envelope.md",
           "error": "string (optional)",
@@ -333,26 +329,6 @@
       }
     },
     "auth": {
-      "managed_notion_setup": {
-        "description": "Options 透過 Background 原子完成託管 OAuth 與唯一保存目標登記",
-        "payload": {},
-        "response": {
-          "success": "boolean",
-          "profileId": "string (optional)",
-          "accountUserId": "string (optional; authenticated Worker owner returned on success)",
-          "errorCode": "\"PILOT_DISABLED\" | \"MISSING_AUTH\" | \"OAUTH_CANCELLED\" | \"OAUTH_IDENTITY_UNAVAILABLE\" | \"OAUTH_CALLBACK_INVALID\" | \"OAUTH_COMPLETION_INVALID\" | \"PROFILE_ID_INVALID\" | \"PROFILE_OWNER_INVALID\" | \"PROFILE_OWNER_MISMATCH\" | \"NETWORK_ERROR\" | \"TIMEOUT\" | string (optional)",
-          "error": "string (optional)"
-        }
-      },
-      "managed_notion_disconnect": {
-        "description": "Options 確認後，Background 解除目前帳號與指定 Worker 目標的託管連線；PROFILE_NOT_FOUND 表示舊目標失效，僅暫停本機綁定",
-        "payload": { "profileId": "string" },
-        "response": {
-          "success": "boolean",
-          "errorCode": "\"PROFILE_NOT_FOUND\" | \"MISSING_AUTH\" | \"PILOT_DISABLED\" | \"DISCONNECT_UNCONFIRMED\" | \"NETWORK_ERROR\" | \"TIMEOUT\" | string (optional)",
-          "error": "string (optional)"
-        }
-      },
       "searchNotion": {
         "description": "Options 頁面查詢 Notion data sources / pages",
         "payload": {

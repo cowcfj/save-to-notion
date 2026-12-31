@@ -14,6 +14,8 @@ let setStatus;
 let setButtonState;
 let updateUIForSavedPage;
 let updateUIForUnsavedPage;
+let showLegacySaveRecovery;
+let recoverLegacyManagedSave;
 let formatSaveSuccessMessage;
 let checkSettings;
 let checkPageStatus;
@@ -31,10 +33,18 @@ beforeAll(async () => {
     setButtonState,
     updateUIForSavedPage,
     updateUIForUnsavedPage,
+    showLegacySaveRecovery,
     formatSaveSuccessMessage,
   } = await import('../../pages/popup/popupUI.js'));
-  ({ checkSettings, checkPageStatus, savePage, openNotionPage, startHighlight, getActiveTab } =
-    await import('../../pages/popup/popupActions.js'));
+  ({
+    checkSettings,
+    checkPageStatus,
+    savePage,
+    recoverLegacyManagedSave,
+    openNotionPage,
+    startHighlight,
+    getActiveTab,
+  } = await import('../../pages/popup/popupActions.js'));
   ({ ERROR_MESSAGES } = await import('../../scripts/config/shared/messages.js'));
 });
 
@@ -54,6 +64,23 @@ describe('popupUI', () => {
 
     elements = getElements();
     vi.clearAllMocks();
+  });
+
+  test('切換或關閉復原記錄會重置網址及風險確認', () => {
+    document.body.innerHTML = `
+      <section id="legacy-save-recovery" hidden></section>
+      <input id="legacy-save-recovery-url" value="https://notion.so/old">
+      <input type="checkbox" id="legacy-save-recovery-acknowledge" checked>
+      <button id="legacy-save-recovery-create"></button>`;
+    const ui = getElements();
+    showLegacySaveRecovery(ui, { operationId: 'next', stableUrl: 'https://example.com' });
+    expect(ui.legacySaveRecoveryUrl.value).toBe('');
+    expect(ui.legacySaveRecoveryAcknowledge.checked).toBe(false);
+    expect(ui.legacySaveRecoveryCreateButton.disabled).toBe(true);
+    expect(ui.legacySaveRecovery.hidden).toBe(false);
+    showLegacySaveRecovery(ui, null);
+    expect(ui.legacySaveRecovery.hidden).toBe(true);
+    expect(ui.legacySaveRecovery.dataset.operationId).toBeUndefined();
   });
 
   describe('getElements', () => {
@@ -254,56 +281,26 @@ describe('popupActions', () => {
   });
 
   describe('checkSettings', () => {
-    test.each([
-      [{ managedProfileId: 'server-profile' }, { valid: false, missingReason: 'missing_auth' }],
-      [{ managedDisconnected: true }, { valid: false, missingReason: 'managed_disconnected' }],
-    ])('託管目標 %o 不依賴 direct 憑證', async (managed, expected) => {
+    test.each([true, false])('舊目標只查本機 Notion 授權，已授權：%s', async hasToken => {
       chrome.storage.local.get.mockResolvedValue({
-        destinationProfiles: [{ id: 'default', notionDataSourceId: 'parent', ...managed }],
+        destinationProfiles: [
+          {
+            id: 'default',
+            notionDataSourceId: 'parent',
+            managedDisconnected: true,
+            managedProfileId: 'legacy',
+          },
+        ],
         destinationActiveProfileId: 'default',
+        notionAuthMode: 'oauth',
+        notionOAuthToken: hasToken ? 'local-test-token' : null,
       });
       chrome.storage.sync.get.mockResolvedValue({});
-      if (managed.managedProfileId) {
-        chrome.storage.local.get.mockImplementation(async keys => {
-          if (Array.isArray(keys) && keys.includes('accountAccessToken')) {
-            return {};
-          }
-          return {
-            destinationProfiles: [{ id: 'default', notionDataSourceId: 'parent', ...managed }],
-            destinationActiveProfileId: 'default',
-          };
-        });
-      }
-      expect(await checkSettings()).toMatchObject(expected);
-      expect(chrome.storage.sync.get).not.toHaveBeenCalled();
-    });
-
-    test('託管 profile 的 token 屬於不同 account 時應要求重新登入', async () => {
-      chrome.storage.local.get.mockImplementation(async keys => {
-        if (Array.isArray(keys) && keys.includes('accountAccessToken')) {
-          return { accountAccessToken: 'active-account-token' };
-        }
-        if (Array.isArray(keys) && keys.includes('accountUserId')) {
-          return { accountUserId: 'different-account' };
-        }
-        return {
-          destinationProfiles: [
-            {
-              id: 'default',
-              notionDataSourceId: 'parent',
-              managedProfileId: 'server-profile',
-              managedAccountUserId: 'registered-account',
-            },
-          ],
-          destinationActiveProfileId: 'default',
-        };
-      });
-
-      await expect(checkSettings()).resolves.toMatchObject({
-        valid: false,
-        missingReason: 'missing_auth',
-      });
-      expect(chrome.storage.sync.get).not.toHaveBeenCalled();
+      await expect(checkSettings()).resolves.toMatchObject(
+        hasToken
+          ? { valid: true, dataSourceId: 'parent' }
+          : { valid: false, missingReason: 'missing_auth' }
+      );
     });
 
     test('設置完整時應返回 valid: true', async () => {
@@ -371,6 +368,38 @@ describe('popupActions', () => {
   });
 
   describe('savePage', () => {
+    test('僅傳送復原所需欄位，補綁不能夾帶建立確認', async () => {
+      const payload = {
+        mode: 'bind',
+        profileId: 'default',
+        operationId: 'pending',
+        targetProfileId: 'old',
+        stableUrl: 'https://example.com',
+        notionPageUrl: 'https://notion.so/page',
+      };
+      chrome.runtime.sendMessage.mockResolvedValue({ success: true });
+      await recoverLegacyManagedSave({
+        ...payload,
+        action: 'savePage',
+        acknowledgeDuplicateRisk: true,
+        unrelated: true,
+      });
+      expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({
+        action: 'recoverLegacyManagedSave',
+        ...payload,
+      });
+    });
+
+    test('只在本次手動選擇後標記明確選取', async () => {
+      chrome.runtime.sendMessage.mockResolvedValue({ success: true });
+      await savePage('work', true);
+      expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({
+        action: 'savePage',
+        profileId: 'work',
+        explicitProfileSelection: true,
+      });
+    });
+
     test('保存成功應返回結果', async () => {
       chrome.runtime.sendMessage.mockResolvedValue({ success: true, created: true, blockCount: 5 });
 

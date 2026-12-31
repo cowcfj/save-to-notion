@@ -5,6 +5,7 @@
 import {
   AccountGatedDestinationEntitlementProvider,
   DESTINATION_PROFILE_ERRORS,
+  DESTINATION_PROFILE_STORAGE_KEYS,
   ensureMigratedDefaultProfile,
   LocalDestinationProfileRepository,
 } from './ProfileStore.js';
@@ -24,6 +25,17 @@ export class ProfileResolver {
 
   async getDestinationEntitlement() {
     return await this.entitlementProvider.getDestinationEntitlement();
+  }
+
+  // 僅供舊版未決操作辨識目標。一般 profile 正規化後不再攜帶 Worker 欄位。
+  async resolveLegacyTarget(targetId) {
+    const state = await this.repository.getRawState();
+    const profiles = state[DESTINATION_PROFILE_STORAGE_KEYS.PROFILES];
+    if (!targetId || !Array.isArray(profiles)) {
+      return null;
+    }
+    const matches = profiles.filter(profile => profile?.managedProfileId === targetId);
+    return matches.length === 1 ? matches[0].id || null : null;
   }
 
   async resolveProfileForSave(profileId) {
