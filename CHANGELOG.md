@@ -1,5 +1,12 @@
 # 變更日誌 (CHANGELOG)
 
+## [2.85.1](https://github.com/cowcfj/save-to-notion/compare/v2.85.0...v2.85.1) (2027-01-01)
+
+
+### 🐛 Bug 修復
+
+* **notion:** restore direct saves and retire managed proxy ([#944](https://github.com/cowcfj/save-to-notion/issues/944)) ([6ab1dd4](https://github.com/cowcfj/save-to-notion/commit/6ab1dd43390c86411ca980259a2c034c51406e31))
+
 ## [2.85.0](https://github.com/cowcfj/save-to-notion/compare/v2.84.0...v2.85.0) (2026-12-29)
 
 
