@@ -47,6 +47,17 @@ export function getElements() {
     destinationCurrent: document.querySelector('#destination-current'),
     destinationToggle: document.querySelector('#destination-toggle'),
     destinationMenu: document.querySelector('#destination-menu'),
+    legacySaveRecovery: document.querySelector('#legacy-save-recovery'),
+    legacySaveRecoveryTitle: document.querySelector('#legacy-save-recovery-title'),
+    legacySaveRecoveryDescription: document.querySelector('#legacy-save-recovery-description'),
+    legacySaveRecoveryUrlLabel: document.querySelector('#legacy-save-recovery-url-label'),
+    legacySaveRecoveryUrl: document.querySelector('#legacy-save-recovery-url'),
+    legacySaveRecoveryBindButton: document.querySelector('#legacy-save-recovery-bind'),
+    legacySaveRecoveryAcknowledge: document.querySelector('#legacy-save-recovery-acknowledge'),
+    legacySaveRecoveryAcknowledgeLabel: document.querySelector(
+      '#legacy-save-recovery-acknowledge-label'
+    ),
+    legacySaveRecoveryCreateButton: document.querySelector('#legacy-save-recovery-create'),
     status: document.querySelector('#status'),
     title: document.querySelector('#popup-title'),
     settingsLinkText: document.querySelector('#settings-link-text'),
@@ -376,6 +387,18 @@ export function initializePopupStaticText(elements) {
   setButtonText(elements.saveButton, UI_MESSAGES.POPUP.SAVE_PAGE);
   setButtonText(elements.openNotionButton, UI_MESSAGES.POPUP.OPEN_NOTION);
   setButtonText(elements.manageButton, UI_MESSAGES.POPUP.MANAGE_HIGHLIGHTS);
+  if (elements.legacySaveRecoveryTitle) {
+    elements.legacySaveRecoveryTitle.textContent = UI_MESSAGES.POPUP.LEGACY_SAVE_RECOVERY_TITLE;
+    elements.legacySaveRecoveryDescription.textContent =
+      UI_MESSAGES.POPUP.LEGACY_SAVE_RECOVERY_DESCRIPTION;
+    elements.legacySaveRecoveryUrlLabel.textContent =
+      UI_MESSAGES.POPUP.LEGACY_SAVE_RECOVERY_URL_LABEL;
+    elements.legacySaveRecoveryBindButton.textContent = UI_MESSAGES.POPUP.LEGACY_SAVE_RECOVERY_BIND;
+    elements.legacySaveRecoveryAcknowledgeLabel.textContent =
+      UI_MESSAGES.POPUP.LEGACY_SAVE_RECOVERY_DUPLICATE_ACK;
+    elements.legacySaveRecoveryCreateButton.textContent =
+      UI_MESSAGES.POPUP.LEGACY_SAVE_RECOVERY_CREATE;
+  }
 
   if (elements.accountButton) {
     elements.accountButton.setAttribute(ARIA_LABEL_ATTR, UI_MESSAGES.ACCOUNT.LOGIN_ARIA_LABEL);
@@ -384,6 +407,31 @@ export function initializePopupStaticText(elements) {
 
   if (elements.settingsLinkText) {
     elements.settingsLinkText.textContent = UI_MESSAGES.POPUP.SETTINGS_LINK;
+  }
+}
+
+export function showLegacySaveRecovery(elements, recovery) {
+  if (!elements.legacySaveRecovery) {
+    return;
+  }
+  elements.legacySaveRecovery.hidden = !recovery;
+  if (elements.legacySaveRecoveryUrl) {
+    elements.legacySaveRecoveryUrl.value = '';
+  }
+  if (elements.legacySaveRecoveryAcknowledge) {
+    elements.legacySaveRecoveryAcknowledge.checked = false;
+  }
+  if (recovery) {
+    elements.legacySaveRecovery.dataset.operationId = recovery.operationId;
+    elements.legacySaveRecovery.dataset.targetProfileId = recovery.targetProfileId || '';
+    elements.legacySaveRecovery.dataset.stableUrl = recovery.stableUrl || '';
+  } else {
+    delete elements.legacySaveRecovery.dataset.operationId;
+    delete elements.legacySaveRecovery.dataset.targetProfileId;
+    delete elements.legacySaveRecovery.dataset.stableUrl;
+  }
+  if (elements.legacySaveRecoveryCreateButton) {
+    elements.legacySaveRecoveryCreateButton.disabled = true;
   }
 }
 

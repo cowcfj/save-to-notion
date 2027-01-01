@@ -122,6 +122,50 @@ describe('Destination profile domain services', () => {
     vi.clearAllMocks();
   });
 
+  it('僅使用唯一的舊 Worker 目標映射判斷未決目的地，不推測或回寫', async () => {
+    storageData.destinationProfiles = [
+      buildProfile(),
+      buildSecondProfile({ managedProfileId: 'opaque-target' }),
+    ];
+    expect(await resolver.resolveLegacyTarget('opaque-target')).toBe('second');
+    expect(await resolver.resolveLegacyTarget('unknown')).toBeNull();
+    storageData.destinationProfiles[0].managedProfileId = 'opaque-target';
+    expect(await resolver.resolveLegacyTarget('opaque-target')).toBeNull();
+    expect(chromeStorage.local.set).not.toHaveBeenCalled();
+  });
+
+  it('舊目標映射在 profiles storage 格式無效時回傳 null', async () => {
+    vi.spyOn(repository, 'getRawState').mockResolvedValueOnce({
+      destinationProfiles: 'invalid-profiles',
+    });
+
+    await expect(resolver.resolveLegacyTarget('opaque-target')).resolves.toBeNull();
+  });
+
+  it('編輯其他目的地後仍可解析舊未決目標，且一般更新不能覆寫映射', async () => {
+    storageData.destinationProfiles = [
+      buildProfile({ managedProfileId: 'pending-target' }),
+      buildSecondProfile(),
+    ];
+
+    await manager.updateProfile('second', {
+      name: 'Renamed',
+      managedProfileId: 'injected-target',
+    });
+    expect(await resolver.resolveLegacyTarget('pending-target')).toBe('default');
+    expect(await resolver.resolveLegacyTarget('injected-target')).toBeNull();
+    expect(storageData.destinationProfiles[1]).not.toHaveProperty('managedProfileId');
+
+    const updated = await manager.updateProfile('default', {
+      managedProfileId: 'replacement-target',
+      managedDisconnected: true,
+    });
+    expect(updated).not.toHaveProperty('managedProfileId');
+    expect(await resolver.resolveLegacyTarget('pending-target')).toBe('default');
+    expect(await resolver.resolveLegacyTarget('replacement-target')).toBeNull();
+    expect(storageData.destinationProfiles[0]).not.toHaveProperty('managedDisconnected');
+  });
+
   it('舊單一保存目標存在時會建立 Default profile 並記錄 last-used', async () => {
     storageData.notionDataSourceId = 'legacy-source';
     storageData.notionDataSourceType = 'page';
@@ -282,19 +326,27 @@ describe('Destination profile domain services', () => {
     );
   });
 
-  it('解除託管後會跨讀取保留暫停狀態，直到重新連接', async () => {
-    storageData.destinationProfiles = [buildProfile({ managedProfileId: 'managed-profile' })];
-    await manager.updateProfile('default', { managedProfileId: null, managedDisconnected: true });
-    const disconnectedProfile = await manager.getProfile('default');
-    expect(disconnectedProfile.managedProfileId).toBeNull();
-    expect(await resolver.resolveProfileForSave()).toMatchObject({ managedDisconnected: true });
-    await manager.updateProfile('default', {
-      managedProfileId: 'reconnected',
-      managedDisconnected: false,
-    });
+  it('舊版目標僅在 storage 保留 recovery 映射，一般 profile 不帶託管欄位', async () => {
+    const local = buildProfile({ createdAt: 101, updatedAt: 202 });
+    storageData.destinationProfiles = [
+      {
+        ...local,
+        managedProfileId: 'server-id',
+        managedAccountUserId: 'old-owner',
+        managedDisconnected: true,
+      },
+    ];
+    storageData.destinationActiveProfileId = local.id;
     const profile = await resolver.resolveProfileForSave();
-    expect(profile.managedProfileId).toBe('reconnected');
-    expect(profile.managedDisconnected).toBeFalsy();
+    expect(profile).toMatchObject(local);
+    await manager.updateProfile(local.id, { name: 'Renamed' });
+    expect(profile).not.toHaveProperty('managedProfileId');
+    expect(storageData.destinationProfiles[0].managedProfileId).toBe('server-id');
+    for (const field of ['managedAccountUserId', 'managedDisconnected']) {
+      expect(profile).not.toHaveProperty(field);
+      expect(storageData.destinationProfiles[0]).not.toHaveProperty(field);
+    }
+    expect(storageData.destinationActiveProfileId).toBe(local.id);
   });
 
   it('更新 Default profile 時會同步回寫舊保存目標 keys', async () => {

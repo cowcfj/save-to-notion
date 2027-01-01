@@ -76,6 +76,24 @@ describe('popupUI.js', () => {
     vi.clearAllMocks();
   });
 
+  it('復原面板的靜態文字使用集中化訊息', () => {
+    const fields = {
+      legacySaveRecoveryTitle: UI_MESSAGES.POPUP.LEGACY_SAVE_RECOVERY_TITLE,
+      legacySaveRecoveryDescription: UI_MESSAGES.POPUP.LEGACY_SAVE_RECOVERY_DESCRIPTION,
+      legacySaveRecoveryUrlLabel: UI_MESSAGES.POPUP.LEGACY_SAVE_RECOVERY_URL_LABEL,
+      legacySaveRecoveryBindButton: UI_MESSAGES.POPUP.LEGACY_SAVE_RECOVERY_BIND,
+      legacySaveRecoveryAcknowledgeLabel: UI_MESSAGES.POPUP.LEGACY_SAVE_RECOVERY_DUPLICATE_ACK,
+      legacySaveRecoveryCreateButton: UI_MESSAGES.POPUP.LEGACY_SAVE_RECOVERY_CREATE,
+    };
+    for (const field of Object.keys(fields)) {
+      mockElements[field] = { textContent: '' };
+    }
+    initializePopupStaticText(mockElements);
+    for (const [field, message] of Object.entries(fields)) {
+      expect(mockElements[field].textContent).toBe(message);
+    }
+  });
+
   describe('renderDestinationSelector', () => {
     it('只有一個 profile 時應顯示目前保存目標並隱藏選單切換', () => {
       renderDestinationSelector(mockElements, {

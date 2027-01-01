@@ -15,7 +15,6 @@ import {
   refreshOAuthToken as refreshOAuthTokenCoordinator,
 } from '../../utils/notionAuth.js';
 import { ERROR_MESSAGES } from '../../config/messages/errorMessages.js';
-import { NotionProxyClient } from '../services/NotionProxyClient.js';
 
 const SEARCH_PARAM_FIELDS = ['query', 'filter', 'sort', 'page_size', 'start_cursor'];
 
@@ -78,10 +77,7 @@ async function handleSearchNotion({ request, sender, sendResponse, notionService
   }
 }
 
-export function createNotionHandlers({
-  notionService,
-  notionProxyClient = new NotionProxyClient(),
-}) {
+export function createNotionHandlers({ notionService }) {
   return {
     /**
      * 搜索 Notion 資源 (Database/Page)
@@ -117,69 +113,6 @@ export function createNotionHandlers({
           success: false,
           token: null,
           error: ErrorHandler.formatUserMessage(safeMessage),
-        });
-      }
-    },
-
-    [RUNTIME_ACTIONS.MANAGED_NOTION_DISCONNECT]: async (request, sender, sendResponse) => {
-      const validationError = validateInternalRequest(sender);
-      if (validationError) {
-        sendResponse(validationError);
-        return;
-      }
-
-      try {
-        await notionProxyClient.disconnect(request?.profileId);
-        sendResponse({ success: true });
-      } catch (error) {
-        sendResponse({
-          success: false,
-          error: '無法解除託管連線，請稍後再試。',
-          errorCode: error?.code || 'MANAGED_NOTION_DISCONNECT_FAILED',
-        });
-      }
-    },
-
-    [RUNTIME_ACTIONS.MANAGED_NOTION_SETUP]: async (_request, sender, sendResponse) => {
-      const validationError = validateInternalRequest(sender);
-      if (validationError) {
-        sendResponse(validationError);
-        return;
-      }
-
-      try {
-        const result = await notionProxyClient.setupProfile();
-        if (
-          typeof result?.profile_id !== 'string' ||
-          !result.profile_id.trim() ||
-          result.profile_id.length > 100
-        ) {
-          sendResponse({
-            success: false,
-            error: '託管連線註冊未回傳有效識別碼，請稍後重試。',
-            errorCode: 'PROFILE_ID_INVALID',
-          });
-          return;
-        }
-        if (typeof result?.account_user_id !== 'string' || !result.account_user_id.trim()) {
-          sendResponse({
-            success: false,
-            error: '無法確認託管連線所屬帳號，請重新登入後再試。',
-            errorCode: 'PROFILE_OWNER_INVALID',
-          });
-          return;
-        }
-        sendResponse({
-          success: true,
-          profileId: result.profile_id,
-          accountUserId: result.account_user_id,
-        });
-      } catch (error) {
-        const safeMessage = sanitizeApiError(error, 'managed_notion_setup');
-        sendResponse({
-          success: false,
-          error: ErrorHandler.formatUserMessage(safeMessage),
-          errorCode: error?.code || 'MANAGED_NOTION_SETUP_FAILED',
         });
       }
     },

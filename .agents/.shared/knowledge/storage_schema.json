@@ -47,10 +47,10 @@
           "enum": ["database", "page"],
           "default": "database"
         },
-        "$comment_destinationProfiles": "=== Destination Profile Keys (Multi Destination Frontend Foundation) ===\n來源：scripts/background/services/DestinationProfileService.js",
+        "$comment_destinationProfiles": "=== Destination Profile Keys (Multi Destination Frontend Foundation) ===\n來源：scripts/destinations/ProfileStore.js, ProfileManager.js, ProfileResolver.js",
         "destinationProfiles": {
           "type": "array",
-          "description": "Local destination profiles for Notion save targets. UI/background MUST access through DestinationProfileService.",
+          "description": "Local Notion save targets. UI uses ProfileManager; background uses ProfileResolver; writes belong to LocalDestinationProfileRepository. Only the repository preserves pre-existing managedProfileId by local profile ID for legacy pending recovery; normal profile reads and updates do not expose, create or replace it. Other retired Managed connection fields are not retained on rewrite.",
           "items": {
             "id": "string",
             "name": "string",
@@ -58,9 +58,7 @@
             "color": "string",
             "notionDataSourceId": "string",
             "notionDataSourceType": "database | page",
-            "managedProfileId": "string | null (server opaque ID; only set after managed pilot onboarding)",
-            "managedAccountUserId": "string | null (account user ID that registered managedProfileId; required to use the managed profile)",
-            "managedDisconnected": "boolean (absent means false; true pauses saves until managed OAuth and profile registration succeed; never fall back to direct)",
+            "managedProfileId": "string (optional; legacy recovery-only mapping to managedOperationProfileId)",
             "createdAt": "number (timestamp ms)",
             "updatedAt": "number (timestamp ms)"
           }
@@ -217,10 +215,10 @@
                 "url": "string (https://www.notion.so/...)",
                 "title": "string",
                 "savedAt": "number (timestamp ms)",
-                "lastVerifiedAt": "number (timestamp ms)",
+                "lastVerifiedAt": "number (timestamp ms) | null (unverified local binding)",
                 "destinationProfileId": "string | null",
-                "managedOperationId": "string | null (Worker-issued ID persisted before managed save; reuse legacy pending IDs, never replace on INVALID_OPERATION; no content or provider response)",
-                "managedOperationProfileId": "string | null (pending operation's Worker profile; independent of the last saved destination, cleared on success)"
+                "managedOperationId": "string | null (legacy pending evidence; never replay automatically; clear only after matching explicit recovery succeeds)",
+                "managedOperationProfileId": "string | null (legacy pending Worker target; independent of the last saved destination)"
               }
             },
             "highlights": {

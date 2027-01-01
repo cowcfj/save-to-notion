@@ -33,6 +33,59 @@ describe('saveHandlers status and deletion', () => {
     context.mockServices.notionService.checkPageExists.mockResolvedValue(false);
   };
 
+  it('未決 Managed operation 應回報可復原狀態而不查詢舊頁面', async () => {
+    context.mockServices.storageService.getSavedPageData.mockResolvedValue({
+      managedOperationId: 'pending-operation',
+      managedOperationProfileId: 'managed-target',
+      destinationProfileId: 'local-target',
+    });
+    const sendResponse = vi.fn();
+
+    await context.handlers.checkPageStatus({}, validSender, sendResponse);
+
+    expect(context.mockServices.notionService.checkPageExists).not.toHaveBeenCalled();
+    expect(sendResponse).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statusKind: 'unsaved',
+        canSave: false,
+        canSyncHighlights: false,
+        legacyManagedSaveRecovery: {
+          operationId: 'pending-operation',
+          targetProfileId: 'managed-target',
+          hasPreviousPage: false,
+        },
+      })
+    );
+  });
+
+  it('舊 page ID 與 pending target 並存時保留舊綁定並跳過 Notion status query', async () => {
+    context.mockServices.storageService.getSavedPageData.mockResolvedValue({
+      notionPageId: 'previous-page',
+      notionUrl: 'https://www.notion.so/previous-page',
+      managedOperationId: 'pending-operation',
+      managedOperationProfileId: 'managed-target',
+      destinationProfileId: 'local-target',
+    });
+    const sendResponse = vi.fn();
+
+    await context.handlers.checkPageStatus({}, validSender, sendResponse);
+
+    expect(context.mockServices.notionService.checkPageExists).not.toHaveBeenCalled();
+    expect(sendResponse).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statusKind: 'unverified_saved',
+        canSave: false,
+        canSyncHighlights: false,
+        notionPageId: 'previous-page',
+        legacyManagedSaveRecovery: {
+          operationId: 'pending-operation',
+          targetProfileId: 'managed-target',
+          hasPreviousPage: true,
+        },
+      })
+    );
+  });
+
   const expectDeletedRemoteResponse = (sendResponse, overrides = {}) => {
     expect(sendResponse).toHaveBeenLastCalledWith(
       expect.objectContaining({

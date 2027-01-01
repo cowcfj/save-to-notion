@@ -40,27 +40,12 @@ function getPopupSessionStorage() {
  *   authMode?: string|null,
  *   hasOAuthToken?: boolean,
  *   hasManualApiKey?: boolean,
- *   missingReason?: 'missing_auth'|'missing_data_source'|'managed_disconnected'|'unknown'
+ *   missingReason?: 'missing_auth'|'missing_data_source'|'unknown'
  * }>}
  */
 export async function checkSettings() {
   try {
     const activeProfile = await resolveSettingsProfile();
-    if (activeProfile?.managedDisconnected) {
-      return { valid: false, missingReason: 'managed_disconnected' };
-    }
-    if (activeProfile?.managedProfileId) {
-      const accountAccessToken = await getAccountAccessToken();
-      const accountProfile = accountAccessToken ? await getAccountProfile() : null;
-      if (
-        !accountAccessToken ||
-        !activeProfile.managedAccountUserId ||
-        accountProfile?.userId !== activeProfile.managedAccountUserId
-      ) {
-        return { valid: false, missingReason: 'missing_auth' };
-      }
-      return { valid: true, dataSourceId: activeProfile.notionDataSourceId };
-    }
     const { syncResult, localResult } = await readSettingsStorage();
     const authState = resolveSettingsAuthState(syncResult, localResult);
     const dataSourceId =
@@ -254,19 +239,44 @@ export async function checkPageStatus(options = {}) {
  * 保存頁面到 Notion
  *
  * @param {string} [profileId] - 保存目標 profile id
+ * @param {boolean} [explicitProfileSelection] - 本次開啟 popup 後曾手動選取目標
  * @returns {Promise<object>} 保存結果，成功時包含 canonical save status 欄位
  */
-export async function savePage(profileId) {
+export async function savePage(profileId, explicitProfileSelection = false) {
   try {
     const payload = { action: RUNTIME_ACTIONS.SAVE_PAGE };
     if (typeof profileId === 'string' && profileId.trim()) {
       payload.profileId = profileId;
+      if (explicitProfileSelection === true) {
+        payload.explicitProfileSelection = true;
+      }
     }
     const response = await chrome.runtime.sendMessage(payload);
     return response || { success: false, error: ERROR_MESSAGES.TECHNICAL.BACKGROUND_NO_RESPONSE };
   } catch (error) {
     Logger.warn('savePage failed:', error);
     return { success: false, error: '無法儲存頁面，請稍後再試' };
+  }
+}
+
+export async function recoverLegacyManagedSave(payload) {
+  try {
+    const { mode, stableUrl, operationId, targetProfileId, profileId } = payload;
+    const response = await chrome.runtime.sendMessage({
+      action: RUNTIME_ACTIONS.RECOVER_LEGACY_MANAGED_SAVE,
+      mode,
+      stableUrl,
+      operationId,
+      targetProfileId,
+      profileId,
+      ...(mode === 'bind'
+        ? { notionPageUrl: payload.notionPageUrl }
+        : { acknowledgeDuplicateRisk: payload.acknowledgeDuplicateRisk === true }),
+    });
+    return response || { success: false, error: ERROR_MESSAGES.TECHNICAL.BACKGROUND_NO_RESPONSE };
+  } catch (error) {
+    Logger.warn('recoverLegacyManagedSave failed:', error);
+    return { success: false, error: '無法更新本機保存記錄，請稍後再試' };
   }
 }
 

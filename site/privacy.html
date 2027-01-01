@@ -50,10 +50,17 @@
       <h3>3.2 我們收集的必要資料</h3>
       <p>本服務依您選擇的保存路徑，在本地設備或受控服務中處理以下必要資訊：</p>
 
-      <h4>本地儲存的設定資料：</h4>
+      <h4>設定與憑證資料：</h4>
       <ul>
-        <li>直接連線使用的 Notion API 金鑰或 OAuth 憑證</li>
-        <li>帳號登入使用的 access token、refresh token、使用者 ID、email、顯示名稱與頭像資料（儲存在本地設備）</li>
+        <li>Notion OAuth 憑證儲存在此裝置的 chrome.storage.local</li>
+        <li
+          >手動 Integration Token 儲存在 chrome.storage.sync；啟用 Chrome Sync 時可同步至登入相同
+          Google 帳戶的其他裝置</li
+        >
+        <li
+          >帳號登入使用的 access token、refresh token、使用者
+          ID、email、顯示名稱與頭像資料（儲存在本地設備）</li
+        >
         <li>Notion 資料庫 ID</li>
         <li>模板自訂設定</li>
         <li>標記顏色偏好設定</li>
@@ -67,26 +74,27 @@
 
       <div class="highlight-box">
         <p
-          ><strong>重要說明：</strong>使用直接連線時，內容由擴充功能直接傳送至
-          Notion。受邀使用者選擇託管目標後，Cloudflare Worker
-          會接收所選網頁的標題、來源網址與內容區塊，並代您寫入
-          Notion。應用程式的操作紀錄不保存網頁正文、標題或來源網址；診斷日誌只記錄是否有可用的來源網址，不保存網址值。</p
+          ><strong>重要說明：</strong>現行保存與標註同步由擴充功能直接傳送至 Notion，不經 Managed
+          Worker。舊版 Managed Notion 試點曾由 Cloudflare Worker
+          接收使用者選擇保存的網頁標題、來源網址與內容區塊，再寫入 Notion；此流程已退役。
+          舊流程的操作紀錄不保存網頁正文、標題或來源網址；診斷日誌只記錄是否有可用的來源網址，不保存網址值。</p
         >
       </div>
       <p>
-        託管服務會儲存帳號與工作區的關聯、加密的 Notion 授權憑證、目標
-        ID，以及用於避免重複儲存的操作 ID、Notion 頁面 ID
-        與網址、寫入進度和時間。若長文因限流而只儲存了一部分，服務會保留該次操作的內容雜湊值，以確認續傳的內容相同；開始續傳時會清除該值。授權期間還會短暫儲存驗證狀態與一次性回傳票證。
+        若您曾主動使用舊版 GitHub Release 的 Managed Notion 試點，後端可能仍保留加密的 Notion OAuth
+        access token、refresh token（若曾核發）、擴展帳號與 Notion 工作區的關聯、保存目標映射，
+        以及舊操作記錄中的 Notion 頁面 ID、內容區塊摘要（blocks_digest，並非網頁正文）、寫入進度
+        （next_block_index）、狀態與時間等 metadata。這些欄位屬於舊版後端資料設計；目前是否仍有
+        相關歷史資料及其清理狀態尚未確認。本次 Extension 回退不會讀取、遷移或刪除後端歷史資料，
+        也不代表清理已完成。
       </p>
 
       <h2>4. 資料使用</h2>
       <p>本服務使用資料的唯一目的是實現其核心功能：</p>
       <ul>
         <li>使用 Notion API 金鑰與 Notion 伺服器通信以保存內容</li>
-        <li
-          >Managed Notion 試點由 Cloudflare Worker 持有加密的 Notion OAuth
-          credentials，並只對已選入帳號與註冊目標開放</li
-        >
+        <li>direct OAuth 由 Extension 直接以本機 token 呼叫 Notion API</li>
+        <li>舊版 Managed compatibility flow 的資料處理只適用於曾主動使用舊版流程的使用者</li>
         <li>根據您的模板設定格式化保存的內容</li>
         <li>在您重新訪問已標記頁面時恢復標記狀態</li>
       </ul>
@@ -122,21 +130,28 @@
       <h2>7. 資料安全</h2>
       <p>我們採取以下措施保護您的資料：</p>
       <ul>
-        <li>direct 路徑的設定與頁面狀態儲存在您的本地設備上</li>
-        <li>Notion API 金鑰使用 Chrome 的安全儲存機制</li>
-        <li>Managed Notion 試點才會將您明確選擇保存的內容經 Cloudflare Worker 暫時轉送至 Notion</li>
+        <li>direct 路徑的 OAuth 憑證與保存頁面狀態儲存在此裝置的 chrome.storage.local</li>
+        <li
+          >部分設定與手動 Integration Token 儲存在 chrome.storage.sync；啟用 Chrome Sync
+          時可同步至登入相同 Google 帳戶的其他裝置</li
+        >
+        <li>現行保存操作直接由 Extension 送往 Notion；不會因新版流程而新增 Worker 內容代理</li>
         <li>不會自動將您瀏覽的每個網頁送至託管服務</li>
       </ul>
 
       <h2>8. 資料保留與刪除</h2>
 
-      <h3>8.1 本地資料</h3>
-      <p>所有本地儲存的資料將保留在您的設備上，直到：</p>
+      <h3>8.1 本機與同步資料</h3>
+      <p>儲存在此裝置 chrome.storage.local 的資料將保留在此裝置上，直到：</p>
       <ul>
         <li>您卸載擴充功能</li>
         <li>您手動清除 Chrome 的本地儲存資料</li>
         <li>您手動刪除特定的設定資料</li>
       </ul>
+      <p>
+        儲存在 chrome.storage.sync 的手動 Integration Token 會先儲存在本機，並可在啟用 Chrome Sync
+        時同步至登入相同 Google 帳戶的其他裝置；因此不應視為只保留在單一裝置上的資料。
+      </p>
 
       <h3>8.2 資料刪除</h3>
       <p>您可以通過以下方式刪除您的資料：</p>
@@ -146,10 +161,11 @@
         <li>手動清除 Notion 中保存的內容</li>
       </ol>
       <p>
-        試點啟用期間，您可在「設定 →
-        保存目標」選擇「解除託管連線」。確認後，伺服器會從使用中的資料庫移除該帳號的託管憑證、註冊目標及操作紀錄。此操作不會刪除已建立的
-        Notion 頁面，也不等於在 Notion
-        撤銷授權。連線與操作資料、日誌及備份的保留期限與刪除延遲仍待核准。
+        卸載擴充功能或刪除本機保存目標不會清除上述歷史 Managed 後端資料，也不會撤銷 Notion
+        授權。若需查詢或要求刪除歷史後端資料，請透過本頁第 12 節的電子郵件聯絡我們， 不要在公開
+        issue 提供 token 或其他憑證。後端資料的保留期限、現存範圍與清理結果需另行核實，
+        本頁不宣稱已完成刪除。您亦可在 Notion 管理整合授權；撤銷授權不等於刪除後端資料，
+        也不會刪除已建立的 Notion 頁面。
       </p>
 
       <h2>9. Notion 服務整合</h2>
@@ -158,7 +174,7 @@
         <li>使用 Notion 官方 API 進行資料傳輸</li>
         <li>所有傳輸都通過 HTTPS 加密連接</li>
         <li>僅將您明確選擇保存的網頁內容傳輸到 Notion</li>
-        <li>託管服務會經 Cloudflare Worker 處理儲存請求，操作紀錄不保存完整的 Notion 回應</li>
+        <li>新版 Extension 不經 Managed Worker route 保存內容</li>
         <li>遵循 Notion 的 API 使用條款和限制</li>
       </ul>
 

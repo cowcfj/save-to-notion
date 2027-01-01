@@ -19,6 +19,7 @@ import {
   updateUIForLoggedOutAccount,
   updateUIForLoggedInAccount,
   renderDestinationSelector,
+  showLegacySaveRecovery,
   updateUIForSavedPage,
   updateUIForUnsavedPage,
   formatSaveSuccessMessage,
@@ -29,6 +30,7 @@ import {
   checkSettings,
   checkPageStatus,
   savePage,
+  recoverLegacyManagedSave,
   getDestinationState,
   startHighlight,
   openNotionPage,
@@ -68,9 +70,6 @@ async function initAccountSection(elements) {
 }
 
 function resolveMissingSettingsMessage(settings) {
-  if (settings.missingReason === 'managed_disconnected') {
-    return '此保存目標已暫停，請到設定重新連接託管 Notion。';
-  }
   if (settings.missingReason === 'missing_data_source') {
     return ERROR_MESSAGES.USER_MESSAGES.SETUP_MISSING_DATA_SOURCE;
   }
@@ -137,8 +136,21 @@ async function initializePageStatus(elements) {
       } else {
         updateUIForUnsavedPage(elements, pageStatus);
       }
+      if (pageStatus.legacyManagedSaveRecovery) {
+        disablePrimaryPopupActions(elements);
+      }
       Logger.success('[Popup] Initialization complete', createPageStatusLogContext(pageStatus));
     }
+    showLegacySaveRecovery(
+      elements,
+      pageStatus?.legacyManagedSaveRecovery
+        ? {
+            ...pageStatus.legacyManagedSaveRecovery,
+            stableUrl: pageStatus.stableUrl,
+          }
+        : null
+    );
+    return pageStatus;
   } catch (error) {
     const safeMessage = sanitizeApiError(error, 'popup_init');
     Logger.error('Failed to initialize popup:', {
@@ -148,6 +160,7 @@ async function initializePageStatus(elements) {
     });
     const msg = ErrorHandler.formatUserMessage(safeMessage);
     setStatus(elements, msg, '#d63384');
+    return null;
   }
 }
 
@@ -212,9 +225,109 @@ async function handleAccountButtonClick(elements) {
   }
 }
 
+function recoveryErrorMessage(response) {
+  if (response?.errorCode === 'LEGACY_MANAGED_SAVE_STALE') {
+    return UI_MESSAGES.POPUP.LEGACY_SAVE_RECOVERY_STALE;
+  }
+  if (response?.errorCode === 'INVALID_NOTION_PAGE_URL') {
+    return UI_MESSAGES.POPUP.LEGACY_SAVE_RECOVERY_INVALID_URL;
+  }
+  if (response?.errorCode === 'LEGACY_MANAGED_SAVE_LOCAL_DESTINATION_REQUIRED') {
+    return ERROR_MESSAGES.USER_MESSAGES.SETUP_MISSING_DATA_SOURCE;
+  }
+  const safe = sanitizeApiError(response?.error || DEFAULT_ERROR, 'popup_legacy_recovery');
+  return ErrorHandler.formatUserMessage(safe);
+}
+
+function applyLegacyRecoveryResponse(elements, settings, response, mode) {
+  if (!response?.success) {
+    setStatus(elements, recoveryErrorMessage(response), '', 'error');
+    return;
+  }
+  showLegacySaveRecovery(elements, null);
+  updateUIForSavedPage(elements, response);
+  if (!settings.valid) {
+    disablePrimaryPopupActions(elements);
+    setStatus(
+      elements,
+      `${UI_MESSAGES.POPUP.LEGACY_SAVE_RECOVERY_BOUND} ${resolveMissingSettingsMessage(settings)}`
+    );
+  } else if (response.partial) {
+    setStatus(elements, UI_MESSAGES.POPUP.LEGACY_SAVE_RECOVERY_PARTIAL, '', 'pending');
+  } else if (mode === 'bind') {
+    setStatus(elements, UI_MESSAGES.POPUP.LEGACY_SAVE_RECOVERY_BOUND, '', 'success');
+  }
+}
+
+function registerRecoveryControls(elements, settings, getProfileId) {
+  const {
+    legacySaveRecovery: panel,
+    legacySaveRecoveryUrl: url,
+    legacySaveRecoveryAcknowledge: ack,
+    legacySaveRecoveryBindButton: bind,
+    legacySaveRecoveryCreateButton: create,
+    destinationToggle,
+    saveButton,
+  } = elements;
+  if (!panel || panel.hidden || !panel.dataset.operationId) {
+    return;
+  }
+
+  let busy = false;
+  const syncCreate = () => {
+    create.disabled = busy || panel.hidden || !settings.valid || !ack.checked;
+  };
+  const run = async mode => {
+    if (busy || panel.hidden || (mode === 'create' && create.disabled)) {
+      return;
+    }
+    const profileId = getProfileId();
+    if (!profileId) {
+      setStatus(elements, ERROR_MESSAGES.USER_MESSAGES.SETUP_MISSING_DATA_SOURCE, '', 'error');
+      return;
+    }
+    const { stableUrl, operationId, targetProfileId } = panel.dataset;
+    const wasDisabled = destinationToggle.disabled;
+    const saveDisabled = saveButton.disabled;
+    busy = true;
+    for (const control of [destinationToggle, saveButton, bind, create, url, ack]) {
+      control.disabled = true;
+    }
+    setStatus(elements, UI_MESSAGES.POPUP.LEGACY_SAVE_RECOVERY_WORKING);
+    try {
+      const response = await recoverLegacyManagedSave({
+        mode,
+        stableUrl,
+        operationId,
+        targetProfileId: targetProfileId || undefined,
+        profileId,
+        ...(mode === 'bind'
+          ? { notionPageUrl: url.value.trim() }
+          : { acknowledgeDuplicateRisk: ack.checked }),
+      });
+      applyLegacyRecoveryResponse(elements, settings, response, mode);
+    } finally {
+      busy = false;
+      destinationToggle.disabled = wasDisabled;
+      saveButton.disabled = saveDisabled || !settings.valid;
+      bind.disabled = panel.hidden;
+      url.disabled = false;
+      ack.checked = false;
+      ack.disabled = !settings.valid;
+      syncCreate();
+    }
+  };
+  ack.disabled = !settings.valid;
+  ack.addEventListener('change', syncCreate);
+  bind.addEventListener('click', () => run('bind'));
+  create.addEventListener('click', () => run('create'));
+  syncCreate();
+}
+
 function registerPopupEventListeners(elements, context) {
   let { selectedDestinationProfileId } = context;
-  const { destinationProfiles, getCurrentTab } = context;
+  const { destinationProfiles, getCurrentTab, settings } = context;
+  let destinationSelectedInPopup = false;
 
   // 保存按鈕
   elements.saveButton.addEventListener('click', async () => {
@@ -222,7 +335,7 @@ function registerPopupEventListeners(elements, context) {
     setStatus(elements, UI_MESSAGES.POPUP.SAVING);
     setButtonState(elements.saveButton, true);
 
-    const response = await savePage(selectedDestinationProfileId);
+    const response = await savePage(selectedDestinationProfileId, destinationSelectedInPopup);
 
     if (response?.success) {
       const message = formatSaveSuccessMessage(response);
@@ -260,6 +373,8 @@ function registerPopupEventListeners(elements, context) {
     }, 3000);
   });
 
+  registerRecoveryControls(elements, settings, () => selectedDestinationProfileId);
+
   if (elements.destinationToggle && elements.destinationMenu) {
     elements.destinationToggle.addEventListener('click', () => {
       const isOpen = elements.destinationMenu.style.display === 'block';
@@ -268,10 +383,23 @@ function registerPopupEventListeners(elements, context) {
     });
     elements.destinationMenu.addEventListener('click', event => {
       const profileId = event.target?.dataset?.profileId;
-      if (!profileId) {
+      if (!profileId || elements.destinationToggle.disabled) {
         return;
       }
+      if (elements.legacySaveRecoveryAcknowledge) {
+        elements.legacySaveRecoveryAcknowledge.checked = false;
+        elements.legacySaveRecoveryCreateButton.disabled = true;
+      }
       selectedDestinationProfileId = profileId;
+      destinationSelectedInPopup = true;
+      if (
+        context.pageStatus?.legacyManagedSaveRecovery &&
+        !elements.legacySaveRecovery.hidden &&
+        settings.valid
+      ) {
+        elements.saveButton.style.display = 'block';
+        setButtonState(elements.saveButton, false);
+      }
       void setPopupTempProfile(profileId);
       renderDestinationSelector(elements, {
         profiles: destinationProfiles,
@@ -362,26 +490,25 @@ export async function initPopup() {
     initializePopupStaticText(elements);
     await initAccountSection(elements);
 
-    // 檢查設置
-    const settings = await checkSettings();
-    if (!settings.valid) {
-      setStatus(elements, resolveMissingSettingsMessage(settings), '', 'error');
-      disablePrimaryPopupActions(elements);
-      return;
-    }
-
     // 檢查頁面狀態並更新 UI（使用 TTL cache 避免不必要的 API 呼叫）
     const destinationState = await initializeDestinationSelectorState(elements);
     const selectedDestinationProfileId = destinationState.selectedDestinationProfileId;
     const destinationProfiles = destinationState.destinationProfiles;
 
-    await initializePageStatus(elements);
+    const pageStatus = await initializePageStatus(elements);
+    const settings = await checkSettings();
+    if (!settings.valid) {
+      setStatus(elements, resolveMissingSettingsMessage(settings), '', 'error');
+      disablePrimaryPopupActions(elements);
+    }
 
     const tabTracker = await registerActiveTabTracking();
 
     registerPopupEventListeners(elements, {
       selectedDestinationProfileId,
       destinationProfiles,
+      settings,
+      pageStatus,
       getCurrentTab: tabTracker.getCurrentTab,
     });
   } catch (error) {

@@ -304,6 +304,7 @@ class StorageService {
       title: this._nullishEmptyValue(savedData.title),
       savedAt: pickFirstNonNullish(savedData.savedAt, savedData.lastUpdated, now),
       lastVerifiedAt: pickFirstNonNullish(savedData.lastVerifiedAt, null),
+      destinationProfileId: savedData.destinationProfileId ?? null,
       ...managedOperationFields(savedData),
     };
   }
@@ -452,14 +453,18 @@ class StorageService {
    */
   _buildNotionField(data, now, currentNotion = null) {
     const fallback = currentNotion ?? {};
+    const operationSource = data.managedOperationId ? data : fallback;
     return {
       pageId: pickFirstNonEmptyString(data.notionPageId, data.pageId, fallback.pageId),
       url: pickFirstNonEmptyString(data.notionUrl, data.url, fallback.url),
       title: pickFirstTruthy(data.title, fallback.title),
       savedAt: pickFirstNonNullish(data.savedAt, fallback.savedAt, now),
-      lastVerifiedAt: pickFirstNonNullish(data.lastVerifiedAt, fallback.lastVerifiedAt, null),
+      lastVerifiedAt:
+        data.lastVerifiedAt !== undefined
+          ? data.lastVerifiedAt
+          : pickFirstNonNullish(fallback.lastVerifiedAt, null),
       destinationProfileId: this._resolveDestinationProfileId(data, fallback),
-      ...managedOperationFields(data.managedOperationId ? data : fallback),
+      ...managedOperationFields(data.clearManagedOperation === true ? {} : operationSource),
     };
   }
 

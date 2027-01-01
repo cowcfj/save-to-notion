@@ -29,6 +29,60 @@ body {
   gap: 12px;
 }
 
+.legacy-save-recovery {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--spacing-sm);
+  padding-top: var(--spacing-sm);
+  border-top: 1px solid var(--theme-border-light);
+  text-align: left;
+}
+
+.legacy-save-recovery[hidden] {
+  display: none;
+}
+
+.legacy-save-recovery h2 {
+  font-size: 15px;
+}
+
+.legacy-save-recovery p {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.legacy-save-recovery input[type='url'] {
+  width: 100%;
+  min-width: 0;
+}
+
+.legacy-save-recovery button {
+  background: var(--color-action-save-readable);
+  color: #ffffff;
+  border: 1px solid var(--color-action-save-readable);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.legacy-save-recovery button:hover:not(:disabled) {
+  background: var(--color-action-save-readable-hover);
+  border-color: var(--color-action-save-readable-hover);
+}
+
+.legacy-save-recovery-ack {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-xs);
+  line-height: 1.4;
+}
+
+.legacy-save-recovery-ack input {
+  flex: 0 0 auto;
+  margin-top: 3px;
+}
+
 h2 {
   margin: 0;
   font-size: 18px;

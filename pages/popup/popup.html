@@ -66,6 +66,18 @@
         </div>
       </div>
       <output id="status" aria-live="polite" aria-atomic="true"></output>
+      <section id="legacy-save-recovery" class="legacy-save-recovery" hidden>
+        <h2 id="legacy-save-recovery-title"></h2>
+        <p id="legacy-save-recovery-description"></p>
+        <label id="legacy-save-recovery-url-label" for="legacy-save-recovery-url"></label>
+        <input id="legacy-save-recovery-url" type="url" autocomplete="off" />
+        <button id="legacy-save-recovery-bind" type="button"></button>
+        <label class="legacy-save-recovery-ack">
+          <input id="legacy-save-recovery-acknowledge" type="checkbox" />
+          <span id="legacy-save-recovery-acknowledge-label"></span>
+        </label>
+        <button id="legacy-save-recovery-create" type="button" disabled></button>
+      </section>
       <div class="annotation-actions">
         <button id="highlight-button" type="button">
           <svg

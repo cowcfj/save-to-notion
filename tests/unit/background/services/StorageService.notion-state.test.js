@@ -325,3 +325,61 @@ describe('StorageService - Notion State', () => {
     });
   });
 });
+
+describe('StorageService - Legacy Managed recovery marker', () => {
+  const pageUrl = 'https://example.com/page';
+
+  it('only clears a pending marker with an explicit clear instruction', async () => {
+    const { service, mockStorage } = createStorageServiceHarness(StorageService);
+    const stored = {};
+    mockStorageLookup(mockStorage, stored);
+    mockStorage.local.set.mockImplementation(async patch => Object.assign(stored, patch));
+
+    await service.savePageDataAndHighlights(
+      pageUrl,
+      {
+        notionPageId: 'previous-page',
+        notionUrl: 'https://www.notion.so/previous-page',
+        title: 'Source page',
+        lastVerifiedAt: 123,
+        destinationProfileId: 'previous-profile',
+        managedOperationId: 'pending-operation',
+        managedOperationProfileId: 'managed-target',
+      },
+      [{ id: 'highlight-1', text: 'keep this highlight' }]
+    );
+
+    await service.setSavedPageData(pageUrl, {
+      title: 'Source page updated',
+    });
+    expect(await service.getSavedPageData(pageUrl)).toMatchObject({
+      managedOperationId: 'pending-operation',
+      managedOperationProfileId: 'managed-target',
+      notionPageId: 'previous-page',
+      destinationProfileId: 'previous-profile',
+      lastVerifiedAt: 123,
+    });
+
+    await service.setSavedPageData(pageUrl, current => ({
+      ...current,
+      notionPageId: 'recovered-page',
+      notionUrl: 'https://www.notion.so/recovered-page',
+      destinationProfileId: 'local-profile',
+      lastVerifiedAt: null,
+      clearManagedOperation: true,
+    }));
+
+    expect(await service.getSavedPageData(pageUrl)).toMatchObject({
+      notionPageId: 'recovered-page',
+      notionUrl: 'https://www.notion.so/recovered-page',
+      destinationProfileId: 'local-profile',
+      lastVerifiedAt: null,
+    });
+    expect(await service.getSavedPageData(pageUrl)).not.toHaveProperty('managedOperationId');
+    expect(stored[`${PAGE_PREFIX}${pageUrl}`].highlights).toHaveLength(1);
+    expect(stored[`${PAGE_PREFIX}${pageUrl}`].highlights[0]).toMatchObject({
+      id: 'highlight-1',
+      text: 'keep this highlight',
+    });
+  });
+});
