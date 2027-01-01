@@ -416,6 +416,24 @@ describe('popupActions', () => {
       });
     });
 
+    test('runtime message 失敗時回傳 recovery fallback error', async () => {
+      chrome.runtime.sendMessage.mockRejectedValueOnce(new Error('runtime unavailable'));
+
+      await expect(
+        recoverLegacyManagedSave({
+          mode: 'bind',
+          profileId: 'default',
+          operationId: 'pending',
+          targetProfileId: 'old',
+          stableUrl: 'https://example.com',
+          notionPageUrl: 'https://notion.so/page',
+        })
+      ).resolves.toEqual({
+        success: false,
+        error: '無法更新本機保存記錄，請稍後再試',
+      });
+    });
+
     test('只在本次手動選擇後標記明確選取', async () => {
       chrome.runtime.sendMessage.mockResolvedValue({ success: true });
       await savePage('work', true);

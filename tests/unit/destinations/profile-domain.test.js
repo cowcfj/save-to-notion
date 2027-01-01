@@ -134,6 +134,14 @@ describe('Destination profile domain services', () => {
     expect(chromeStorage.local.set).not.toHaveBeenCalled();
   });
 
+  it('舊目標映射在 profiles storage 格式無效時回傳 null', async () => {
+    vi.spyOn(repository, 'getRawState').mockResolvedValueOnce({
+      destinationProfiles: 'invalid-profiles',
+    });
+
+    await expect(resolver.resolveLegacyTarget('opaque-target')).resolves.toBeNull();
+  });
+
   it('編輯其他目的地後仍可解析舊未決目標，且一般更新不能覆寫映射', async () => {
     storageData.destinationProfiles = [
       buildProfile({ managedProfileId: 'pending-target' }),

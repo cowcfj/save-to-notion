@@ -460,6 +460,152 @@ describe('saveHandlers savePage', () => {
     });
   });
 
+  test('舊未決操作的 direct create 失敗時保留 recovery marker 並回傳原始錯誤', async () => {
+    const service = usePageStorage();
+    const pending = {
+      managedOperationId: 'pending-managed-operation',
+      managedOperationProfileId: 'retired-worker-profile',
+      destinationProfileId: 'other',
+    };
+    await service.setSavedPageData('https://example.com', pending);
+    context.mockServices.destinationProfileResolver.resolveLegacyTarget = vi
+      .fn()
+      .mockResolvedValue('previous-target');
+    context.mockServices.notionService.createPage.mockResolvedValue({
+      success: false,
+      errorCode: 'NETWORK_ERROR',
+      error: 'network error',
+    });
+    const sendResponse = vi.fn();
+
+    await context.handlers.savePage(
+      { profileId: 'default', explicitProfileSelection: true },
+      validSender,
+      sendResponse
+    );
+
+    expect(sendResponse).toHaveBeenCalledWith(
+      expect.objectContaining({ success: false, errorCode: 'NETWORK_ERROR' })
+    );
+    expect(await service.getSavedPageData('https://example.com')).toMatchObject(pending);
+  });
+
+  test('舊未決操作 direct create 缺少 page ID 時回報 outcome unknown 並保留 marker', async () => {
+    const service = usePageStorage();
+    const pending = {
+      managedOperationId: 'pending-managed-operation',
+      managedOperationProfileId: 'retired-worker-profile',
+      destinationProfileId: 'other',
+    };
+    await service.setSavedPageData('https://example.com', pending);
+    context.mockServices.destinationProfileResolver.resolveLegacyTarget = vi
+      .fn()
+      .mockResolvedValue('previous-target');
+    context.mockServices.notionService.createPage.mockResolvedValue({ success: true });
+    const sendResponse = vi.fn();
+
+    await context.handlers.savePage(
+      { profileId: 'default', explicitProfileSelection: true },
+      validSender,
+      sendResponse
+    );
+
+    expect(sendResponse).toHaveBeenCalledWith(
+      expect.objectContaining({ success: false, errorCode: 'MANAGED_SAVE_UNKNOWN' })
+    );
+    expect(await service.getSavedPageData('https://example.com')).toMatchObject(pending);
+  });
+
+  test('舊未決 marker 在 create 前已被替換時不建立頁面', async () => {
+    const service = usePageStorage();
+    const pending = {
+      managedOperationId: 'pending-managed-operation',
+      managedOperationProfileId: 'retired-worker-profile',
+      destinationProfileId: 'other',
+    };
+    await service.setSavedPageData('https://example.com', pending);
+    await service.setSavedPageData('https://example.com', {
+      ...pending,
+      managedOperationId: 'newer-managed-operation',
+    });
+    vi.spyOn(service, 'getSavedPageData').mockResolvedValueOnce(pending);
+    context.mockServices.destinationProfileResolver.resolveLegacyTarget = vi
+      .fn()
+      .mockResolvedValue('previous-target');
+    const sendResponse = vi.fn();
+
+    await context.handlers.savePage(
+      { profileId: 'default', explicitProfileSelection: true },
+      validSender,
+      sendResponse
+    );
+
+    expect(context.mockServices.notionService.createPage).not.toHaveBeenCalled();
+    expect(sendResponse).toHaveBeenCalledWith(
+      expect.objectContaining({ success: false, errorCode: 'MANAGED_SAVE_UNKNOWN' })
+    );
+    expect(await service.getSavedPageData('https://example.com')).toMatchObject({
+      managedOperationId: 'newer-managed-operation',
+      managedOperationProfileId: 'retired-worker-profile',
+    });
+  });
+
+  test('刪除檢查遇到舊未決 marker 時不清理或重建頁面', async () => {
+    const service = usePageStorage();
+    const pending = {
+      notionPageId: 'previous-page',
+      destinationProfileId: 'default',
+      managedOperationId: 'pending-managed-operation',
+      managedOperationProfileId: 'retired-worker-profile',
+    };
+    await service.setSavedPageData('https://example.com', pending);
+    context.mockServices.destinationProfileResolver.resolveLegacyTarget = vi
+      .fn()
+      .mockResolvedValue('other');
+    context.mockServices.notionService.checkPageExists.mockResolvedValue(false);
+    const sendResponse = vi.fn();
+
+    await context.handlers.savePage(
+      { profileId: 'default', explicitProfileSelection: true },
+      validSender,
+      sendResponse
+    );
+
+    expect(sendResponse).toHaveBeenCalledWith(
+      expect.objectContaining({ success: false, errorCode: 'MANAGED_SAVE_UNKNOWN' })
+    );
+    expect(context.mockServices.storageService.clearNotionStateWithRetry).not.toHaveBeenCalled();
+    expect(context.mockServices.notionService.createPage).not.toHaveBeenCalled();
+    expect(await service.getSavedPageData('https://example.com')).toMatchObject(pending);
+  });
+
+  test('recovery 拒絕非 extension sender', async () => {
+    const error = { success: false, error: 'internal only' };
+    validateInternalRequest.mockReturnValueOnce(error);
+    const sendResponse = vi.fn();
+
+    await context.handlers.recoverLegacyManagedSave(
+      {},
+      { id: 'untrusted-extension' },
+      sendResponse
+    );
+
+    expect(sendResponse).toHaveBeenCalledExactlyOnceWith(error);
+  });
+
+  test('recovery 在受限 URL 不讀取或變更保存資料', async () => {
+    chrome.tabs.query.mockResolvedValue([{ id: 1, url: 'chrome://settings' }]);
+    isRestrictedInjectionUrl.mockReturnValue(true);
+    const sendResponse = vi.fn();
+
+    await context.handlers.recoverLegacyManagedSave({}, validSender, sendResponse);
+
+    expect(sendResponse).toHaveBeenCalledWith(
+      expect.objectContaining({ success: false, error: expect.any(String) })
+    );
+    expect(context.mockServices.storageService.getSavedPageData).not.toHaveBeenCalled();
+  });
+
   test('既有 page ID 與另一個未決 Managed target 並存時不得更新或新建', async () => {
     const service = usePageStorage();
     await service.setSavedPageData('https://example.com', {
